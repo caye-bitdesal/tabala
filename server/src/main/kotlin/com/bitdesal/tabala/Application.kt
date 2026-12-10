@@ -4,6 +4,7 @@ import com.bitdesal.tabala.config.EnvConfig
 import com.bitdesal.tabala.database.DatabaseAccess
 import com.bitdesal.tabala.database.openDatabaseAccess
 import com.bitdesal.tabala.di.serverModules
+import com.bitdesal.tabala.error.installErrorHandling
 import com.bitdesal.tabala.http.JsonBodyLimitPlugin
 import com.bitdesal.tabala.http.TrustedProxyPlugin
 import com.bitdesal.tabala.http.configureCors
@@ -17,8 +18,6 @@ import io.ktor.server.plugins.contentnegotiation.*
 import io.ktor.server.routing.*
 import org.koin.ktor.plugin.Koin
 import org.koin.logger.slf4jLogger
-
-private const val SERVER_VERSION = "1.0.0"
 
 fun main() {
     val config = EnvConfig.fromEnv()
@@ -52,6 +51,7 @@ fun Application.module(
     }
     install(JsonBodyLimitPlugin)
     configureCors(config)
+    installErrorHandling()
 
     routing {
         route("/api/v1") {
