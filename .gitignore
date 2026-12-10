@@ -82,3 +82,5 @@ local.properties
 
 ### Scratch
 .scratch
+
+.env.local
