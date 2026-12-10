@@ -130,6 +130,9 @@ Do not add trivial wiring-only tests.
 
 ## Agent workflow
 
+- **Android Studio** — on-demand project skills in [`.agents/skills/`](.agents/skills/)
+  (invoke `/bitdesal-implement`, `/bitdesal-evaluate`, etc.). Cursor may also use
+  [`.cursor/skills/`](.cursor/skills/); edit `.agents/skills/` first when both exist.
 - **Minimize scope** — smallest correct diff.
 - **Match existing patterns** in the module you touch.
 - **Ask** when product, RGPD, or schema choices are unclear.
@@ -141,4 +144,5 @@ Do not add trivial wiring-only tests.
 
 - Product and technical spec: `docs/especificacion-tecnica.md` (v1.3)
 - Implementation decisions: `docs/decisiones.md`
-- BitDesal skills: `.cursor/skills/bitdesal-*` (KMP-aware prompts)
+- BitDesal skills: [`.agents/skills/bitdesal-*`](.agents/skills/) (Studio) and
+  `.cursor/skills/bitdesal-*` (Cursor; KMP-aware prompts)
