@@ -60,6 +60,8 @@ main { min-width: 0; }
   text-decoration: none; font-size: 13.5px; color: rgba(245,235,224,.86);
 }
 .nav-link:hover { background: rgba(245,235,224,.08); color: var(--cream); }
+.num { font-family: var(--mono); font-size: 10.5px; opacity: .55; min-width: 16px; text-align: right; flex: none; }
+.tag.order { background: var(--teal); color: var(--cream); }
 .nav-link .pct { margin-left: auto; font-size: 11.5px; opacity: .55; font-variant-numeric: tabular-nums; }
 .nav-link .label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
@@ -296,11 +298,14 @@ function topoOrder() {
     bySlug[slug].deps.forEach(visit);
     order.push(slug);
   };
-  [...specs].sort((a, b) => PHASES.indexOf(a.phase) - PHASES.indexOf(b.phase)).forEach(s => visit(s.slug));
+  // Orden fijado en status.json (build_order); las specs no listadas van al final por fase.
+  const rank = s => { const i = (DATA.buildOrder || []).indexOf(s.slug); return i < 0 ? 1000 + PHASES.indexOf(s.phase) : i; };
+  [...specs].sort((a, b) => rank(a) - rank(b)).forEach(s => visit(s.slug));
   return order.map(s => bySlug[s]);
 }
 
 /* ---------- Render ---------- */
+topoOrder().forEach((s, i) => { s.order = i + 1; });
 function ring(pct) {
   const r = 44, c = 2 * Math.PI * r, off = c * (1 - pct / 100);
   return `<svg class="ring" viewBox="0 0 104 104" role="img" aria-label="Progreso global ${pct}%">
@@ -347,9 +352,10 @@ function renderHeader() {
 
 function renderNav() {
   const groups = [["Plataforma", s => s.kind === "platform"], ["Funcionalidades", s => s.kind === "feature"]];
+  const ordered = topoOrder();
   document.getElementById("nav").innerHTML = groups.map(([title, fn]) => `
     <div class="nav-group"><div class="nav-title">${title}</div>
-      ${specs.filter(fn).map(s => `<a class="nav-link" href="#${s.slug}"><span class="dot ${s.state}"></span><span class="label">${esc(shortName(s))}</span><span class="pct">${s.pct}%</span></a>`).join("")}
+      ${ordered.filter(fn).map(s => `<a class="nav-link" href="#${s.slug}"><span class="num">${s.order}</span><span class="dot ${s.state}"></span><span class="label">${esc(shortName(s))}</span><span class="pct">${s.pct}%</span></a>`).join("")}
     </div>`).join("");
 }
 
@@ -369,12 +375,12 @@ function renderNext() {
     const w = n => t.total ? (n / t.total * 100).toFixed(1) : 0;
     return `<div class="lane"><div class="lane-head">${phase}<span>${t.done}/${t.total}</span></div>
       <div class="lane-bar"><i style="width:${w(t.done)}%;background:var(--done)"></i><i style="width:${w(t.wip)}%;background:var(--wip)"></i></div>
-      ${items.map(s => `<a class="lane-item" href="#${s.slug}"><span class="dot ${s.state === "todo" && s.blockedBy.length ? "blocked" : s.state}"></span><span class="label">${esc(shortName(s))}</span></a>`).join("")}
+      ${items.map(s => `<a class="lane-item" href="#${s.slug}"><span class="num">${s.order}</span><span class="dot ${s.state === "todo" && s.blockedBy.length ? "blocked" : s.state}"></span><span class="label">${esc(shortName(s))}</span></a>`).join("")}
     </div>`;
   }).join("");
   document.getElementById("lanes").innerHTML = `
     <h3>Hoja de ruta</h3>
-    <p class="hint" style="color:var(--muted);font-size:13px;margin:0">Orden de construcción por fase. <span class="dot blocked"></span> bloqueada por dependencias · <span class="dot wip"></span> en curso · <span class="dot done"></span> hecha</p>
+    <p class="hint" style="color:var(--muted);font-size:13px;margin:0">Orden de implementación recomendado, agrupado por fase. <span class="dot blocked"></span> bloqueada por dependencias · <span class="dot wip"></span> en curso · <span class="dot done"></span> hecha</p>
     <div class="lane-grid">${lanes}</div>`;
 }
 
@@ -404,6 +410,7 @@ function card(s) {
     ${s.screenshot ? `<a class="card-shot" href="${esc(s.href)}" style="background-image:url('${esc(s.screenshot)}')" aria-label="Ver ${esc(s.name)}"></a>` : ""}
     <div class="card-body">
       <div class="card-top">
+        <span class="tag order">Paso ${s.order}</span>
         <span class="tag">${s.phase}</span>
         ${scopes.map(x => `<span class="tag scope">${x}</span>`).join("")}
         <span class="state-pill ${s.state}"><span class="dot ${s.state}"></span>${STATE_LABEL[s.state]}</span>

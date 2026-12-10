@@ -8,6 +8,17 @@ Tabala is a **Kotlin Multiplatform** monorepo: shared domain models, a **Ktor** 
 
 Public web (Astro) and the management webapp are separate deployables; they talk to `api.<domain>` (Google Sign-In ID tokens exchanged for backend HS256 JWT + refresh sessions — **no Firebase**).
 
+## Language
+
+**Code and contracts are English.** Write code, comments, tests, commit messages (when you author them), feature specs under `specs/` that drive implementation, SQLite table/column names, Flyway/SQLDelight migration identifiers, REST path segments, query parameters, JSON property names, server log messages, and API error `code` / machine-oriented fields in **English**. Identifiers and string literals in source stay English; do not embed Valencian or Spanish UI copy in Kotlin/JS except inside i18n resources.
+
+**Apps are trilingual for users.** Management clients (and user-facing surfaces that share the same i18n stack) support **Valencian (`ca`)**, **Spanish (`es`)**, and **English (`en`)** according to the signed-in user’s locale (e.g. `preferred_locale` on the profile). All labels, messages, and formatting shown in the UI must go through i18n (`enumLabels`, Compose/string resources, web copy) so every supported locale is kept in parity. The server API stays locale-neutral (English JSON); localization is a client concern unless a spec explicitly adds locale-aware content endpoints.
+
+**Other exceptions:**
+
+- **Product / legal docs** in `docs/` may stay in the team’s working language; when implementing from them, map concepts to English names in code and API.
+- **Proper nouns** (e.g. colla name, place names) stay as given when stored or displayed for users.
+
 ## Tech stack
 
 | Area | Choice |
@@ -80,7 +91,7 @@ Gradle modules: `:core`, `:server`, `:app:shared`, `:app:androidApp`, `:app:desk
 
 ## Data layer
 
-- DTOs and enums live in `:core` (English property names; Valencian labels in `enumLabels` when present in the contract).
+- DTOs and enums live in `:core` (English property names per [Language](#language); `ca` / `es` / `en` labels in `enumLabels` for UI only).
 - Repositories: interface in `commonMain`, implementation using Ktor + optional SQLDelight cache.
 - Server: route → service → repository → SQLite; validate input; map errors to consistent HTTP status + JSON body.
 - **Web (JS/Wasm):** no native SQLite — use in-memory cache or remote-only unless an explicit storage strategy is added.

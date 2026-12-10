@@ -29,7 +29,8 @@ def phase_of(spec: dict) -> str:
     for text in (spec.get("summary", ""), spec.get("overview", "")):
         found = re.search(r"Fase (\d)", text)
         if found:
-            return f"Fase {found.group(1)}"
+            # La Fase 1 es la base de plataforma.
+            return "Plataforma" if found.group(1) == "1" else f"Fase {found.group(1)}"
     return "Plataforma"
 
 
@@ -65,7 +66,8 @@ def main() -> None:
             "kind": "platform" if slug.startswith("platform-") else "feature",
             "scope": {k: bool(scope.get(k)) for k in ("server", "web", "android", "desktop", "ios")},
             "publicApi": bool(scope.get("external_public_api")),
-            "deps": prerequisites(spec.get("overview", ""), slugs, slug),
+            "deps": [d for d in prerequisites(spec.get("overview", ""), slugs, slug)
+                     if d not in spec_status.get("ignore_deps", [])],
             "endpoints": [
                 {"method": e.get("method", ""), "path": e.get("path", ""), "name": e.get("name", "")}
                 for e in spec.get("endpoints", [])
@@ -91,6 +93,7 @@ def main() -> None:
         "generatedAt": date.today().isoformat(),
         "reviewedAt": status.get("reviewed_at", ""),
         "reviewedNote": status.get("reviewed_note", ""),
+        "buildOrder": status.get("build_order", []),
         "specs": specs,
     }
     payload = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
