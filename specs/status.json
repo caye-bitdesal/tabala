@@ -25,9 +25,15 @@
   ],
   "specs": {
     "platform-server-infra": {
-      "note": "Existe openDatabase() con WAL, foreign_keys y busy_timeout, pero con un único driver (sin pool lector/escritor) y sin plugins Ktor.",
+      "note": "Ktor foundation: EnvConfig, DatabaseAccess pool, plugins, GET /api/health, ApiErrorResponse en :core.",
       "tasks": {
-        "T4": "wip"
+        "T1": "done",
+        "T2": "done",
+        "T3": "done",
+        "T4": "done",
+        "T5": "done",
+        "T6": "done",
+        "T7": "done"
       }
     },
     "platform-schema-v02": {
