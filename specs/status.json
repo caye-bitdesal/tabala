@@ -1,0 +1,22 @@
+{
+  "_help": "Estado de implementación de cada tarea. Valores: done | wip | todo. Las tareas no listadas cuentan como todo. Tras editar, ejecuta: python3 specs/build_index.py",
+  "reviewed_at": "2026-12-10",
+  "reviewed_note": "Revisión hecha leyendo el código de main (commit «care: bumped agp version»). El repo está en fase de scaffold: KMP con :core vacío (GreetingUtil), :server con Ktor + Flyway + esquema SQLite v0.1 y un CI básico. Ninguna spec está implementada todavía.",
+  "specs": {
+    "platform-server-infra": {
+      "note": "Existe openDatabase() con WAL, foreign_keys y busy_timeout, pero con un único driver (sin pool lector/escritor) y sin plugins Ktor.",
+      "tasks": { "T4": "wip" }
+    },
+    "platform-schema-v02": {
+      "note": "V1__initial_schema.sqm existe con el modelo 0.1 (19 tablas). Falta pasarlo a v0.2: org_roles, sesiones Google, stored_files, version, seeds.",
+      "tasks": { "T2": "wip", "T4": "wip" }
+    },
+    "platform-openapi-deploy": {
+      "note": "ci.yml compila y lanza tests de :server y :app:shared. Faltan los workflows de deploy, el fat JAR y la medición del bundle wasm.",
+      "tasks": { "T6": "wip" }
+    },
+    "platform-core-contract": {
+      "note": ":core tiene targets jvm/js/wasmJs/android pero sin dependencias ni DTOs."
+    }
+  }
+}

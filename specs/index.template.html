@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tabala · Panel de especificaciones</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --teal: #2D5F5D;
+  --teal-deep: #1E4341;
+  --teal-soft: #E3ECE9;
+  --cream: #F5EBE0;
+  --cream-2: #EFE3D5;
+  --paper: #FCF8F3;
+  --ink: #1C2A29;
+  --muted: #6E7672;
+  --line: #E2D6C7;
+  --done: #2F8466;
+  --wip: #D08A2E;
+  --todo: #C2B6A8;
+  --blocked: #B5523F;
+  --radius: 18px;
+  --shadow: 0 1px 2px rgba(30, 67, 65, .06), 0 8px 24px -12px rgba(30, 67, 65, .18);
+  --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0; background: var(--cream); color: var(--ink);
+  font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 15px; line-height: 1.5; -webkit-font-smoothing: antialiased;
+}
+a { color: inherit; }
+code { font-family: var(--mono); font-size: .86em; background: var(--cream-2); padding: 1px 5px; border-radius: 5px; }
+
+/* ---------- Layout ---------- */
+.app { display: grid; grid-template-columns: 280px 1fr; min-height: 100vh; }
+aside {
+  position: sticky; top: 0; height: 100vh; overflow-y: auto;
+  background: var(--teal-deep); color: var(--cream); padding: 26px 18px 40px;
+}
+main { min-width: 0; }
+
+/* ---------- Sidebar ---------- */
+.brand { display: flex; align-items: center; gap: 12px; padding: 0 8px 22px; border-bottom: 1px solid rgba(245,235,224,.14); }
+.brand-mark {
+  width: 42px; height: 42px; border-radius: 11px; background: var(--teal); position: relative; overflow: hidden; flex: none;
+  display: grid; place-items: center; font-weight: 800; font-size: 19px; color: var(--cream);
+}
+.brand-mark::after { content: ""; position: absolute; left: -20%; right: -20%; bottom: -62%; height: 80%; background: var(--cream); border-radius: 50%; }
+.brand-mark span { position: relative; top: -5px; }
+.brand-name { font-weight: 800; font-size: 19px; letter-spacing: -.02em; }
+.brand-sub { font-size: 12px; opacity: .65; }
+.nav-group { margin-top: 22px; }
+.nav-title { font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; opacity: .5; padding: 0 10px 8px; }
+.nav-link {
+  display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 9px;
+  text-decoration: none; font-size: 13.5px; color: rgba(245,235,224,.86);
+}
+.nav-link:hover { background: rgba(245,235,224,.08); color: var(--cream); }
+.nav-link .pct { margin-left: auto; font-size: 11.5px; opacity: .55; font-variant-numeric: tabular-nums; }
+.nav-link .label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- Hero ---------- */
+.hero { position: relative; background: var(--teal); color: var(--cream); padding: 44px 48px 120px; overflow: hidden; }
+.hero::after {
+  content: ""; position: absolute; left: -15%; right: -15%; bottom: -230px; height: 300px;
+  background: var(--cream); border-radius: 50%;
+}
+.eyebrow { font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; opacity: .7; }
+.hero h1 { font-size: clamp(32px, 4vw, 48px); font-weight: 800; letter-spacing: -.035em; line-height: 1.05; margin: 10px 0 12px; }
+.hero p { max-width: 720px; margin: 0; opacity: .85; font-size: 15.5px; }
+.hero-meta { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; position: relative; z-index: 1; }
+.hero-meta span { font-size: 12.5px; background: rgba(245,235,224,.12); border: 1px solid rgba(245,235,224,.2); padding: 4px 11px; border-radius: 999px; }
+
+.content { padding: 0 48px 80px; margin-top: -80px; position: relative; z-index: 2; }
+
+/* ---------- KPI ---------- */
+.kpis { display: grid; grid-template-columns: minmax(0, 1.35fr) repeat(3, minmax(0, 1fr)); gap: 16px; }
+.panel { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+.kpi { padding: 20px 22px; }
+.kpi-label { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+.kpi-value { font-size: 34px; font-weight: 800; letter-spacing: -.03em; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.kpi-value small { font-size: 15px; font-weight: 600; color: var(--muted); letter-spacing: 0; }
+.kpi-split { display: flex; gap: 14px; margin-top: 8px; font-size: 12.5px; color: var(--muted); flex-wrap: wrap; }
+.kpi-split b { color: var(--ink); font-weight: 700; }
+.kpi-main { display: flex; align-items: center; gap: 20px; }
+.ring { width: 104px; height: 104px; flex: none; }
+.ring text { font-family: "Inter", sans-serif; }
+
+.dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
+.dot.done { background: var(--done); }
+.dot.wip { background: var(--wip); }
+.dot.todo { background: var(--todo); }
+.dot.blocked { background: var(--blocked); }
+
+/* ---------- Section headers ---------- */
+.section { margin-top: 40px; }
+.section-head { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 14px; flex-wrap: wrap; }
+.section-head h2 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
+.section-head p { margin: 2px 0 0; color: var(--muted); font-size: 13.5px; }
+
+/* ---------- Next / roadmap ---------- */
+.two-col { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 16px; }
+.next { padding: 22px; }
+.next h3, .lanes h3 { margin: 0 0 4px; font-size: 15px; font-weight: 700; }
+.next .hint { color: var(--muted); font-size: 13px; margin: 0 0 14px; }
+.next-item { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; background: var(--teal-soft); text-decoration: none; margin-top: 8px; }
+.next-item:hover { background: #D6E4E0; }
+.next-item .n { width: 26px; height: 26px; border-radius: 8px; background: var(--teal); color: var(--cream); display: grid; place-items: center; font-weight: 700; font-size: 13px; flex: none; }
+.next-item strong { display: block; font-size: 14px; }
+.next-item span { font-size: 12px; color: var(--muted); }
+.note { margin-top: 16px; font-size: 12.5px; color: var(--muted); border-top: 1px dashed var(--line); padding-top: 12px; }
+
+.lanes { padding: 22px; }
+.lane-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
+.lane { background: var(--cream); border-radius: 14px; padding: 14px; }
+.lane-head { display: flex; justify-content: space-between; align-items: baseline; font-weight: 700; font-size: 13.5px; }
+.lane-head span { font-size: 12px; color: var(--muted); font-weight: 600; }
+.lane-bar { height: 6px; background: var(--cream-2); border-radius: 999px; margin: 10px 0 12px; overflow: hidden; display: flex; }
+.lane-item { display: flex; align-items: center; gap: 8px; font-size: 12.5px; padding: 4px 0; text-decoration: none; }
+.lane-item:hover { color: var(--teal); }
+.lane-item .label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- Toolbar ---------- */
+.toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.search {
+  flex: 1 1 240px; min-width: 200px; border: 1px solid var(--line); background: var(--paper); border-radius: 999px;
+  padding: 10px 16px; font: inherit; font-size: 14px; color: var(--ink); outline: none;
+}
+.search:focus { border-color: var(--teal); box-shadow: 0 0 0 3px rgba(45,95,93,.12); }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip-btn {
+  border: 1px solid var(--line); background: var(--paper); color: var(--ink); border-radius: 999px;
+  padding: 7px 13px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 7px;
+}
+.chip-btn:hover { border-color: var(--teal); }
+.chip-btn[aria-pressed="true"] { background: var(--teal); border-color: var(--teal); color: var(--cream); }
+
+/* ---------- Cards ---------- */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 16px; margin-top: 16px; }
+.card { display: flex; flex-direction: column; overflow: hidden; scroll-margin-top: 20px; transition: transform .15s ease, box-shadow .15s ease; }
+.card:hover { transform: translateY(-2px); box-shadow: 0 1px 2px rgba(30,67,65,.06), 0 16px 32px -14px rgba(30,67,65,.28); }
+.card:target { outline: 3px solid var(--teal); outline-offset: 2px; }
+.card-shot { height: 150px; background: var(--cream-2) center top / cover no-repeat; border-bottom: 1px solid var(--line); }
+.card-body { padding: 18px 20px 6px; flex: 1; display: flex; flex-direction: column; }
+.card-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tag { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; padding: 3px 8px; border-radius: 6px; background: var(--cream-2); color: var(--teal-deep); }
+.tag.scope { background: var(--teal-soft); }
+.state-pill { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; }
+.state-pill.done { background: #DDEFE7; color: var(--done); }
+.state-pill.wip { background: #F7E8D3; color: #A86714; }
+.state-pill.todo { background: var(--cream-2); color: var(--muted); }
+.card h3 { margin: 12px 0 2px; font-size: 18px; font-weight: 800; letter-spacing: -.02em; line-height: 1.25; }
+.slug { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.summary {
+  margin: 10px 0 0; font-size: 13.5px; color: #3B4745;
+  display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;
+}
+.card-note { margin-top: 10px; font-size: 12.5px; background: #FBF1E2; border-left: 3px solid var(--wip); padding: 8px 10px; border-radius: 0 8px 8px 0; color: #6B4A1C; }
+.blocked-note { margin-top: 10px; font-size: 12.5px; color: var(--blocked); display: flex; gap: 6px; align-items: center; }
+
+.progress { margin-top: 14px; }
+.progress-row { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--muted); margin-bottom: 6px; }
+.progress-row b { color: var(--ink); }
+.bar { height: 8px; border-radius: 999px; background: var(--cream-2); overflow: hidden; display: flex; }
+.bar i { display: block; height: 100%; }
+.bar i.done { background: var(--done); }
+.bar i.wip { background: var(--wip); }
+
+details.tasks { margin-top: 12px; border-top: 1px solid var(--line); }
+details.tasks summary { cursor: pointer; list-style: none; padding: 10px 0; font-size: 13px; font-weight: 600; color: var(--teal); display: flex; align-items: center; gap: 6px; }
+details.tasks summary::-webkit-details-marker { display: none; }
+details.tasks summary::before { content: "›"; font-size: 17px; line-height: 1; transition: transform .15s; display: inline-block; }
+details.tasks[open] summary::before { transform: rotate(90deg); }
+.task { display: grid; grid-template-columns: 9px 30px 1fr auto; gap: 8px; align-items: center; font-size: 13px; padding: 5px 0; }
+.task .tid { font-family: var(--mono); font-size: 11.5px; color: var(--muted); }
+.task .tt { color: var(--ink); }
+.task .tm { font-family: var(--mono); font-size: 10.5px; color: var(--muted); background: var(--cream); padding: 1px 6px; border-radius: 5px; }
+.endpoints { margin: 6px 0 10px; display: flex; flex-direction: column; gap: 3px; }
+.ep { font-family: var(--mono); font-size: 11.5px; display: flex; gap: 8px; color: #3B4745; }
+.ep b { min-width: 52px; font-weight: 500; color: var(--teal); }
+
+.deps { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 12px; align-items: center; }
+.deps-label { font-size: 12px; color: var(--muted); margin-right: 2px; }
+.dep { font-size: 11.5px; text-decoration: none; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); display: inline-flex; align-items: center; gap: 5px; background: var(--paper); }
+.dep:hover { border-color: var(--teal); }
+
+.card-foot { display: flex; align-items: center; gap: 14px; padding: 14px 20px; background: var(--cream); border-top: 1px solid var(--line); margin-top: auto; }
+.stat { font-size: 12px; color: var(--muted); }
+.stat b { color: var(--ink); font-size: 13px; }
+.open { margin-left: auto; text-decoration: none; background: var(--teal); color: var(--cream); font-weight: 700; font-size: 13px; padding: 8px 14px; border-radius: 10px; white-space: nowrap; }
+.open:hover { background: var(--teal-deep); }
+
+.empty { text-align: center; padding: 40px; color: var(--muted); }
+footer { margin-top: 48px; font-size: 12.5px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 18px; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+
+@media (max-width: 1180px) {
+  .kpis { grid-template-columns: repeat(2, 1fr); }
+  .two-col { grid-template-columns: 1fr; }
+}
+@media (max-width: 860px) {
+  .app { grid-template-columns: 1fr; }
+  aside { display: none; }
+  .hero { padding: 32px 22px 110px; }
+  .content { padding: 0 18px 60px; }
+  .lane-grid { grid-template-columns: 1fr; }
+  .kpis { grid-template-columns: 1fr; }
+  .grid { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside>
+    <div class="brand">
+      <div class="brand-mark"><span>b</span></div>
+      <div>
+        <div class="brand-name">Bitdesal</div>
+        <div class="brand-sub">Tabala · Especificaciones</div>
+      </div>
+    </div>
+    <nav id="nav"></nav>
+  </aside>
+
+  <main>
+    <header class="hero">
+      <div class="eyebrow">Tabala · Muixeranga d'Elx</div>
+      <h1>Panel de especificaciones</h1>
+      <p>Punto de partida de todas las specs del proyecto: qué cubre cada una, de qué depende y cuánto falta para tenerla implementada en <code style="background:rgba(245,235,224,.15);color:inherit">:core</code>, <code style="background:rgba(245,235,224,.15);color:inherit">:server</code> y la webapp.</p>
+      <div class="hero-meta" id="heroMeta"></div>
+    </header>
+
+    <div class="content">
+      <section class="kpis" id="kpis"></section>
+
+      <section class="section two-col">
+        <div class="panel next" id="next"></div>
+        <div class="panel lanes" id="lanes"></div>
+      </section>
+
+      <section class="section" id="catalogo">
+        <div class="section-head">
+          <div>
+            <h2>Catálogo de especificaciones</h2>
+            <p>Resumen, tareas, endpoints y dependencias de cada spec. Pulsa «Abrir» para ver la especificación completa.</p>
+          </div>
+        </div>
+        <div class="toolbar">
+          <input class="search" id="search" type="search" placeholder="Buscar por nombre, slug, endpoint o tarea…" aria-label="Buscar especificaciones">
+          <div class="chips" id="phaseFilter"></div>
+          <div class="chips" id="stateFilter"></div>
+        </div>
+        <div class="grid" id="grid"></div>
+      </section>
+
+      <footer>
+        <span id="footNote"></span>
+        <span>Para actualizar el estado edita <code>specs/status.json</code> y ejecuta <code>python3 specs/build_index.py</code></span>
+      </footer>
+    </div>
+  </main>
+</div>
+
+<script>
+const DATA = /*__DATA__*/null;
+
+const STATE_LABEL = { done: "Implementada", wip: "En curso", todo: "Pendiente" };
+const TASK_LABEL = { done: "Hecha", wip: "En curso", todo: "Pendiente" };
+const PHASES = ["Plataforma", "Fase 2", "Fase 3"];
+
+const specs = DATA.specs.map(s => {
+  const total = s.tasks.length;
+  const done = s.tasks.filter(t => t.state === "done").length;
+  const wip = s.tasks.filter(t => t.state === "wip").length;
+  const state = total && done === total ? "done" : (done || wip) ? "wip" : "todo";
+  // Una tarea en curso cuenta como media tarea para el porcentaje.
+  const pct = total ? Math.round(((done + wip * 0.5) / total) * 100) : 0;
+  return { ...s, total, done, wip, state, pct };
+});
+const bySlug = Object.fromEntries(specs.map(s => [s.slug, s]));
+specs.forEach(s => { s.blockedBy = s.deps.filter(d => bySlug[d] && bySlug[d].state !== "done"); });
+
+const esc = v => String(v).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const md = v => esc(v).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/`([^`]+?)`/g, "<code>$1</code>");
+const shortName = s => s.name.replace(/^Platform\s+/i, "").replace(/^SPEC-\d+\s+/, "");
+
+/* ---------- Orden recomendado (topológico) ---------- */
+function topoOrder() {
+  const order = [], seen = new Set();
+  const visit = slug => {
+    if (seen.has(slug) || !bySlug[slug]) return;
+    seen.add(slug);
+    bySlug[slug].deps.forEach(visit);
+    order.push(slug);
+  };
+  [...specs].sort((a, b) => PHASES.indexOf(a.phase) - PHASES.indexOf(b.phase)).forEach(s => visit(s.slug));
+  return order.map(s => bySlug[s]);
+}
+
+/* ---------- Render ---------- */
+function ring(pct) {
+  const r = 44, c = 2 * Math.PI * r, off = c * (1 - pct / 100);
+  return `<svg class="ring" viewBox="0 0 104 104" role="img" aria-label="Progreso global ${pct}%">
+    <circle cx="52" cy="52" r="${r}" fill="none" stroke="#EFE3D5" stroke-width="10"/>
+    <circle cx="52" cy="52" r="${r}" fill="none" stroke="#2D5F5D" stroke-width="10" stroke-linecap="round"
+      stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}" transform="rotate(-90 52 52)"/>
+    <text x="52" y="58" text-anchor="middle" font-size="22" font-weight="800" fill="#1C2A29">${pct}%</text>
+  </svg>`;
+}
+
+function renderHeader() {
+  const meta = [
+    `${specs.length} especificaciones`,
+    DATA.reviewedAt ? `Estado revisado el ${new Date(DATA.reviewedAt).toLocaleDateString("es-ES")}` : null,
+    `Generado el ${new Date(DATA.generatedAt).toLocaleDateString("es-ES")}`,
+  ].filter(Boolean);
+  document.getElementById("heroMeta").innerHTML = meta.map(m => `<span>${esc(m)}</span>`).join("");
+
+  const tasks = specs.flatMap(s => s.tasks);
+  const tDone = tasks.filter(t => t.state === "done").length;
+  const tWip = tasks.filter(t => t.state === "wip").length;
+  const globalPct = tasks.length ? Math.round(((tDone + tWip * .5) / tasks.length) * 100) : 0;
+  const count = st => specs.filter(s => s.state === st).length;
+  const endpoints = specs.reduce((n, s) => n + s.endpoints.length, 0);
+  const screens = specs.reduce((n, s) => n + s.screens, 0);
+  const ready = specs.filter(s => s.state !== "done" && !s.blockedBy.length).length;
+
+  document.getElementById("kpis").innerHTML = `
+    <div class="panel kpi kpi-main">${ring(globalPct)}
+      <div><div class="kpi-label">Progreso global</div>
+        <div class="kpi-value">${tDone}<small> / ${tasks.length} tareas</small></div>
+        <div class="kpi-split"><span><span class="dot done"></span> <b>${tDone}</b> hechas</span><span><span class="dot wip"></span> <b>${tWip}</b> en curso</span><span><span class="dot todo"></span> <b>${tasks.length - tDone - tWip}</b> pendientes</span></div>
+      </div></div>
+    <div class="panel kpi"><div class="kpi-label">Especificaciones</div>
+      <div class="kpi-value">${count("done")}<small> / ${specs.length} listas</small></div>
+      <div class="kpi-split"><span><b>${count("wip")}</b> en curso</span><span><b>${count("todo")}</b> sin empezar</span></div></div>
+    <div class="panel kpi"><div class="kpi-label">Desbloqueadas</div>
+      <div class="kpi-value">${ready}<small> specs</small></div>
+      <div class="kpi-split"><span>Con todas sus dependencias terminadas</span></div></div>
+    <div class="panel kpi"><div class="kpi-label">Alcance</div>
+      <div class="kpi-value">${endpoints}<small> endpoints</small></div>
+      <div class="kpi-split"><span><b>${screens}</b> pantallas diseñadas</span></div></div>`;
+}
+
+function renderNav() {
+  const groups = [["Plataforma", s => s.kind === "platform"], ["Funcionalidades", s => s.kind === "feature"]];
+  document.getElementById("nav").innerHTML = groups.map(([title, fn]) => `
+    <div class="nav-group"><div class="nav-title">${title}</div>
+      ${specs.filter(fn).map(s => `<a class="nav-link" href="#${s.slug}"><span class="dot ${s.state}"></span><span class="label">${esc(shortName(s))}</span><span class="pct">${s.pct}%</span></a>`).join("")}
+    </div>`).join("");
+}
+
+function renderNext() {
+  const ordered = topoOrder();
+  const ready = ordered.filter(s => s.state !== "done" && !s.blockedBy.length).slice(0, 4);
+  document.getElementById("next").innerHTML = `
+    <h3>Siguiente paso</h3>
+    <p class="hint">Specs sin terminar cuyas dependencias ya están hechas, en orden de construcción.</p>
+    ${ready.map((s, i) => `<a class="next-item" href="#${s.slug}"><span class="n">${i + 1}</span>
+      <div><strong>${esc(shortName(s))}</strong><span>${s.total} tareas · ${STATE_LABEL[s.state].toLowerCase()} · ${s.pct}%</span></div></a>`).join("") || `<p class="hint">Todo implementado 🎉</p>`}
+    ${DATA.reviewedNote ? `<div class="note">${md(DATA.reviewedNote)}</div>` : ""}`;
+
+  const lanes = PHASES.map(phase => {
+    const items = ordered.filter(s => s.phase === phase);
+    const t = items.reduce((a, s) => ({ total: a.total + s.total, done: a.done + s.done, wip: a.wip + s.wip }), { total: 0, done: 0, wip: 0 });
+    const w = n => t.total ? (n / t.total * 100).toFixed(1) : 0;
+    return `<div class="lane"><div class="lane-head">${phase}<span>${t.done}/${t.total}</span></div>
+      <div class="lane-bar"><i style="width:${w(t.done)}%;background:var(--done)"></i><i style="width:${w(t.wip)}%;background:var(--wip)"></i></div>
+      ${items.map(s => `<a class="lane-item" href="#${s.slug}"><span class="dot ${s.state === "todo" && s.blockedBy.length ? "blocked" : s.state}"></span><span class="label">${esc(shortName(s))}</span></a>`).join("")}
+    </div>`;
+  }).join("");
+  document.getElementById("lanes").innerHTML = `
+    <h3>Hoja de ruta</h3>
+    <p class="hint" style="color:var(--muted);font-size:13px;margin:0">Orden de construcción por fase. <span class="dot blocked"></span> bloqueada por dependencias · <span class="dot wip"></span> en curso · <span class="dot done"></span> hecha</p>
+    <div class="lane-grid">${lanes}</div>`;
+}
+
+const filters = { q: "", phase: "Todas", state: "Todos" };
+
+function renderFilters() {
+  const mk = (id, key, options) => {
+    document.getElementById(id).innerHTML = options.map(([v, label]) =>
+      `<button class="chip-btn" type="button" data-key="${key}" data-value="${v}" aria-pressed="${filters[key] === v}">${label}</button>`).join("");
+  };
+  mk("phaseFilter", "phase", [["Todas", "Todas"], ...PHASES.map(p => [p, p])]);
+  mk("stateFilter", "state", [["Todos", "Cualquier estado"], ["done", '<span class="dot done"></span>Hechas'], ["wip", '<span class="dot wip"></span>En curso'], ["todo", '<span class="dot todo"></span>Pendientes']]);
+}
+
+function matches(s) {
+  if (filters.phase !== "Todas" && s.phase !== filters.phase) return false;
+  if (filters.state !== "Todos" && s.state !== filters.state) return false;
+  if (!filters.q) return true;
+  const hay = [s.name, s.slug, s.summary, ...s.tasks.map(t => t.title), ...s.endpoints.map(e => e.path)].join(" ").toLowerCase();
+  return filters.q.split(/\s+/).every(w => hay.includes(w));
+}
+
+function card(s) {
+  const scopes = [s.scope.server && "Server", s.scope.web && "Web", s.publicApi && "API pública"].filter(Boolean);
+  const w = n => s.total ? (n / s.total * 100).toFixed(1) : 0;
+  return `<article class="panel card" id="${s.slug}">
+    ${s.screenshot ? `<a class="card-shot" href="${esc(s.href)}" style="background-image:url('${esc(s.screenshot)}')" aria-label="Ver ${esc(s.name)}"></a>` : ""}
+    <div class="card-body">
+      <div class="card-top">
+        <span class="tag">${s.phase}</span>
+        ${scopes.map(x => `<span class="tag scope">${x}</span>`).join("")}
+        <span class="state-pill ${s.state}"><span class="dot ${s.state}"></span>${STATE_LABEL[s.state]}</span>
+      </div>
+      <h3>${esc(s.name)}</h3>
+      <div class="slug">${esc(s.slug)}</div>
+      <p class="summary">${md(s.summary)}</p>
+      ${s.note ? `<div class="card-note">${md(s.note)}</div>` : ""}
+      ${s.state !== "done" && s.blockedBy.length ? `<div class="blocked-note"><span class="dot blocked"></span>Esperando ${s.blockedBy.length} dependencia${s.blockedBy.length > 1 ? "s" : ""}</div>` : ""}
+      <div class="progress">
+        <div class="progress-row"><span><b>${s.done}</b> de ${s.total} tareas${s.wip ? ` · ${s.wip} en curso` : ""}</span><b>${s.pct}%</b></div>
+        <div class="bar"><i class="done" style="width:${w(s.done)}%"></i><i class="wip" style="width:${w(s.wip)}%"></i></div>
+      </div>
+      ${s.deps.length ? `<div class="deps"><span class="deps-label">Depende de</span>${s.deps.map(d => bySlug[d] ? `<a class="dep" href="#${d}"><span class="dot ${bySlug[d].state}"></span>${esc(shortName(bySlug[d]))}</a>` : "").join("")}</div>` : ""}
+      <details class="tasks">
+        <summary>Tareas${s.endpoints.length ? " y endpoints" : ""}</summary>
+        ${s.tasks.map(t => `<div class="task" title="${TASK_LABEL[t.state]}"><span class="dot ${t.state}"></span><span class="tid">${esc(t.id)}</span><span class="tt">${md(t.title)}</span><span class="tm">${esc(t.module || t.target)}</span></div>`).join("")}
+        ${s.endpoints.length ? `<div class="endpoints">${s.endpoints.map(e => `<div class="ep"><b>${esc(e.method)}</b><span>${esc(e.path)}</span></div>`).join("")}</div>` : ""}
+      </details>
+    </div>
+    <div class="card-foot">
+      <span class="stat"><b>${s.total}</b> tareas</span>
+      <span class="stat"><b>${s.endpoints.length}</b> endpoints</span>
+      <span class="stat"><b>${s.components}</b> componentes</span>
+      <a class="open" href="${esc(s.href)}">Abrir spec →</a>
+    </div>
+  </article>`;
+}
+
+function renderGrid() {
+  const list = topoOrder().filter(matches);
+  document.getElementById("grid").innerHTML = list.length ? list.map(card).join("") : `<div class="panel empty">Ninguna especificación coincide con los filtros.</div>`;
+}
+
+document.addEventListener("click", e => {
+  const btn = e.target.closest(".chip-btn");
+  if (!btn) return;
+  filters[btn.dataset.key] = btn.dataset.value;
+  renderFilters(); renderGrid();
+});
+document.getElementById("search").addEventListener("input", e => { filters.q = e.target.value.trim().toLowerCase(); renderGrid(); });
+
+document.getElementById("footNote").textContent = "Bitdesal · Tabala";
+renderHeader(); renderNav(); renderNext(); renderFilters(); renderGrid();
+</script>
+</body>
+</html>
