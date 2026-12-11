@@ -1,31 +1,111 @@
 package com.bitdesal.tabala.database
 
+import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import org.flywaydb.core.Flyway
 import org.sqlite.SQLiteConfig
 import org.sqlite.SQLiteDataSource
+import java.io.Closeable
 import java.io.File
+import java.util.concurrent.Semaphore
 
 private const val BUSY_TIMEOUT_MS = 5_000
+private const val READER_POOL_SIZE = 8
 
-/**
- * Opens the SQLite database at [path], applies pending Flyway migrations and returns a driver
- * whose connections all enforce foreign keys and use WAL (required by Litestream).
- */
-fun openDatabase(path: String): SqlDriver {
+fun openDatabaseAccess(path: String): DatabaseAccess {
     File(path).absoluteFile.parentFile?.mkdirs()
     val url = "jdbc:sqlite:$path"
-    val config = SQLiteConfig().apply {
+    val sqliteConfig = newSqliteConfig()
+    val properties = sqliteConfig.toProperties()
+
+    Flyway.configure()
+        .dataSource(SQLiteDataSource(sqliteConfig).apply { setUrl(url) })
+        .load()
+        .migrate()
+
+    val writerDriver = JdbcSqliteDriver(url, properties)
+    return DatabaseAccess(
+        path = path,
+        url = url,
+        properties = properties,
+        writerDriver = writerDriver,
+    )
+}
+
+@Deprecated("Use openDatabaseAccess for NFR-03 single-writer / reader pool")
+fun openDatabase(path: String): SqlDriver = openDatabaseAccess(path).writerDriverForTests()
+
+class DatabaseAccess internal constructor(
+    private val path: String,
+    private val url: String,
+    private val properties: java.util.Properties,
+    private val writerDriver: JdbcSqliteDriver,
+) : Closeable {
+    private val writeMutex = Mutex()
+    private val readerPermits = Semaphore(READER_POOL_SIZE)
+    @Volatile
+    private var closed = false
+
+    internal fun writerDriverForTests(): SqlDriver = writerDriver
+
+    suspend fun <T> read(block: suspend (SqlDriver) -> T): T = withContext(Dispatchers.IO) {
+        checkOpen()
+        readerPermits.acquire()
+        try {
+            JdbcSqliteDriver(url, properties).use { reader ->
+                block(reader)
+            }
+        } finally {
+            readerPermits.release()
+        }
+    }
+
+    suspend fun <T> writeTransaction(block: suspend (SqlDriver) -> T): T = withContext(Dispatchers.IO) {
+        checkOpen()
+        writeMutex.withLock {
+            block(writerDriver)
+        }
+    }
+
+    fun ping(): Boolean {
+        if (closed) return false
+        return try {
+            JdbcSqliteDriver(url, properties).use { reader ->
+                reader.queryLong("SELECT 1") == 1L
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    override fun close() {
+        if (closed) return
+        closed = true
+        writerDriver.close()
+    }
+
+    private fun checkOpen() {
+        check(!closed) { "DatabaseAccess is closed" }
+    }
+
+    private fun SqlDriver.queryLong(sql: String): Long? =
+        executeQuery(null, sql, { cursor -> QueryResult.Value(cursor.takeIf { it.next().value }?.getLong(0)) }, 0).value
+}
+
+private fun newSqliteConfig(): SQLiteConfig =
+    SQLiteConfig().apply {
         enforceForeignKeys(true)
         setJournalMode(SQLiteConfig.JournalMode.WAL)
         setBusyTimeout(BUSY_TIMEOUT_MS)
     }
 
-    Flyway.configure()
-        .dataSource(SQLiteDataSource(config).apply { setUrl(url) })
-        .load()
-        .migrate()
+fun SqlDriver.queryPragmaLong(sql: String): Long? =
+    executeQuery(null, sql, { cursor -> QueryResult.Value(cursor.takeIf { it.next().value }?.getLong(0)) }, 0).value
 
-    return JdbcSqliteDriver(url, config.toProperties())
-}
+fun SqlDriver.queryPragmaString(sql: String): String? =
+    executeQuery(null, sql, { cursor -> QueryResult.Value(cursor.takeIf { it.next().value }?.getString(0)) }, 0).value

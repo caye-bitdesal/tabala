@@ -2,6 +2,11 @@
 
 Guidance for AI coding agents working on **Tabala** (Muixeranga d'Elx). This file is the source of truth for agent behavior in this repo. If other docs or prompts (e.g. `.github/scripts/ai_review.py`, BitDesal skill templates) disagree, follow **AGENTS.md**.
 
+**Android Studio:** Gemini reads this file on every prompt, and the detailed guides in
+[`docs/agent/`](docs/agent/) are imported at the end with `@` lines, so they apply too. Edit
+`docs/agent/` (not `.cursor/rules/`) to change team-wide agent rules. The Android guides are adapted
+from the Weel Android app (`picalandroid`) to Kotlin Multiplatform.
+
 ## Project overview
 
 Tabala is a **Kotlin Multiplatform** monorepo: shared domain models, a **Ktor** backend on the VPS, and **Compose Multiplatform** clients (Android, Desktop JVM, Web JS/Wasm). Product scope covers colla operations — members, events, areas, contracts, inventory, figures, documents, attendance — aligned with the backend data model and API contract.
@@ -78,10 +83,26 @@ Gradle modules: `:core`, `:server`, `:app:shared`, `:app:androidApp`, `:app:desk
 ## UI conventions (Compose Multiplatform)
 
 - **Unidirectional flow:** UI reads state, sends events to ViewModel.
-- Prefer **`collectAsStateWithLifecycle()`** on Android; on other targets use `collectAsState()` or lifecycle-compose where available.
+- Collect flows with **`collectAsStateWithLifecycle()`** on every target (multiplatform `lifecycle-runtime-compose`); not `collectAsState()` in production UI.
 - Correct side-effects: `LaunchedEffect`, `DisposableEffect` — no navigation as accidental composition side-effects.
 - **File-level** `const val` and small private helpers **after imports**, before types (same habit as Weel/picalandroid).
 - Previews where the target supports them; keep web/desktop-specific UI in the right source set.
+
+## Android (KMP)
+
+The Android app (`:app:androidApp`) follows modern Android practices, applied through shared code:
+
+- **Single Activity**, edge-to-edge, 100% Compose; screens, ViewModels and navigation live in
+  `app/shared/src/commonMain`, not in the Android module.
+- Android-only APIs (Context, permissions, activity results, intents, file pickers) only in
+  `app/shared/src/androidMain`, behind an `interface` bound in Koin or a small expect/actual.
+- Koin starts in `TabalaApplication` with `androidContext(...)`; ViewModels never hold `Context`.
+- Strings and images come from Compose Multiplatform resources (`composeResources/`), not `res/values`.
+- Persistence on Android follows the KMP rules above: no Room; SQLDelight only if a spec adds an
+  offline cache.
+
+Details in [`docs/agent/kmp-android.md`](docs/agent/kmp-android.md) and
+[`docs/agent/android-lifecycle.md`](docs/agent/android-lifecycle.md).
 
 ## ViewModels and state
 
@@ -139,10 +160,36 @@ Do not add trivial wiring-only tests.
 - **Do not commit or push** unless the user asks.
 - **Do not edit** CI/review scripts unless the task requires it.
 - Commit prefixes when asked: `feat:`, `fix:`, `test:`, `spec:`, `care:`.
+- Formatting: 4-space indent, 120-char lines (`.editorconfig`, shared with Android Studio's code style).
+
+## Imported agent guides
+
+@./docs/agent/kmp-android.md
+
+@./docs/agent/android-lifecycle.md
+
+@./docs/agent/compose.md
+
+@./docs/agent/state-and-flows.md
+
+@./docs/agent/coroutines.md
+
+@./docs/agent/repositories-http.md
+
+@./docs/agent/paging.md
+
+@./docs/agent/kotlin-style.md
+
+@./docs/agent/naming.md
+
+@./docs/agent/testing.md
+
+@./docs/agent/pull-requests.md
 
 ## References
 
 - Product and technical spec: `docs/especificacion-tecnica.md` (v1.3)
 - Implementation decisions: `docs/decisiones.md`
+- Agent guides: [`docs/agent/`](docs/agent/) (imported above)
 - BitDesal skills: [`.agents/skills/bitdesal-*`](.agents/skills/) (Studio) and
   `.cursor/skills/bitdesal-*` (Cursor; KMP-aware prompts)

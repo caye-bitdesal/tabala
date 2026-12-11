@@ -18,7 +18,7 @@ from google import genai
 from google.genai import types
 from github import Auth, Github
 
-GEMINI_MODEL = "gemini-3.1-pro-preview"
+GEMINI_MODEL = "gemini-3.6-flash"
 PROJECT_NAME = os.environ.get("PROJECT_NAME", "Tabala")
 REVIEWED_EXTENSIONS = ("*.kt", "*.kts", "*.sq", "*.xml", "*.toml")
 MAX_DIFF_CHARS = 90_000
@@ -32,6 +32,11 @@ SYSTEM_PROMPT = textwrap.dedent(f"""\
       :app:shared (Compose Multiplatform UI + Ktor client + Koin)
     - Targets: Android, Desktop (JVM), Web (JS/Wasm); server is JVM-only
     - UI: Jetpack Compose Multiplatform with Material 3
+    - Android Navigation: Jetpack Navigation Compose — 3
+    - Android Architecture: MVVM + repositories / data layer, single Activity
+    - Android Dependency Injection: Koin
+    - Android Reactivity: Kotlin Coroutines, StateFlow / SharedFlow, lifecycle-aware collection
+    - Android Persistence: Room (SQLite), DataStore Preferences
     - Backend: Ktor REST API, JSON via kotlinx.serialization; Firebase token verification
     - Persistence: SQLite on server (SQLDelight and/or Flyway); optional SQLDelight
       cache on Android/JVM — remote-only on JS/Wasm unless explicitly designed
@@ -39,8 +44,10 @@ SYSTEM_PROMPT = textwrap.dedent(f"""\
     - Reactivity: Kotlin Coroutines, ViewModel in shared UI
 
     Read AGENTS.md at the repo root when present — it overrides generic assumptions.
-
-    Review criteria — comment only on these:
+    
+    ─────────────────────────────────────────
+    REVIEW CRITERIA — comment only on these:
+    ─────────────────────────────────────────
 
     1. BUGS
        Logic errors, null/crash risks, incorrect API usage, resource or memory leaks,

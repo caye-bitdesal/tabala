@@ -82,3 +82,9 @@ local.properties
 
 ### Scratch
 .scratch
+
+### local environment values
+.env.local
+
+### local db
+data/*.db
