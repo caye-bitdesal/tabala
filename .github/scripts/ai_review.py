@@ -28,7 +28,7 @@ from github import Github, Auth
 # Update to the latest available model when Google releases new ones.
 # See: https://ai.google.dev/gemini-api/docs/models
 GEMINI_MODEL = "gemini-3.6-flash"
-PROJECT_NAME = os.environ.get("PROJECT_NAME", "Tabala")
+PROJECT_NAME = "Tabala"
 # Only review these file types (keeps the diff focused and tokens down)
 REVIEWED_EXTENSIONS = ("*.kt", "*.kts", "*.sq", "*.xml", "*.toml")
 # Hard cap on diff size sent to the model (characters, not tokens)
@@ -313,7 +313,7 @@ def format_review_body(review: dict) -> str:
         lines.append("")
 
     lines.append(
-        "*Generated automatically for {PROJECT_NAME} by the AI Code Review workflow "
+        "*Generated automatically for **{PROJECT_NAME}** by the AI Code Review workflow "
         f"using **{GEMINI_MODEL}**. A human reviewer must still approve before merging.*"
     )
     return "\n".join(lines)
