@@ -15,7 +15,7 @@ data class HealthResponse(
 )
 
 fun Route.registerHealthRoutes(databaseAccess: DatabaseAccess, version: String) {
-    get("/api/health") {
+    get("health") {
         val dbOk = databaseAccess.ping()
         if (dbOk) {
             call.respond(HttpStatusCode.OK, HealthResponse(status = "ok", version = version, db = "ok"))

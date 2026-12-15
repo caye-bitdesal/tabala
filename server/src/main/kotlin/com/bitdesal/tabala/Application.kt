@@ -6,11 +6,12 @@ import com.bitdesal.tabala.database.openDatabaseAccess
 import com.bitdesal.tabala.di.serverModules
 import com.bitdesal.tabala.error.installErrorHandling
 import com.bitdesal.tabala.http.JsonBodyLimitPlugin
-import com.bitdesal.tabala.routes.registerHealthRoutes
 import com.bitdesal.tabala.http.TrustedProxyPlugin
 import com.bitdesal.tabala.http.configureCredentialedCors
 import com.bitdesal.tabala.http.configurePublicGetCors
 import com.bitdesal.tabala.http.configureRequestLogging
+import com.bitdesal.tabala.routes.registerHealthRoutes
+import io.ktor.http.*
 import io.ktor.serialization.kotlinx.json.*
 import io.ktor.server.application.*
 import io.ktor.server.engine.*
@@ -18,7 +19,6 @@ import io.ktor.server.netty.*
 import io.ktor.server.plugins.contentnegotiation.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
-import io.ktor.http.*
 import org.koin.ktor.plugin.Koin
 import org.koin.logger.slf4jLogger
 
@@ -57,7 +57,6 @@ fun Application.module(
     install(JsonBodyLimitPlugin)
     installErrorHandling()
 
-    // Public routes use open GET CORS; credentialed CORS must not wrap them (nested CORS duplicates ACAO).
     routing {
         route("/api/v1/public") {
             configurePublicGetCors()
@@ -65,13 +64,13 @@ fun Application.module(
                 call.respond(HttpStatusCode.NoContent)
             }
         }
-    }
 
-    routing {
-        configureCredentialedCors(config)
-        registerHealthRoutes(databaseAccess, SERVER_VERSION)
-        route("/api/v1") {
-            // Future authenticated /api/v1/* routes (not under public).
+        route("/api") {
+            configureCredentialedCors(config)
+            registerHealthRoutes(databaseAccess, SERVER_VERSION)
+            route("/v1") {
+                // Future authenticated /api/v1/* routes (sibling of public, not under credentialed parent of public).
+            }
         }
     }
 }
