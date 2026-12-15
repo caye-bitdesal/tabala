@@ -4,10 +4,12 @@ import com.bitdesal.tabala.api.client.MuixerangaApi
 import com.bitdesal.tabala.platform.GoogleSignInBridge
 import com.bitdesal.tabala.platform.createGoogleSignInBridge
 import com.bitdesal.tabala.platform.createPlatformHttpClientEngine
+import com.bitdesal.tabala.session.AuthViewModel
 import com.bitdesal.tabala.session.SessionManager
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import org.koin.core.module.Module
+import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 
 const val DEFAULT_API_BASE_URL = "http://localhost:8080/api/v1"
@@ -45,5 +47,6 @@ fun sharedModules(
         single<HttpClient> { get<SessionManager>().httpClient }
         single<MuixerangaApi> { get<SessionManager>().api }
         single<GoogleSignInBridge> { createGoogleSignInBridge() }
+        viewModel { AuthViewModel(sessionManager = get(), googleSignInBridge = get()) }
     },
 )
