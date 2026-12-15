@@ -88,9 +88,13 @@ SYSTEM_PROMPT = textwrap.dedent("""\
        deeply nested code that should be extracted.
 
     4. REUSABILITY
-       Duplicated logic, utilities that duplicate platform APIs, components that
-       should be shared in app/shared, missed opportunity to generalise existing code.
+       Duplicated logic that already exists (or could be abstracted), new utilities that
+       duplicate platform APIs, components that should be shared in app/shared, missed opportunity 
+       to generalise existing code.
 
+    ─────────────────────────────────────────
+    PREVIOUS REVIEW COMMENTS
+    ─────────────────────────────────────────
     If previous review comments are included, determine which concerns were addressed
     and list them in addressed_comments.
 
@@ -128,11 +132,10 @@ SYSTEM_PROMPT = textwrap.dedent("""\
     Use verdict="approve" when there are no issues at all.
 """)
 
-SEVERITY_LABEL = {
-    "error": "[error]",
-    "warning": "[warning]",
-    "suggestion": "[suggestion]",
-}
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
 SEVERITY_EMOJI = {"error": "🔴", "warning": "🟡", "suggestion": "🔵"}
 CATEGORY_LABEL = {
     "bug": "Bug",
@@ -142,8 +145,9 @@ CATEGORY_LABEL = {
 }
 
 
+
 def run_git(cmd: str) -> str:
-    result = subprocess.run(cmd, shell=True, capture_output=True, text=True, check=False)
+    result = subprocess.run(cmd, shell=True, capture_output=True, text=True)
     return result.stdout
 
 
@@ -156,31 +160,27 @@ def get_diff(base_sha: str, head_sha: str) -> str:
 
 
 def get_previous_review_comments(pr) -> list[dict]:
+    """Collect inline review comments from previous review rounds (human + bot)."""
     comments = []
     for comment in pr.get_review_comments():
-        comments.append(
-            {
-                "file": comment.path,
-                "line": comment.original_line,
-                "body": comment.body,
-                "author": comment.user.login,
-            }
-        )
-    return comments
-
-
-def get_previous_issue_comments(pr) -> list[dict]:
-    comments = []
-    for comment in pr.get_issue_comments():
-        if "github-actions" in (comment.user.login or ""):
-            continue
-        comments.append({"author": comment.user.login, "body": comment.body})
+        comments.append({
+            "file": comment.path,
+            "line": comment.original_line,
+            "body": comment.body,
+            "author": comment.user.login,
+            "is_bot": "github-actions" in (comment.user.login or ""),
+        })
     return comments
 
 
 def dismiss_stale_bot_reviews(pr, final_verdict: str) -> None:
+    """Dismiss previous REQUEST_CHANGES reviews posted by this bot.
+
+    Called when the new review has no blocking errors — meaning the PR is
+    now mergeable and the old blocks should be lifted automatically.
+    """
     if final_verdict == "REQUEST_CHANGES":
-        return
+        return  # New errors found; leave old reviews visible.
 
     dismissed = 0
     for review in pr.get_reviews():
@@ -193,6 +193,16 @@ def dismiss_stale_bot_reviews(pr, final_verdict: str) -> None:
                 print(f"[review] Could not dismiss review {review.id}: {exc}")
     if dismissed:
         print(f"[review] Dismissed {dismissed} stale REQUEST_CHANGES review(s)")
+
+
+def get_previous_issue_comments(pr) -> list[dict]:
+    """Collect general (non-review) PR comments from humans."""
+    comments = []
+    for comment in pr.get_issue_comments():
+        if "github-actions" in (comment.user.login or ""):
+            continue
+        comments.append({"author": comment.user.login, "body": comment.body})
+    return comments
 
 
 def build_user_prompt(
@@ -265,21 +275,20 @@ def call_gemini(user_prompt: str) -> dict:
 
 
 def format_review_body(review: dict) -> str:
-    lines = [f"## AI Code Review for {PROJECT_NAME}\n", review["summary"], ""]
+    """Convert the structured review dict into a GitHub-flavoured Markdown body."""
+    lines = ["## 🤖 AI Code Review for {PROJECT_NAME}\n", review["summary"], ""]
 
     issues = review.get("issues", [])
     if issues:
         lines.append("---\n### Issues\n")
         for issue in issues:
             emoji = SEVERITY_EMOJI.get(issue["severity"], "⚪")
-            cat = CATEGORY_LABEL.get(issue["category"], issue["category"])
-            severity = SEVERITY_LABEL.get(issue["severity"], "[info]")
             category = CATEGORY_LABEL.get(issue["category"], issue["category"])
             location = f"`{issue['file']}`"
             if issue.get("line"):
                 location += f" line {issue['line']}"
-            lines.append(f"#### {severity} {issue['title']}")
-            lines.append(f"**Category:** {category} | **Location:** {location}\n")
+            lines.append(f"#### {emoji} {issue['title']}")
+            lines.append(f"**Category:** {category} &nbsp;|&nbsp; **Location:** {location}\n")
             lines.append(f"{issue['body']}\n")
 
     questions = review.get("open_questions", [])
@@ -291,27 +300,34 @@ def format_review_body(review: dict) -> str:
 
     addressed = review.get("addressed_comments", [])
     if addressed:
-        lines.append("---\n### Addressed from Previous Review\n")
+        lines.append("---\n### ✅ Addressed from Previous Review\n")
         for item in addressed:
             lines.append(f"- {item}")
         lines.append("")
 
     praise = review.get("praise", [])
     if praise:
-        lines.append("---\n### Well Done\n")
+        lines.append("---\n### 👍 Well Done\n")
         for item in praise:
             lines.append(f"- {item}")
         lines.append("")
 
     lines.append(
-        "---\n"
-        f"*Generated automatically for {PROJECT_NAME} by the AI Code Review workflow "
+        "*Generated automatically for {PROJECT_NAME} by the AI Code Review workflow "
         f"using **{GEMINI_MODEL}**. A human reviewer must still approve before merging.*"
     )
     return "\n".join(lines)
 
 
 def resolve_verdict(review: dict) -> str:
+    """Map the model's verdict to a GitHub event, enforcing severity rules.
+
+    Rules:
+    - REQUEST_CHANGES is only allowed when at least one issue has severity="error".
+      Warnings and suggestions alone must never block a merge.
+    - COMMENT is used when the model says approve; GITHUB_TOKEN cannot post APPROVE.
+    - COMMENT is used for everything in between.
+    """
     has_errors = any(issue.get("severity") == "error" for issue in review.get("issues", []))
     raw = review.get("verdict", "comment").upper()
 
@@ -325,6 +341,11 @@ def resolve_verdict(review: dict) -> str:
         raw = "COMMENT"
 
     return raw
+
+
+# ---------------------------------------------------------------------------
+# Entry point
+# ---------------------------------------------------------------------------
 
 
 def main() -> None:
@@ -342,6 +363,7 @@ def main() -> None:
         sys.exit(0)
     print(f"[review] Diff size: {len(diff):,} chars")
 
+    # ── 2. Fetch PR context from GitHub ─────────────────────────────────────
     github = Github(auth=Auth.Token(token))
     repo = github.get_repo(repo_name)
     pr = repo.get_pull(pr_number)
@@ -353,6 +375,7 @@ def main() -> None:
         f"{len(issue_comments)} issue comment(s)"
     )
 
+    # ── 3. Call Gemini ───────────────────────────────────────────────────────
     prompt = build_user_prompt(
         diff=diff,
         pr_title=pr.title,
@@ -368,14 +391,18 @@ def main() -> None:
         f"{len(review.get('open_questions', []))} question(s)"
     )
 
+    # ── 4. Resolve verdict and post the GitHub PR review ────────────────────
     final_verdict = resolve_verdict(review)
     body = format_review_body(review)
 
+    # Dismiss previous bot REQUEST_CHANGES reviews before posting the new one
+    # so the PR is not left in a blocked state when errors are gone.
     dismiss_stale_bot_reviews(pr, final_verdict)
 
     pr.create_review(body=body, event=final_verdict)
     print(f"[review] Review posted (event={final_verdict})")
 
+    # ── 5. Post open questions as a separate comment so they are highly visible
     questions = review.get("open_questions", [])
     if questions:
         question_body = "### Questions for the author\n\n"
