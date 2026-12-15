@@ -1,5 +1,13 @@
 package com.bitdesal.tabala
 
+import com.bitdesal.tabala.auth.AccountLinkingService
+import com.bitdesal.tabala.auth.AuthRateLimiters
+import com.bitdesal.tabala.auth.BootstrapAdmin
+import com.bitdesal.tabala.auth.GoogleIdTokenService
+import com.bitdesal.tabala.auth.JwtService
+import com.bitdesal.tabala.auth.SessionService
+import com.bitdesal.tabala.auth.installConsentRequired
+import com.bitdesal.tabala.auth.installJwtAuthentication
 import com.bitdesal.tabala.config.EnvConfig
 import com.bitdesal.tabala.database.DatabaseAccess
 import com.bitdesal.tabala.database.openDatabaseAccess
@@ -10,17 +18,28 @@ import com.bitdesal.tabala.http.TrustedProxyPlugin
 import com.bitdesal.tabala.http.configureCredentialedCors
 import com.bitdesal.tabala.http.configurePublicGetCors
 import com.bitdesal.tabala.http.configureRequestLogging
+import com.bitdesal.tabala.mapping.UserSelfMapper
+import com.bitdesal.tabala.routes.registerAuthRoutes
 import com.bitdesal.tabala.routes.registerHealthRoutes
-import io.ktor.http.*
-import io.ktor.serialization.kotlinx.json.*
-import io.ktor.server.application.*
-import io.ktor.server.engine.*
-import io.ktor.server.netty.*
-import io.ktor.server.plugins.contentnegotiation.*
-import io.ktor.server.response.*
-import io.ktor.server.routing.*
+import com.bitdesal.tabala.routes.registerMeRoutes
+import io.ktor.http.HttpStatusCode
+import io.ktor.serialization.kotlinx.json.json
+import io.ktor.server.application.Application
+import io.ktor.server.application.ApplicationStopped
+import io.ktor.server.application.install
+import io.ktor.server.engine.embeddedServer
+import io.ktor.server.netty.Netty
+import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.server.response.respond
+import io.ktor.server.routing.get
+import io.ktor.server.routing.route
+import io.ktor.server.routing.routing
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import org.koin.ktor.ext.inject
 import org.koin.ktor.plugin.Koin
 import org.koin.logger.slf4jLogger
+import java.time.Clock
 
 private const val SERVER_VERSION = "1.0.0"
 
@@ -40,22 +59,40 @@ fun main() {
 fun Application.module(
     config: EnvConfig,
     databaseAccess: DatabaseAccess = openDatabaseAccess(config.dbPath),
+    clock: Clock = Clock.systemUTC(),
 ) {
+    install(Koin) {
+        slf4jLogger()
+        modules(serverModules(config, databaseAccess, clock))
+    }
+
+    val json by inject<Json>()
+    val googleIdTokenService by inject<GoogleIdTokenService>()
+    val jwtService by inject<JwtService>()
+    val sessionService by inject<SessionService>()
+    val accountLinkingService by inject<AccountLinkingService>()
+    val bootstrapAdmin by inject<BootstrapAdmin>()
+    val userSelfMapper by inject<UserSelfMapper>()
+    val rateLimiters by inject<AuthRateLimiters>()
+
+    runBlocking {
+        bootstrapAdmin.runIfNeeded(config.bootstrapAdminEmail)
+    }
+    val purgeJob = sessionService.startPurgeJob(this)
+
     monitor.subscribe(ApplicationStopped) {
+        purgeJob.cancel()
         databaseAccess.close()
     }
 
-    install(Koin) {
-        slf4jLogger()
-        modules(serverModules(config, databaseAccess))
-    }
     install(TrustedProxyPlugin)
     configureRequestLogging(config.logLevel)
     install(ContentNegotiation) {
-        json()
+        json(json)
     }
     install(JsonBodyLimitPlugin)
     installErrorHandling()
+    installJwtAuthentication(jwtService, sessionService)
 
     routing {
         route("/api/v1/public") {
@@ -69,7 +106,22 @@ fun Application.module(
             configureCredentialedCors(config)
             registerHealthRoutes(databaseAccess, SERVER_VERSION)
             route("/v1") {
-                // Future authenticated /api/v1/* routes (sibling of public, not under credentialed parent of public).
+                installConsentRequired(databaseAccess)
+                registerAuthRoutes(
+                    config = config,
+                    googleIdTokenService = googleIdTokenService,
+                    accountLinkingService = accountLinkingService,
+                    sessionService = sessionService,
+                    jwtService = jwtService,
+                    userSelfLoader = userSelfMapper,
+                    rateLimiters = rateLimiters,
+                )
+                registerMeRoutes(
+                    databaseAccess = databaseAccess,
+                    userSelfMapper = userSelfMapper,
+                    sessionService = sessionService,
+                    clock = clock,
+                )
             }
         }
     }

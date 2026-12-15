@@ -45,6 +45,10 @@
     "specs/platform-core-contract"
   ],
   "images": [],
+  "diagrams": {
+    "path": "diagrams.md",
+    "summary": "Mermaid sequence and flowcharts: Google login, invite-only linking, refresh rotation, protected-route pipeline, logout, consent allowlist."
+  },
   "components": [
     {
       "name": "Application.module",
@@ -159,6 +163,11 @@
   ],
   "structure": "Authentication request lifecycle:\n\n```text\nPOST /api/v1/auth/google\n  → Origin CSRF check (if Origin present, must be ∈ CORS_ORIGINS)\n  → Auth rate limit (20 / 15 min per resolved client IP)\n  → GoogleIdTokenService.verify(idToken, nonce)\n  → AccountLinkingService.linkOrResolve(sub, email) [write tx]\n  → SessionService.createSession(userId, clientType, userAgent) [write tx]\n  → JwtService.issue(userId, role, sid)\n  → Response: AuthTokenResponse + Set-Cookie mux_refresh (web) | refreshToken (native)\n\nProtected request (Authorization: Bearer <jwt>)\n  → JwtService.verify → AuthPrincipal(userId, role, sid)\n  → SessionService.assertActive(sid, userId) [≤30s cache + immediate local invalidation]\n  → call.attributes.put(RequestUserIdKey, userId)\n  → ConsentRequiredPlugin (unless route is allowlisted)\n  → Route handler\n```",
   "sections": [
+    {
+      "title": "Authentication flow diagrams",
+      "description": "See `diagrams.md` in this spec folder for Mermaid **sequence** and **flowchart** diagrams (also rendered in `spec.html`).",
+      "behavior": "Covers: (1) GIS/Credential Manager → `POST /auth/google` → JWKS verify → account link → session + JWT/cookie; (2) invite-only linking decision tree; (3) refresh rotation and reuse → full session revoke; (4) Bearer + session cache + `consent_required`; (5) logout via Bearer or cookie; (6) local verification pointers."
+    },
     {
       "title": "Cookie policy (production vs local development)",
       "description": "Cookie name: `mux_refresh`, `HttpOnly`, `SameSite=Strict`, `Path=/api/v1/auth`, `Max-Age=2592000` (30 days).",

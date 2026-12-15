@@ -1,18 +1,46 @@
 package com.bitdesal.tabala.di
 
+import com.bitdesal.tabala.auth.AccountLinkingService
+import com.bitdesal.tabala.auth.ActiveSessionValidator
+import com.bitdesal.tabala.auth.AuthRateLimiters
+import com.bitdesal.tabala.auth.BootstrapAdmin
+import com.bitdesal.tabala.auth.GoogleIdTokenService
+import com.bitdesal.tabala.auth.JwksGoogleIdTokenService
+import com.bitdesal.tabala.auth.JwtService
+import com.bitdesal.tabala.auth.SessionService
 import com.bitdesal.tabala.config.EnvConfig
 import com.bitdesal.tabala.database.DatabaseAccess
+import com.bitdesal.tabala.mapping.UserSelfMapper
+import com.bitdesal.tabala.routes.UserSelfLoader
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
 import org.koin.dsl.module
+import java.time.Clock
 
-fun serverModules(config: EnvConfig, databaseAccess: DatabaseAccess) = module {
+@OptIn(ExperimentalSerializationApi::class)
+fun serverModules(
+    config: EnvConfig,
+    databaseAccess: DatabaseAccess,
+    clock: Clock = Clock.systemUTC(),
+) = module {
     single { config }
     single { databaseAccess }
+    single<Clock> { clock }
     single {
         Json {
             ignoreUnknownKeys = true
             encodeDefaults = true
+            explicitNulls = false
             isLenient = false
         }
     }
+    single<GoogleIdTokenService> { JwksGoogleIdTokenService(config = get(), clock = get()) }
+    single { JwtService(config = get(), clock = get()) }
+    single { SessionService(databaseAccess = get(), clock = get()) }
+    single<ActiveSessionValidator> { get<SessionService>() }
+    single { AccountLinkingService(databaseAccess = get(), clock = get()) }
+    single { BootstrapAdmin(databaseAccess = get(), clock = get()) }
+    single { UserSelfMapper(databaseAccess = get(), clock = get()) }
+    single<UserSelfLoader> { get<UserSelfMapper>() }
+    single { AuthRateLimiters(clock = get()) }
 }
