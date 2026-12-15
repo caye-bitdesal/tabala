@@ -1,7 +1,12 @@
 package com.bitdesal.tabala.di
 
+import com.bitdesal.tabala.api.client.MuixerangaApi
 import com.bitdesal.tabala.platform.GoogleSignInBridge
 import com.bitdesal.tabala.platform.createGoogleSignInBridge
+import com.bitdesal.tabala.platform.createPlatformHttpClientEngine
+import com.bitdesal.tabala.session.SessionManager
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.HttpClientEngine
 import org.koin.core.module.Module
 import org.koin.dsl.module
 
@@ -12,8 +17,8 @@ data class ApiConfig(
     val apiBaseUrl: String = DEFAULT_API_BASE_URL,
 ) {
     /**
-     * Origin passed to [com.bitdesal.tabala.api.client.MuixerangaApi], whose endpoint paths
-     * already start with `/api/v1/...` or `/api/health`.
+     * Origin passed to [MuixerangaApi], whose endpoint paths already start with
+     * `/api/v1/...` or `/api/health`.
      */
     val serverOrigin: String = normalizeServerOrigin(apiBaseUrl)
 
@@ -29,9 +34,16 @@ data class ApiConfig(
     }
 }
 
-fun sharedModules(apiConfig: ApiConfig = ApiConfig()): List<Module> = listOf(
+fun sharedModules(
+    apiConfig: ApiConfig = ApiConfig(),
+    httpClientEngine: HttpClientEngine? = null,
+): List<Module> = listOf(
     module {
         single { apiConfig }
+        single<HttpClientEngine> { httpClientEngine ?: createPlatformHttpClientEngine() }
+        single { SessionManager(apiConfig = get(), engine = get()) }
+        single<HttpClient> { get<SessionManager>().httpClient }
+        single<MuixerangaApi> { get<SessionManager>().api }
         single<GoogleSignInBridge> { createGoogleSignInBridge() }
     },
 )
