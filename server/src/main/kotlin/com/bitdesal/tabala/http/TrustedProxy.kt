@@ -7,7 +7,7 @@ import io.ktor.util.*
 
 val ResolvedClientIpKey = AttributeKey<String>("ResolvedClientIp")
 
-private val LOOPBACK_HOSTS = setOf("127.0.0.1", "::1", "0:0:0:0:0:0:0:1")
+private val LOOPBACK_HOSTS = setOf("127.0.0.1", "localhost", "::1", "0:0:0:0:0:0:0:1")
 
 val TrustedProxyPlugin = createApplicationPlugin(name = "TrustedProxyPlugin") {
     onCall { call ->

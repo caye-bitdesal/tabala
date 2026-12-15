@@ -144,7 +144,7 @@ class ApplicationTest {
     }
 
     @Test
-    fun `X-Forwarded-For is ignored when peer is not loopback`() = testApplication {
+    fun `X-Forwarded-For is used when direct peer is loopback`() = testApplication {
         application {
             testModule {
                 routing {
@@ -157,7 +157,7 @@ class ApplicationTest {
         val response = client.get("/client-ip") {
             header("X-Forwarded-For", "203.0.113.50")
         }
-        assertFalse(response.bodyAsText().contains("203.0.113.50"))
+        assertEquals("203.0.113.50", response.bodyAsText())
     }
 
     @Test
