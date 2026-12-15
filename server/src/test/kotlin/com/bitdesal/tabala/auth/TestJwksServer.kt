@@ -17,6 +17,7 @@ import java.util.concurrent.atomic.AtomicInteger
 class TestJwksServer(
     val kid: String = "test-kid-1",
     @Volatile var cacheControlHeader: String = "public, max-age=300",
+    @Volatile var respondWithError: Boolean = false,
 ) : Closeable {
 
     private val keyPair: KeyPair = generateRsaKeyPair()
@@ -27,6 +28,11 @@ class TestJwksServer(
     private val server: HttpServer = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
         createContext("/certs") { exchange ->
             requests.incrementAndGet()
+            if (respondWithError) {
+                exchange.sendResponseHeaders(503, -1)
+                exchange.close()
+                return@createContext
+            }
             val body = jwksJson().toByteArray(Charsets.UTF_8)
             exchange.responseHeaders.add("Content-Type", "application/json")
             if (cacheControlHeader.isNotBlank()) {

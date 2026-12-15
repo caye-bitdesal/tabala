@@ -144,4 +144,44 @@ class GoogleIdTokenServiceTest {
                 assertEquals("google-sub-123", service.verify(withinLeeway).googleSub)
             }
         }
+
+    @Test
+    fun `enforces JWKS refresh cooldown when fetch fails after cache expiry`(): Unit = runBlocking {
+        TestJwksServer(cacheControlHeader = "public, max-age=60").use { jwks ->
+            val clock = MutableClock(Instant.parse("2026-08-15T18:00:00Z"))
+            val service = JwksGoogleIdTokenService(
+                jwksUrl = jwks.jwksUrl,
+                allowedClientIds = setOf(CLIENT_ID),
+                clock = clock,
+            )
+
+            val at = clock.current
+            val token = jwks.signIdToken(
+                issuedAt = at.minusSeconds(10),
+                expiresAt = at.plusSeconds(600),
+            )
+            service.verify(token)
+            assertEquals(1, jwks.requestCount)
+
+            clock.current = clock.current.plusSeconds(61)
+            jwks.respondWithError = true
+            val unknownKidToken = jwks.signIdToken(
+                keyId = "unknown-kid",
+                issuedAt = clock.current.minusSeconds(10),
+                expiresAt = clock.current.plusSeconds(600),
+            )
+
+            assertFailsWith<AppException> { service.verify(unknownKidToken) }
+            assertEquals(2, jwks.requestCount)
+
+            assertFailsWith<AppException> { service.verify(unknownKidToken) }
+            assertEquals(2, jwks.requestCount)
+
+            clock.current = clock.current.plusSeconds(REFRESH_COOLDOWN_SECONDS + 1)
+            assertFailsWith<AppException> { service.verify(unknownKidToken) }
+            assertEquals(3, jwks.requestCount)
+        }
+    }
 }
+
+private const val REFRESH_COOLDOWN_SECONDS = 5L

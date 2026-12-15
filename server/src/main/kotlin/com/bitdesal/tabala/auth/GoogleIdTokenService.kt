@@ -74,6 +74,9 @@ class JwksGoogleIdTokenService(
     @Volatile
     private var cache: CachedKeys? = null
 
+    @Volatile
+    private var lastFetchAttempt: Instant? = null
+
     override suspend fun verify(idToken: String, expectedNonce: String?): VerifiedGoogleIdentity {
         if (idToken.isBlank()) {
             throw invalidGoogleToken()
@@ -158,6 +161,8 @@ class JwksGoogleIdTokenService(
             if (!now.isAfter(snapshot.fetchedAt.plusSeconds(REFRESH_COOLDOWN_SECONDS))) {
                 return null
             }
+        } else if (isWithinFetchCooldown(now)) {
+            return snapshot?.keysByKid[kid]
         }
 
         return mutex.withLock {
@@ -168,11 +173,20 @@ class JwksGoogleIdTokenService(
                 if (!currentTime.isAfter(latest.fetchedAt.plusSeconds(REFRESH_COOLDOWN_SECONDS))) {
                     return@withLock null
                 }
+            } else if (isWithinFetchCooldown(currentTime)) {
+                return@withLock latest?.keysByKid[kid]
             }
+
+            lastFetchAttempt = currentTime
             val refreshed = fetchJwks(currentTime) ?: return@withLock null
             cache = refreshed
             refreshed.keysByKid[kid]
         }
+    }
+
+    private fun isWithinFetchCooldown(now: Instant): Boolean {
+        val last = lastFetchAttempt ?: return false
+        return !now.isAfter(last.plusSeconds(REFRESH_COOLDOWN_SECONDS))
     }
 
     private suspend fun fetchJwks(now: Instant): CachedKeys? = withContext(Dispatchers.IO) {
