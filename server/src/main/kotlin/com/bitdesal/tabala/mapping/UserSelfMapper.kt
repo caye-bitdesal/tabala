@@ -7,8 +7,8 @@ import com.bitdesal.tabala.auth.accountRoleFromDbOrNull
 import com.bitdesal.tabala.database.DatabaseAccess
 import com.bitdesal.tabala.db.TabalaDatabase
 import com.bitdesal.tabala.error.AppException
+import com.bitdesal.tabala.files.buildFileRef
 import com.bitdesal.tabala.model.EmergencyContact
-import com.bitdesal.tabala.model.FileRef
 import com.bitdesal.tabala.model.OrgRoleSummary
 import com.bitdesal.tabala.model.PostalAddress
 import com.bitdesal.tabala.model.UserAccount
@@ -26,7 +26,6 @@ import com.bitdesal.tabala.model.enums.ShirtSize
 import com.bitdesal.tabala.routes.UserSelfLoader
 import com.bitdesal.tabala.validation.FieldValidators
 import io.ktor.http.HttpStatusCode
-import io.ktor.http.encodeURLPathPart
 import kotlinx.datetime.LocalDate
 import java.time.Clock
 import java.time.ZoneId
@@ -37,6 +36,7 @@ private val MADRID_ZONE: ZoneId = ZoneId.of("Europe/Madrid")
 class UserSelfMapper(
     private val databaseAccess: DatabaseAccess,
     private val clock: Clock = Clock.systemUTC(),
+    private val publicBaseUrl: String = "",
 ) : UserSelfLoader {
 
     override suspend fun loadUserSelf(userId: String): UserSelf =
@@ -143,16 +143,7 @@ class UserSelfMapper(
             null
         }
 
-        val avatar = avatarFile?.let { f ->
-            val encodedName = f.original_name.encodeURLPathPart()
-            FileRef(
-                id = f.id,
-                url = "/api/v1/files/${f.id}/$encodedName",
-                thumbUrl = f.thumb_storage_key?.let { "/api/v1/files/${f.id}/thumb/$encodedName" },
-                contentType = f.content_type,
-                size = f.size,
-            )
-        }
+        val avatar = avatarFile?.let { f -> buildFileRef(publicBaseUrl, f) }
 
         val consent = UserConsent(
             dataProcessing = userRow.consent_data_processing == 1L,
