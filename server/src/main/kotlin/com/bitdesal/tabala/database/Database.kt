@@ -18,6 +18,16 @@ import java.io.File
 private const val BUSY_TIMEOUT_MS = 5_000
 private const val READER_POOL_SIZE = 8
 
+/**
+ * Opens the SQLite database at [path], runs Flyway migrations generated from
+ * `server/src/main/sqldelight/migrations/` (`V1__initial_schema.sqm` + `V2__seed.sqm`),
+ * and returns a [DatabaseAccess] backed by a dedicated writer and a WAL reader pool
+ * with `foreign_keys = ON` and `busy_timeout = 5000`.
+ *
+ * Pre-production note: schema v0.2 replaces the pre-production v0.1 baseline in place.
+ * Developers with an old local v0.1 SQLite file should delete `DB_PATH` (and any
+ * `-wal`/`-shm` sidecar files) before starting the server.
+ */
 fun openDatabaseAccess(path: String): DatabaseAccess {
     File(path).absoluteFile.parentFile?.mkdirs()
     val url = "jdbc:sqlite:$path"

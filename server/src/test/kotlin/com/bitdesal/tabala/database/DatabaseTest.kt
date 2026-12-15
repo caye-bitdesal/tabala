@@ -10,7 +10,12 @@ import org.junit.rules.TemporaryFolder
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
+
+private const val TIMESTAMP = "2026-08-15T18:00:00.000Z"
 
 class DatabaseTest {
 
@@ -20,11 +25,32 @@ class DatabaseTest {
     private fun databasePath() = tempFolder.root.resolve("nested/test.db").path
 
     @Test
-    fun `should apply migrations and seed position types when database is new`() {
+    fun `should apply V1 and V2 migrations and seed v0_2 catalog data when database is new`() {
         openDatabaseAccess(databasePath()).use { access ->
             val driver = access.writerDriverForTests()
-            assertEquals(1L, driver.queryLong("SELECT count(*) FROM flyway_schema_history WHERE success = 1"))
+
+            assertEquals(
+                listOf("1", "2"),
+                driver.queryStrings("SELECT version FROM flyway_schema_history WHERE success = 1 ORDER BY installed_rank"),
+            )
+            assertEquals(8L, driver.queryLong("SELECT count(*) FROM areas"))
+            assertEquals(1L, driver.queryLong("SELECT count(*) FROM areas WHERE kind = 'board'"))
+            assertEquals("junta", driver.queryString("SELECT slug FROM areas WHERE kind = 'board'"))
+            assertEquals(7L, driver.queryLong("SELECT count(*) FROM areas WHERE kind = 'area'"))
+            assertEquals(40L, driver.queryLong("SELECT count(*) FROM org_roles"))
+            assertEquals(
+                setOf("Presidència", "Responsable de tècnica", "Responsable de xicalla"),
+                driver.queryStrings("SELECT name FROM org_roles WHERE is_lead = 1").toSet(),
+            )
+            assertNotNull(driver.queryString("SELECT description FROM org_roles WHERE name = 'Legal extern'"))
+            assertNotNull(driver.queryString("SELECT description FROM org_roles WHERE name = 'Legal intern'"))
             assertEquals(10L, driver.queryLong("SELECT count(*) FROM position_types"))
+            assertEquals(1L, driver.queryLong("SELECT count(*) FROM groups WHERE is_own = 1"))
+            assertEquals("Muixeranga d'Elx", driver.queryString("SELECT name FROM groups WHERE is_own = 1"))
+            assertEquals("Fem pinya com una tabala", driver.queryString("SELECT subtitle FROM groups WHERE is_own = 1"))
+            assertEquals(2022L, driver.queryLong("SELECT foundation FROM groups WHERE is_own = 1"))
+            assertEquals(0L, driver.queryLong("SELECT count(*) FROM users"))
+            assertEquals(0L, driver.queryLong("SELECT count(*) FROM org_role_holders"))
         }
     }
 
@@ -35,22 +61,60 @@ class DatabaseTest {
 
         openDatabaseAccess(path).use { access ->
             val driver = access.writerDriverForTests()
-            assertEquals(1L, driver.queryLong("SELECT count(*) FROM flyway_schema_history WHERE success = 1"))
+            assertEquals(2L, driver.queryLong("SELECT count(*) FROM flyway_schema_history WHERE success = 1"))
+            assertEquals(8L, driver.queryLong("SELECT count(*) FROM areas"))
+            assertEquals(40L, driver.queryLong("SELECT count(*) FROM org_roles"))
             assertEquals(10L, driver.queryLong("SELECT count(*) FROM position_types"))
+            assertEquals(1L, driver.queryLong("SELECT count(*) FROM groups WHERE is_own = 1"))
         }
     }
 
     @Test
-    fun `should enable WAL and foreign keys on writer and reader connections`() {
+    fun `should include v0_2 auth and file tables and omit removed v0_1 schema objects`() {
+        openDatabaseAccess(databasePath()).use { access ->
+            val driver = access.writerDriverForTests()
+            val tables = driver.queryStrings("SELECT name FROM sqlite_master WHERE type = 'table'").toSet()
+
+            assertTrue("stored_files" in tables)
+            assertTrue("google_identities" in tables)
+            assertTrue("sessions" in tables)
+            assertTrue("refresh_tokens" in tables)
+            assertTrue("org_roles" in tables)
+            assertTrue("org_role_holders" in tables)
+            assertFalse("area_members" in tables)
+
+            val userColumns = driver.tableColumns("users")
+            assertFalse("board_role" in userColumns)
+            assertFalse("board_role_since" in userColumns)
+            assertTrue("avatar_file_id" in userColumns)
+            assertTrue("preferred_locale" in userColumns)
+            assertTrue("version" in userColumns)
+
+            val accountColumns = driver.tableColumns("user_accounts")
+            assertFalse("auth_provider" in accountColumns)
+            assertFalse("auth_uid" in accountColumns)
+
+            val areaColumns = driver.tableColumns("areas")
+            assertFalse("goals" in areaColumns)
+            assertTrue("kind" in areaColumns)
+            assertTrue("meeting_frequency" in areaColumns)
+            assertTrue("version" in areaColumns)
+        }
+    }
+
+    @Test
+    fun `should enable WAL foreign keys and busy timeout on writer and reader connections`() {
         openDatabaseAccess(databasePath()).use { access ->
             val writer = access.writerDriverForTests()
             assertEquals("wal", writer.queryPragmaString("PRAGMA journal_mode"))
             assertEquals(1L, writer.queryPragmaLong("PRAGMA foreign_keys"))
+            assertEquals(5_000L, writer.queryPragmaLong("PRAGMA busy_timeout"))
 
             runBlocking {
                 access.read { reader ->
                     assertEquals("wal", reader.queryPragmaString("PRAGMA journal_mode"))
                     assertEquals(1L, reader.queryPragmaLong("PRAGMA foreign_keys"))
+                    assertEquals(5_000L, reader.queryPragmaLong("PRAGMA busy_timeout"))
                 }
             }
         }
@@ -60,24 +124,24 @@ class DatabaseTest {
     fun `concurrent reads and writes complete without SQLITE_BUSY`() {
         runBlocking {
             openDatabaseAccess(databasePath()).use { access ->
-            val writers = (1..5).map {
-                async {
-                    access.writeTransaction { driver ->
-                        driver.execute(
-                            null,
-                            "UPDATE position_types SET name = name WHERE id = 'primer'",
-                            0,
-                        )
+                val writers = (1..5).map {
+                    async {
+                        access.writeTransaction { driver ->
+                            driver.execute(
+                                null,
+                                "UPDATE position_types SET name = name WHERE id = 'mestre'",
+                                0,
+                            )
+                        }
                     }
                 }
-            }
-            val readers = (1..20).map {
-                async {
-                    access.read { driver ->
-                        driver.queryLong("SELECT count(*) FROM position_types")
+                val readers = (1..20).map {
+                    async {
+                        access.read { driver ->
+                            driver.queryLong("SELECT count(*) FROM position_types")
+                        }
                     }
                 }
-            }
                 (writers + readers).awaitAll()
             }
         }
@@ -91,22 +155,299 @@ class DatabaseTest {
     }
 
     @Test
-    fun `should reject position referencing unknown figure`() {
+    fun `should enforce single board area and org_roles restrictions`() {
         openDatabaseAccess(databasePath()).use { access ->
             val driver = access.writerDriverForTests()
+
             assertFailsWith<Exception> {
-                driver.execute(
-                    null,
+                driver.executeSql(
                     """
-                    INSERT INTO positions (id, figure_id, position_type_id, x, y, z, created_at, updated_at)
-                    VALUES ('p1', 'missing', 'segon', 0, 0, 0, 't', 't')
+                    INSERT INTO areas (id, name, slug, kind, status, created_at, updated_at)
+                    VALUES ('a-board-2', 'Segona junta', 'junta-2', 'board', 'active', '$TIMESTAMP', '$TIMESTAMP')
                     """.trimIndent(),
-                    0,
+                )
+            }
+
+            assertFailsWith<Exception> {
+                driver.executeSql("DELETE FROM areas WHERE slug = 'junta'")
+            }
+
+            assertFailsWith<Exception> {
+                driver.executeSql(
+                    """
+                    INSERT INTO org_roles (id, area_id, name, created_at, updated_at)
+                    VALUES ('r-dup', '00000000-0000-7000-8100-000000000001', 'Presidència', '$TIMESTAMP', '$TIMESTAMP')
+                    """.trimIndent(),
                 )
             }
         }
     }
 
+    @Test
+    fun `should enforce positions foreign keys uniqueness and coordinate bounds`() {
+        openDatabaseAccess(databasePath()).use { access ->
+            val driver = access.writerDriverForTests()
+
+            assertFailsWith<Exception> {
+                driver.executeSql(
+                    """
+                    INSERT INTO positions (id, figure_id, position_type_id, x, y, z, created_at, updated_at)
+                    VALUES ('p-missing-fig', 'missing', 'segon', 0, 0, 0, '$TIMESTAMP', '$TIMESTAMP')
+                    """.trimIndent(),
+                )
+            }
+
+            driver.executeSql(
+                """
+                INSERT INTO figures (id, name, created_at, updated_at)
+                VALUES ('fig-1', 'Alta clàssica', '$TIMESTAMP', '$TIMESTAMP')
+                """.trimIndent(),
+            )
+            assertFailsWith<Exception> {
+                driver.executeSql(
+                    """
+                    INSERT INTO figures (id, name, created_at, updated_at)
+                    VALUES ('fig-2', 'Alta clàssica', '$TIMESTAMP', '$TIMESTAMP')
+                    """.trimIndent(),
+                )
+            }
+
+            driver.executeSql(
+                """
+                INSERT INTO positions (id, figure_id, position_type_id, x, y, z, created_at, updated_at)
+                VALUES ('p-min', 'fig-1', 'bases', -20, 20, 0, '$TIMESTAMP', '$TIMESTAMP')
+                """.trimIndent(),
+            )
+            driver.executeSql(
+                """
+                INSERT INTO positions (id, figure_id, position_type_id, x, y, z, created_at, updated_at)
+                VALUES ('p-max', 'fig-1', 'xicalla', 20, -20, 8, '$TIMESTAMP', '$TIMESTAMP')
+                """.trimIndent(),
+            )
+
+            assertFailsWith<Exception> {
+                driver.executeSql(
+                    """
+                    INSERT INTO positions (id, figure_id, position_type_id, x, y, z, created_at, updated_at)
+                    VALUES ('p-dup-xyz', 'fig-1', 'segon', -20, 20, 0, '$TIMESTAMP', '$TIMESTAMP')
+                    """.trimIndent(),
+                )
+            }
+
+            listOf(
+                Triple(-21, 0, 0),
+                Triple(21, 0, 0),
+                Triple(0, -21, 0),
+                Triple(0, 21, 0),
+                Triple(0, 0, -1),
+                Triple(0, 0, 9),
+            ).forEachIndexed { idx, (x, y, z) ->
+                assertFailsWith<Exception> {
+                    driver.executeSql(
+                        """
+                        INSERT INTO positions (id, figure_id, position_type_id, x, y, z, created_at, updated_at)
+                        VALUES ('p-oob-$idx', 'fig-1', 'segon', $x, $y, $z, '$TIMESTAMP', '$TIMESTAMP')
+                        """.trimIndent(),
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `should enforce users status height preferred_locale and version constraints`() {
+        openDatabaseAccess(databasePath()).use { access ->
+            val driver = access.writerDriverForTests()
+
+            driver.executeSql(
+                """
+                INSERT INTO users (id, name, status, height_cm, created_at, updated_at)
+                VALUES ('u-del', 'Persona baixa', 'deleted', 175, '$TIMESTAMP', '$TIMESTAMP')
+                """.trimIndent(),
+            )
+            assertEquals("ca", driver.queryString("SELECT preferred_locale FROM users WHERE id = 'u-del'"))
+            assertEquals(1L, driver.queryLong("SELECT version FROM users WHERE id = 'u-del'"))
+
+            driver.executeSql(
+                """
+                INSERT INTO users (id, name, status, height_cm, preferred_locale, created_at, updated_at)
+                VALUES ('u-es', 'Persona ES', 'active', 50, 'es', '$TIMESTAMP', '$TIMESTAMP')
+                """.trimIndent(),
+            )
+            driver.executeSql(
+                """
+                INSERT INTO users (id, name, status, height_cm, preferred_locale, created_at, updated_at)
+                VALUES ('u-en', 'Persona EN', 'active', 250, 'en', '$TIMESTAMP', '$TIMESTAMP')
+                """.trimIndent(),
+            )
+
+            assertFailsWith<Exception> {
+                driver.executeSql(
+                    """
+                    INSERT INTO users (id, name, status, created_at, updated_at)
+                    VALUES ('u-former', 'Legacy', 'former', '$TIMESTAMP', '$TIMESTAMP')
+                    """.trimIndent(),
+                )
+            }
+            assertFailsWith<Exception> {
+                driver.executeSql(
+                    """
+                    INSERT INTO users (id, name, status, height_cm, created_at, updated_at)
+                    VALUES ('u-short', 'Short', 'active', 49, '$TIMESTAMP', '$TIMESTAMP')
+                    """.trimIndent(),
+                )
+            }
+            assertFailsWith<Exception> {
+                driver.executeSql(
+                    """
+                    INSERT INTO users (id, name, status, height_cm, created_at, updated_at)
+                    VALUES ('u-tall', 'Tall', 'active', 251, '$TIMESTAMP', '$TIMESTAMP')
+                    """.trimIndent(),
+                )
+            }
+            assertFailsWith<Exception> {
+                driver.executeSql(
+                    """
+                    INSERT INTO users (id, name, status, preferred_locale, created_at, updated_at)
+                    VALUES ('u-bad-loc', 'Bad locale', 'active', 'fr', '$TIMESTAMP', '$TIMESTAMP')
+                    """.trimIndent(),
+                )
+            }
+            assertFailsWith<Exception> {
+                driver.executeSql(
+                    """
+                    INSERT INTO users (id, name, status, version, created_at, updated_at)
+                    VALUES ('u-bad-ver', 'Bad version', 'active', 0, '$TIMESTAMP', '$TIMESTAMP')
+                    """.trimIndent(),
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `should support inventory reorder and sales columns and enforce non-negative checks`() {
+        openDatabaseAccess(databasePath()).use { access ->
+            val driver = access.writerDriverForTests()
+
+            driver.executeSql(
+                """
+                INSERT INTO inventory_items (
+                    id, name, category, for_sale, sale_price_cents,
+                    supplier, supplier_contact, supplier_reference, min_order_qty,
+                    lead_time, last_ordered_at, units_sold, revenue_cents,
+                    created_at, updated_at
+                ) VALUES (
+                    'inv-1', 'Samarreta colla', 'merch', 1, 1500,
+                    'Tèxtil Elx', 'comandes@textil.example', 'REF-001', 25,
+                    '2 setmanes', '2026-05-01', 12, 18000,
+                    '$TIMESTAMP', '$TIMESTAMP'
+                )
+                """.trimIndent(),
+            )
+            assertEquals(12L, driver.queryLong("SELECT units_sold FROM inventory_items WHERE id = 'inv-1'"))
+            assertEquals(18_000L, driver.queryLong("SELECT revenue_cents FROM inventory_items WHERE id = 'inv-1'"))
+            assertEquals(25L, driver.queryLong("SELECT min_order_qty FROM inventory_items WHERE id = 'inv-1'"))
+
+            assertFailsWith<Exception> {
+                driver.executeSql(
+                    """
+                    INSERT INTO inventory_items (id, name, category, units_sold, created_at, updated_at)
+                    VALUES ('inv-neg-sold', 'Bad', 'merch', -1, '$TIMESTAMP', '$TIMESTAMP')
+                    """.trimIndent(),
+                )
+            }
+            assertFailsWith<Exception> {
+                driver.executeSql(
+                    """
+                    INSERT INTO inventory_items (id, name, category, revenue_cents, created_at, updated_at)
+                    VALUES ('inv-neg-rev', 'Bad', 'merch', -100, '$TIMESTAMP', '$TIMESTAMP')
+                    """.trimIndent(),
+                )
+            }
+            assertFailsWith<Exception> {
+                driver.executeSql(
+                    """
+                    INSERT INTO inventory_items (id, name, category, min_order_qty, created_at, updated_at)
+                    VALUES ('inv-neg-moq', 'Bad', 'merch', -5, '$TIMESTAMP', '$TIMESTAMP')
+                    """.trimIndent(),
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `should enforce stored_files foreign key delete actions`() {
+        openDatabaseAccess(databasePath()).use { access ->
+            val driver = access.writerDriverForTests()
+
+            driver.executeSql(
+                """
+                INSERT INTO stored_files (id, owner_type, owner_id, field, original_name, storage_key, content_type, size, created_at)
+                VALUES ('f-avatar', 'user', 'u-1', 'avatar', 'avatar.webp', 'rand-avatar.webp', 'image/webp', 1024, '$TIMESTAMP')
+                """.trimIndent(),
+            )
+            driver.executeSql(
+                """
+                INSERT INTO users (id, name, avatar_file_id, created_at, updated_at)
+                VALUES ('u-1', 'Laia', 'f-avatar', '$TIMESTAMP', '$TIMESTAMP')
+                """.trimIndent(),
+            )
+            driver.executeSql("DELETE FROM stored_files WHERE id = 'f-avatar'")
+            assertNull(driver.queryString("SELECT avatar_file_id FROM users WHERE id = 'u-1'"))
+
+            driver.executeSql(
+                """
+                INSERT INTO stored_files (id, owner_type, owner_id, field, original_name, storage_key, content_type, size, created_at)
+                VALUES ('f-doc', 'document', 'doc-1', 'file', 'acta.pdf', 'rand-acta.pdf', 'application/pdf', 2048, '$TIMESTAMP')
+                """.trimIndent(),
+            )
+            driver.executeSql(
+                """
+                INSERT INTO documents (id, title, kind, file_id, created_at, updated_at)
+                VALUES ('doc-1', 'Acta junta', 'minutes', 'f-doc', '$TIMESTAMP', '$TIMESTAMP')
+                """.trimIndent(),
+            )
+            assertFailsWith<Exception> {
+                driver.executeSql("DELETE FROM stored_files WHERE id = 'f-doc'")
+            }
+        }
+    }
+
+    private fun SqlDriver.executeSql(sql: String) {
+        execute(null, sql, 0)
+    }
+
     private fun SqlDriver.queryLong(sql: String): Long? =
         executeQuery(null, sql, { cursor -> QueryResult.Value(cursor.takeIf { it.next().value }?.getLong(0)) }, 0).value
+
+    private fun SqlDriver.queryString(sql: String): String? =
+        executeQuery(null, sql, { cursor -> QueryResult.Value(cursor.takeIf { it.next().value }?.getString(0)) }, 0).value
+
+    private fun SqlDriver.queryStrings(sql: String): List<String> =
+        executeQuery(
+            null,
+            sql,
+            { cursor ->
+                val result = mutableListOf<String>()
+                while (cursor.next().value) {
+                    cursor.getString(0)?.let(result::add)
+                }
+                QueryResult.Value(result)
+            },
+            0,
+        ).value
+
+    private fun SqlDriver.tableColumns(table: String): Set<String> =
+        executeQuery(
+            null,
+            "PRAGMA table_info($table)",
+            { cursor ->
+                val result = mutableSetOf<String>()
+                while (cursor.next().value) {
+                    cursor.getString(1)?.let(result::add)
+                }
+                QueryResult.Value(result)
+            },
+            0,
+        ).value
 }
