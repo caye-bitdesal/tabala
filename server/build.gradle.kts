@@ -1,5 +1,6 @@
 plugins {
     alias(libs.plugins.kotlinJvm)
+    alias(libs.plugins.kotlinSerialization)
     alias(libs.plugins.ktor)
     alias(libs.plugins.sqldelight)
 }
@@ -37,11 +38,21 @@ tasks.processResources {
 dependencies {
     api(project(":core"))
     implementation(libs.logback)
+    implementation(libs.kotlinx.coroutinesCore)
+    implementation(libs.kotlinx.serialization.json)
     implementation(libs.ktor.serverCore)
     implementation(libs.ktor.serverNetty)
+    implementation(libs.ktor.serverContentNegotiation)
+    implementation(libs.ktor.serializationKotlinxJson)
+    implementation(libs.ktor.serverCors)
+    implementation(libs.ktor.serverStatusPages)
+    implementation(libs.ktor.serverCallLogging)
+    implementation(libs.koin.ktor)
+    implementation(libs.koin.logger.slf4j)
     implementation(libs.flyway.core)
     implementation(libs.sqlite.jdbc)
     implementation(libs.sqldelight.sqliteDriver)
     testImplementation(libs.ktor.serverTestHost)
     testImplementation(libs.kotlin.testJunit)
+    testImplementation(libs.kotlinx.coroutinesCore)
 }
