@@ -2,8 +2,10 @@ package com.bitdesal.tabala.di
 
 import com.bitdesal.tabala.api.client.MuixerangaApi
 import com.bitdesal.tabala.platform.GoogleSignInBridge
+import com.bitdesal.tabala.platform.WebHistoryController
 import com.bitdesal.tabala.platform.createGoogleSignInBridge
 import com.bitdesal.tabala.platform.createPlatformHttpClientEngine
+import com.bitdesal.tabala.platform.createWebHistoryController
 import com.bitdesal.tabala.session.AuthViewModel
 import com.bitdesal.tabala.session.SessionManager
 import io.ktor.client.HttpClient
@@ -47,6 +49,7 @@ fun sharedModules(
         single<HttpClient> { get<SessionManager>().httpClient }
         single<MuixerangaApi> { get<SessionManager>().api }
         single<GoogleSignInBridge> { createGoogleSignInBridge() }
+        single<WebHistoryController> { createWebHistoryController() }
         viewModel { AuthViewModel(sessionManager = get(), googleSignInBridge = get()) }
     },
 )
