@@ -19,7 +19,9 @@ fun Route.configureCredentialedCors(config: EnvConfig) {
         allowCredentials = true
         config.corsOrigins.forEach { origin ->
             val uri = URI(origin)
-            val host = uri.host ?: return@forEach
+            val hostname = uri.host ?: return@forEach
+            val host =
+                if (uri.port != -1) "$hostname:${uri.port}" else hostname
             val scheme = uri.scheme ?: "https"
             allowHost(host, listOf(scheme))
         }

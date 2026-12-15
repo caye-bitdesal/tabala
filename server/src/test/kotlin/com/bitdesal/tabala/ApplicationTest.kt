@@ -144,6 +144,20 @@ class ApplicationTest {
     }
 
     @Test
+    fun `credentialed routes allow configured origin with non-default port`() = testApplication {
+        application { testModule() }
+        val response = client.options("/api/health") {
+            header(HttpHeaders.Origin, "http://localhost:3000")
+            header(HttpHeaders.AccessControlRequestMethod, "GET")
+        }
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertEquals(
+            "http://localhost:3000",
+            response.headers[HttpHeaders.AccessControlAllowOrigin],
+        )
+    }
+
+    @Test
     fun `public routes emit a single Access-Control-Allow-Origin header`() = testApplication {
         application { testModule() }
         val response = client.get("/api/v1/public") {
