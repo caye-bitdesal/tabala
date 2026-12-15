@@ -1,11 +1,10 @@
 # Tabala — esquema de módulos
 
-**Tabala** es el monorepo Kotlin Multiplatform de la Muixeranga d'Elx: modelos compartidos, API en el VPS y clientes Compose (Android, escritorio, web).
+**Tabala** es el monorepo Kotlin Multiplatform de la Muixeranga d'Elx: modelos compartidos y cliente HTTP (`:core`), API en el VPS (`:server`) y clientes Compose Multiplatform (objetivo v1: webapp `wasmJs` en `:app:webApp`; Android y escritorio fuera de alcance v1).
 
 Lo que **no** vive en este repo (pero se conecta al backend):
 
-- Web pública (Astro) → `api.<dominio>` (rutas públicas).
-- Webapp de gestión (despliegue aparte) → misma API con token Firebase.
+- Web pública (Astro) → `api.<dominio>` (rutas públicas `/api/v1/public/*`).
 
 ---
 
@@ -14,26 +13,26 @@ Lo que **no** vive en este repo (pero se conecta al backend):
 ```mermaid
 flowchart TB
     subgraph clients["Clientes (Compose Multiplatform)"]
-        androidApp[":app:androidApp"]
-        desktopApp[":app:desktopApp"]
-        webApp[":app:webApp"]
+        webApp[":app:webApp (v1 wasmJs)"]
+        androidApp[":app:androidApp (futuro)"]
+        desktopApp[":app:desktopApp (futuro)"]
         shared[":app:shared"]
+        webApp --> shared
         androidApp --> shared
         desktopApp --> shared
-        webApp --> shared
     end
 
-    core[":core"]
+    core[":core (DTOs v0.2 + MuixerangaApi)"]
     shared --> core
 
     server[":server"]
     server --> core
 
-    shared -->|"Ktor Client + JSON"| server
+    shared -->|"MuixerangaApi (Ktor Client + JSON)"| server
     extWeb["Web pública Astro (fuera del repo)"]
     extWeb -->|"API pública"| server
 
-    server --> db[("SQLite muixeranga.db")]
+    server --> db[("SQLite v0.2 (WAL + FK)")]
     server --> files["files/ — fotos y documentos"]
 ```
 
@@ -43,41 +42,41 @@ flowchart TB
 
 | Módulo | Tipo | Qué contiene | Despliegue |
 |--------|------|--------------|------------|
-| `:core` | KMP library | DTOs `@Serializable`, enums, validación | No se despliega solo; va dentro de server y apps |
-| `:server` | JVM application | Ktor, SQLite, Flyway, auth Firebase, ficheros | Fat JAR al VPS (`api.<dominio>`) |
-| `:app:shared` | KMP + Compose | UI, ViewModels, repos, Koin (`commonMain` + targets) | Empaquetado en cada cliente |
-| `:app:androidApp` | Android app | `Application`, manifest, arranque Koin | APK/AAB |
-| `:app:desktopApp` | JVM app | `main()` escritorio | Binario desktop |
-| `:app:webApp` | JS/Wasm app | Entrada navegador | Static hosting |
+| `:core` | KMP library | DTOs `@Serializable` v0.2, enums, etiquetas i18n, validación y `MuixerangaApi` (Ktor Client) | No se despliega solo; va dentro de server y apps |
+| `:server` | JVM application | Ktor 3.x, SQLite v0.2, SQLDelight + Flyway (`V1` + `V2`), Google OIDC + sesiones JWT, ficheros (`stored_files`) | Fat JAR al VPS (`api.<dominio>`) |
+| `:app:shared` | KMP + Compose | UI Material 3, ViewModels, repositorios, Koin (`commonMain` + targets) | Empaquetado en cada cliente |
+| `:app:webApp` | Wasm (`wasmJs`) app | Entrada navegador de la webapp de gestión (v1) | Static hosting (`admin.<dominio>`) |
+| `:app:androidApp` | Android app | `Application`, manifest, arranque Koin (fuera de v1) | APK/AAB |
+| `:app:desktopApp` | JVM app | `main()` escritorio (fuera de v1) | Binario desktop |
 
 ---
 
 ## `:core`
 
-- **Rol:** contrato de datos compartido entre backend y clientes.
-- **Incluye:** modelos alineados con `backend/data-model/data-model.json` (IDs, fechas ISO 8601, `GeoPoint`, enums en inglés).
-- **Excluye:** UI, Koin, Ktor, SQL, Firebase.
-- **Source sets:** `commonMain` (+ targets Android/JVM/JS/Wasm para compilar en KMP).
+- **Rol:** contrato de datos y cliente HTTP compartido entre backend y clientes.
+- **Incluye:** DTOs v0.2 alineados con `docs/especificacion-tecnica.md` v1.3 y `docs/decisiones.md` (IDs UUID, fechas ISO 8601 UTC, `MoneyCents`, `PatchField<T>`, `GeoPoint`, enums en inglés, etiquetas i18n) y **`MuixerangaApi`** (Ktor Client).
+- **Excluye:** UI Compose, Koin, servidor Ktor, SQL.
+- **Source sets:** `commonMain` (+ targets JVM/Android/Wasm/JS para compilar en KMP).
 
 ---
 
 ## `:server`
 
-- **Rol:** fuente de verdad de la colla (miembros, eventos, contratos, inventario, figuras, documentos, asistencia…).
-- **Stack:** Ktor (JVM 21), SQLite, SQLDelight (consultas), Flyway (aplica migraciones al arrancar).
-- **Esquema:** `server/src/main/sqldelight/migrations/V<n>__<name>.sqm` → genera `db/migration/*.sql` en el JAR.
-- **Auth:** verifica ID tokens Firebase; guarda UID + rol; **no** guarda contraseñas.
-- **Ficheros:** subidas bajo `files/` (configurable vía env en producción).
-- **Variables típicas en VPS:** `DB_PATH`, `FILES_DIR`, `FIREBASE_PROJECT_ID`, `CORS_ORIGINS`.
+- **Rol:** fuente de verdad de la colla (miembros, organigrama, eventos, contratos, inventario, figuras, documentos, asistencia…).
+- **Stack:** Ktor 3.x (JVM 21), SQLite en modo WAL (`foreign_keys = ON`, `busy_timeout = 5000`, escritor dedicado + pool de lectores), SQLDelight (consultas), Flyway (aplica migraciones al arrancar).
+- **Esquema v0.2:** `server/src/main/sqldelight/migrations/V1__initial_schema.sqm` (DDL) y `V2__seed.sqm` (semillas) → `./gradlew :server:generateMainTabalaDatabaseMigrations` genera `db/migration/*.sql` en el JAR.
+- **Auth:** **Google Sign-In (OpenID Connect, solo por invitación) + sesiones propias** (JWT HS256 de 15 min + refresh token opaco rotatorio de 30 días en `google_identities`, `sessions` y `refresh_tokens`); **sin contraseñas**.
+- **Ficheros:** metadatos en `stored_files` y binarios con nombres aleatorios bajo `FILES_DIR`.
+- **Variables típicas en VPS:** `DB_PATH`, `FILES_DIR`, `PUBLIC_BASE_URL`, `CORS_ORIGINS`, `GOOGLE_CLIENT_IDS`, `JWT_SECRET`, `BOOTSTRAP_ADMIN_EMAIL`.
 
 ---
 
 ## `:app:shared`
 
-- **Rol:** casi toda la app de gestión.
-- **Incluye:** Compose Multiplatform Material 3, MVVM (`StateFlow`), repositorios (Ktor Client), módulos Koin.
-- **Plataforma:** lógica en `commonMain`; `androidMain`, `jvmMain`, `jsMain`, `wasmJsMain` solo para expect/actual (Firebase, drivers, etc.).
-- **Depende de:** `:core` (tipos JSON), **no** de `:server` en Gradle (solo HTTP en runtime).
+- **Rol:** toda la lógica y UI compartida de la aplicación de gestión.
+- **Incluye:** Compose Multiplatform Material 3, MVVM (`StateFlow`), repositorios sobre `MuixerangaApi`, módulos Koin.
+- **Plataforma:** lógica en `commonMain`; `*Main` (`wasmJsMain`, `androidMain`, `jvmMain`) solo para bindings `expect`/`actual` (puente DOM de Google Identity Services, descarga de ficheros en navegador, sincronización de URL, etc.).
+- **Depende de:** `:core` (DTOs + `MuixerangaApi`), **no** de `:server` en Gradle (solo HTTP en runtime).
 
 ---
 
@@ -85,9 +84,9 @@ flowchart TB
 
 | Módulo | Responsabilidad |
 |--------|-----------------|
-| `:app:androidApp` | Iniciar Koin, tema, actividad única que monta UI compartida |
-| `:app:desktopApp` | Ventana Compose + Koin |
-| `:app:webApp` | Bundle JS/Wasm + recursos web |
+| `:app:webApp` | Bundle Wasm (`wasmJs`) + `index.html` con Google Identity Services (objetivo v1) |
+| `:app:androidApp` | Iniciar Koin, tema, actividad única que monta UI compartida (fuera de v1) |
+| `:app:desktopApp` | Ventana Compose + Koin (fuera de v1) |
 
 Las pantallas nuevas van en `:app:shared`, no duplicadas por plataforma salvo necesidad real.
 
@@ -96,9 +95,9 @@ Las pantallas nuevas van en `:app:shared`, no duplicadas por plataforma salvo ne
 ## Dependencias entre módulos
 
 ```text
+:app:webApp      ──► :app:shared ──► :core
 :app:androidApp  ──► :app:shared ──► :core
 :app:desktopApp  ──► :app:shared ──► :core
-:app:webApp      ──► :app:shared ──► :core
 
 :server          ──► :core
 ```
@@ -107,11 +106,11 @@ Las pantallas nuevas van en `:app:shared`, no duplicadas por plataforma salvo ne
 
 ## Flujo de datos en runtime
 
-1. El usuario inicia sesión con **Firebase** en el cliente.
-2. El cliente envía peticiones a `https://api.<dominio>/…` con el ID token.
-3. **`:server`** valida token y rol, aplica RGPD en rutas públicas, lee/escribe SQLite.
-4. Las respuestas JSON se deserializan a tipos de **`:core`**.
-5. **ViewModels** en `:app:shared` reducen estado → **Compose** pinta la UI.
+1. El usuario inicia sesión con **Google Sign-In (OpenID Connect)** en el cliente e intercambia el ID token en `POST /api/v1/auth/google`.
+2. **`:server`** verifica el ID token contra JWKS de Google, comprueba la invitación/cuenta, crea sesión (`sessions` + `refresh_tokens`) y emite un **JWT HS256** (15 min) más cookie `mux_refresh` (web) o refresh token (nativo).
+3. El cliente llama a `https://api.<dominio>/api/v1/…` mediante **`MuixerangaApi`** (`:core`) con `Authorization: Bearer <jwt>`.
+4. **`:server`** valida JWT, sesión, rol y consentimiento RGPD, y lee/escribe en SQLite v0.2.
+5. Las respuestas JSON se deserializan a DTOs de **`:core`** y los **ViewModels** en `:app:shared` reducen estado → **Compose** pinta la UI.
 
 ---
 
@@ -119,24 +118,28 @@ Las pantallas nuevas van en `:app:shared`, no duplicadas por plataforma salvo ne
 
 | Ruta | Uso |
 |------|-----|
-| `specs/` | Especificaciones de producto antes de implementar |
-| `docs/` | Documentación del repo (este fichero) |
-| `AGENTS.md` | Guía para agentes/humanos (stack, convenciones) |
-| `.cursor/rules/` | Reglas Cursor por área (shared, server, core) |
+| `specs/` | Especificaciones de producto (`spec.json` / `spec.html`) antes de implementar |
+| `docs/` | Documentación técnica (`especificacion-tecnica.md`, `decisiones.md`, `agent/`, este fichero) |
+| `AGENTS.md` | Guía fuente de verdad para agentes y contribuidores (stack, convenciones) |
 
 ---
 
-## Esquema de base de datos
+## Esquema de base de datos (v0.2)
 
-Las tablas (19 en V1) reflejan el data model: `users`, `user_accounts`, `areas`, `events`, `contracts`, `figures`, `positions`, `position_types`, `groups`, `inventory_items`, `documents`, `attendance`, etc.
+Migraciones Flyway generadas desde SQLDelight (`server/src/main/sqldelight/migrations/`):
 
-Detalle del SQL: `server/src/main/sqldelight/migrations/V1__initial_schema.sqm`.
-
-Modelo conceptual y reglas de negocio: vault `backend/data-model/data-model.json` y `backend-stack.md`.
+- **`V1__initial_schema.sqm`** — 24 tablas del modelo v0.2 con bloqueo optimista (`version`) en raíces de agregado y referencias de ficheros a `stored_files`:
+  - **Medios:** `stored_files`
+  - **Identidad y autenticación:** `users`, `user_accounts`, `google_identities`, `sessions`, `refresh_tokens`, `user_guardians`
+  - **Organigrama:** `areas`, `org_roles`, `org_role_holders`
+  - **Operaciones:** `events`, `event_gallery`, `event_figures`, `event_groups`, `attendance`, `contracts`, `inventory_items`, `inventory_variants`, `documents`
+  - **Colla y repertorio:** `groups`, `achievements`, `figures`, `position_types`, `positions`
+- **`V2__seed.sqm`** — datos iniciales (§12.1–§12.2): 1 colla propia («Muixeranga d'Elx»), 8 áreas (`junta` + 7 áreas de trabajo), 40 cargos (`org_roles`) y 10 tipos de posición (`position_types`). No inserta personas ni titulares.
 
 ---
 
 ## Referencias
 
 - [AGENTS.md](../AGENTS.md) — stack y convenciones de código
-- Infra VPS: `infraestructura-servidor.md` (vault Muixeranga)
+- [docs/especificacion-tecnica.md](./especificacion-tecnica.md) — especificación de producto y técnica (v1.3, modelo v0.2)
+- [docs/decisiones.md](./decisiones.md) — decisiones de implementación
