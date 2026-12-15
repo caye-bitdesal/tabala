@@ -130,7 +130,7 @@ SYSTEM_PROMPT = textwrap.dedent("""\
     Use verdict="request_changes" ONLY when there is at least one issue with severity="error".
     Warnings and suggestions alone must NOT block a merge — use verdict="comment".
     Use verdict="approve" when there are no issues at all.
-""")
+""").replace("{PROJECT_NAME}", PROJECT_NAME)
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -276,7 +276,7 @@ def call_gemini(user_prompt: str) -> dict:
 
 def format_review_body(review: dict) -> str:
     """Convert the structured review dict into a GitHub-flavoured Markdown body."""
-    lines = ["## 🤖 AI Code Review for {PROJECT_NAME}\n", review["summary"], ""]
+    lines = [f"## 🤖 AI Code Review for {PROJECT_NAME}\n", review["summary"], ""]
 
     issues = review.get("issues", [])
     if issues:
@@ -313,7 +313,7 @@ def format_review_body(review: dict) -> str:
         lines.append("")
 
     lines.append(
-        "*Generated automatically for **{PROJECT_NAME}** by the AI Code Review workflow "
+        f"*Generated automatically for **{PROJECT_NAME}** by the AI Code Review workflow "
         f"using **{GEMINI_MODEL}**. A human reviewer must still approve before merging.*"
     )
     return "\n".join(lines)
