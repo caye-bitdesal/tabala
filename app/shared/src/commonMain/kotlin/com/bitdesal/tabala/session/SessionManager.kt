@@ -33,7 +33,6 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.serialization.SerializationException
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -245,8 +244,8 @@ class SessionManager(
         if (rawBody.isNotBlank()) {
             try {
                 return TabalaJson.decodeFromString<ApiErrorResponse>(rawBody)
-            } catch (_: SerializationException) {
-                // Fall back to synthetic error response.
+            } catch (_: Exception) {
+                // Non-JSON bodies (e.g. HTML gateway errors) fall back to synthetic error response.
             }
         }
         return ApiErrorResponse(
