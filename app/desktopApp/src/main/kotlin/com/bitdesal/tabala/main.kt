@@ -4,9 +4,11 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.toPainter
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
+import com.bitdesal.tabala.di.initTabalaKoin
 import javax.imageio.ImageIO
 
 fun main() {
+    initTabalaKoin()
     val windowIcon = loadWindowIcon()
 
     application {

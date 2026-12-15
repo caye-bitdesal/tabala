@@ -1,7 +1,6 @@
 package com.bitdesal.tabala
 
 import androidx.compose.runtime.Composable
-import com.bitdesal.tabala.di.initTabalaKoin
 import com.bitdesal.tabala.navigation.AppNavigation
 import com.bitdesal.tabala.platform.GoogleSignInBridge
 import com.bitdesal.tabala.platform.WebHistoryController
@@ -37,9 +36,9 @@ fun TabalaApp() {
 /**
  * Minimal entry-point stub retained for out-of-v1-scope Android/Desktop hosts so all
  * Gradle subprojects stay green until native clients are specified.
+ * Callers must initialize Koin (`initTabalaKoin()`) in their platform entry point first.
  */
 @Composable
 fun App() {
-    initTabalaKoin()
     TabalaApp()
 }
