@@ -41,11 +41,19 @@ fun Application.installErrorHandling() {
                 "El fitxer o cos de la petició és massa gran.",
             )
         }
-        exception<BadRequestException> { call, _ ->
-            respondInvalidJson(call)
-        }
         exception<JsonConvertException> { call, _ ->
             respondInvalidJson(call)
+        }
+        exception<BadRequestException> { call, cause ->
+            if (cause.isJsonBodyConversionFailure()) {
+                respondInvalidJson(call)
+            } else {
+                call.respondError(
+                    HttpStatusCode.BadRequest,
+                    "bad_request",
+                    "La petició no és vàlida.",
+                )
+            }
         }
         exception<Throwable> { call, cause ->
             logger.error("Unhandled exception on {} {}", call.request.httpMethod, call.request.path(), cause)
@@ -56,6 +64,11 @@ fun Application.installErrorHandling() {
             )
         }
     }
+}
+
+private fun BadRequestException.isJsonBodyConversionFailure(): Boolean {
+    if (cause is JsonConvertException) return true
+    return message?.contains("convert request body", ignoreCase = true) == true
 }
 
 private suspend fun respondInvalidJson(call: ApplicationCall) {
