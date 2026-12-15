@@ -1,6 +1,6 @@
 # BitDesal Evaluate — Reference
 
-## AI review issue shape (Tabala / `ai_review.py`)
+## AI review issue shape (Weel / `ai_review.py`)
 
 CI reviews emit JSON like:
 
@@ -8,7 +8,7 @@ CI reviews emit JSON like:
 {
   "issues": [
     {
-      "file": "app/shared/src/commonMain/kotlin/.../Feature.kt",
+      "file": "app/src/main/java/.../Feature.kt",
       "line": 42,
       "severity": "error",
       "category": "bug",
@@ -20,9 +20,7 @@ CI reviews emit JSON like:
 ```
 
 `severity`: `error` | `warning` | `suggestion`  
-`category`: `bug` | `platform_correctness` | `understandability` | `reusability`
-
-(Legacy bot runs may still say `android_correctness` — treat as `platform_correctness`.)
+`category`: `bug` | `android_correctness` | `understandability` | `reusability`
 
 Markdown PR comments often use emoji prefixes (🔴 🟡 🔵) — map them to the same
 fields when parsing.
@@ -46,17 +44,18 @@ Ignore dismissed or superseded threads when a newer bot run exists.
 
 - The claim matches the code at the cited location (or obvious nearby code if
   line drifted).
-- The fix is consistent with **AGENTS.md** (KMP MVVM, Koin, Compose MP, Ktor,
-  server auth/RGPD rules, no banned frameworks).
+- The fix is consistent with **AGENTS.md** (MVVM, manual DI, Compose patterns,
+  no banned frameworks).
 - The fix is **minimal** and scoped to the PR/feature under review.
-- For `platform_correctness`, the bot cites a real lifecycle, Koin, Ktor, or
-  source-set mistake.
+- For `android_correctness`, the bot cites a real lifecycle, navigation, or
+  threading mistake.
 
 ### Reject when
 
-- **False positive** — e.g. web-only `collectAsState` flagged like Android lifecycle.
+- **False positive** — e.g. `collectAsState` flagged but file is test/preview
+  only; or “missing test” for trivial wiring.
 - **Stale** — issue refers to code removed or rewritten on the branch.
-- **Violates project choices** — Hilt, Dagger, Metro, Room, Retrofit on new code.
+- **Violates project choices** — Hilt, Navigation 3, XML screens, etc.
 - **Over-engineering** — extract/helper requested with no duplication or spec.
 - **Nit without rule** — style the repo does not enforce.
 - **Spec conflict** — fix would break `specs/<feature>/` unless user confirms.
@@ -66,7 +65,7 @@ Ignore dismissed or superseded threads when a newer bot run exists.
 - Product or UX ambiguity.
 - Two valid designs (bot prefers one not chosen in spec).
 - Severity `suggestion` that **changes behavior** beyond the PR scope.
-- Security/privacy/RGPD tradeoff.
+- Security/privacy tradeoff.
 
 ### Already fixed when
 
@@ -77,10 +76,9 @@ Ignore dismissed or superseded threads when a newer bot run exists.
 
 | Change type | Tests |
 |-------------|--------|
-| ViewModel / repository / `:core` logic | `:app:shared:jvmTest` or `commonTest` |
-| Server routes / SQL / auth | `:server:test` |
-| Android-only wiring | `:app:androidApp:testDebugUnitTest` when configured |
-| Compose behavior (non-trivial) | JVM/Android UI tests when the project has them |
+| ViewModel / model / utils logic | Unit test in `app/src/test/...` |
+| Screen / component behavior | Robolectric `*UiTest.kt` when feasible |
+| Copy / drawable-only | Previews or existing UI tests if touched |
 
 Do not add tests that only assert obvious wiring.
 
@@ -88,29 +86,29 @@ Do not add tests that only assert obvious wiring.
 
 | Theme | Often valid? | Notes |
 |-------|----------------|-------|
-| `collectAsStateWithLifecycle` on Android production UI | Often yes | Web/desktop may use `collectAsState` |
+| `collectAsState` → `collectAsStateWithLifecycle` in production UI | Often yes | Previews/tests may differ |
 | Navigation in `LaunchedEffect` without user intent | Often yes | Prefer callbacks / ViewModel |
-| Missing Koin test module / fake repository | Sometimes | Only if PR added untested logic |
-| Extract shared logic to `:core` or `commonMain` | Sometimes | AGENTS.md: second caller or clear reuse |
+| Missing `TestAppContainer` / fake in tests | Sometimes | Only if PR added untested logic |
+| Extract to `utils/` | Sometimes | AGENTS.md: second caller or clear reuse |
 | Manual `StateFlow` equality guard before `update` | Usually no | `update` already dedupes |
-| Missing server role check on new route | Often yes | Match Firebase role model |
 
 ## Minimal fix examples
 
-**Apply — lifecycle collection (Android)**
+**Apply — lifecycle collection**
 
 Bot: use `collectAsStateWithLifecycle` in a screen composable.  
-Action: import lifecycle compose artifact, swap collector on Android source set.
+Action: import lifecycle compose artifact, swap collector, keep preview as-is if
+it uses different APIs.
 
 **Reject — DI framework**
 
-Bot: inject repository with Hilt or Metro.  
-Action: reject; document Koin modules in summary.
+Bot: inject repository with Hilt.  
+Action: reject; document manual `AppContainer` in summary.
 
 **Ask — behavior change**
 
-Bot: also expose internal contract amounts on public API.  
-Action: ask; RGPD / product scope.
+Bot: also handle timezone X in Month view.  
+Action: ask; out of PR scope unless user confirms.
 
 ## Commits (one per resolved issue)
 
@@ -120,7 +118,7 @@ starting the next issue).
 ### Message format
 
 Use the repo prefix style (`fix:`, `care:`, `test:`, etc.). Prefer **`fix:`**
-for bugs and **platform_correctness**; **`care:`** for clarity/reuse-only changes.
+for bugs and **android_correctness**; **`care:`** for clarity/reuse-only changes.
 
 Subject line (≤ ~72 chars):
 
@@ -133,11 +131,25 @@ Body (HEREDOC for `git commit`):
 ```text
 Resolves AI PR review issue #N: <title>
 
-Category: <bug|platform_correctness|understandability|reusability>
+Category: <bug|android_correctness|understandability|reusability>
 Severity: <error|warning|suggestion>
 Location: <file>:<line> (or "see diff")
 
 <One or two sentences: what was wrong and what we changed.>
+```
+
+### Example
+
+```text
+fix: [AI review #2] Collect uiState with lifecycle in WeekScreen
+
+Resolves AI PR review issue #2: Use collectAsStateWithLifecycle in production UI
+
+Category: android_correctness
+Severity: warning
+Location: app/.../WeekScreen.kt:48
+
+Replace collectAsState with collectAsStateWithLifecycle for weekUiState.
 ```
 
 ### Git steps (per issue)
@@ -146,10 +158,3 @@ Location: <file>:<line> (or "see diff")
 2. `git commit` with the message above.
 3. Note the short SHA for the Step 6 summary.
 4. Never amend a failed hook run; fix and commit again.
-
-### Local last-commit review
-
-Each evaluate commit uses `[AI review #N]` in the subject. If the project
-installed **bitdesal-review-last-commit**, the post-commit hook **always**
-runs a local Fable review of that commit in chat (even when other commits would
-use `[skip review]` or `WIP`).

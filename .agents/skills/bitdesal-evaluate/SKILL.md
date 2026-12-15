@@ -40,7 +40,7 @@ Act like a senior reviewer on this repo:
 
 - Skeptical of the bot — many comments are suggestions or false positives.
 - Literal about **file, line, and claim** — open the code and verify.
-- Prefer **AGENTS.md** and existing patterns over generic Android/KMP advice.
+- Prefer **AGENTS.md** and existing patterns over generic Android advice.
 - Fix only what survives triage; leave a clear paper trail for skipped items.
 
 ## Workflow Checklist
@@ -135,11 +135,11 @@ the user asks).
 After all commits (or after the last fix if the batch is small):
 
 ```bash
-./gradlew :server:test :app:shared:jvmTest
+./gradlew testDebugUnitTest
 ```
 
-Prefer focused test classes when the diff is localized; run `:app:androidApp:testDebugUnitTest`
-only when the change is Android-specific. Use `:server:test` for backend changes.
+Prefer focused test classes when the diff is localized; run the wider task when
+touching shared layers (ViewModels, navigation, repositories).
 
 If tests fail, fix on a **new** commit (or revert the offending issue commit
 and report in the summary).
@@ -184,5 +184,3 @@ The user gets:
   unless the user asks separately.
 - Keep triage and summary in the same language the user uses in chat.
 - Do **not** push to remote unless the user explicitly asks.
-- After each evaluate commit, **bitdesal-review-last-commit** may auto-run in
-  chat when that skill’s hook is installed (see its `reference.md`).

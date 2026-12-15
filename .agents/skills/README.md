@@ -1,14 +1,16 @@
 # Project skills (Android Studio)
 
-One folder per skill with a `SKILL.md` file. **Android Studio** discovers skills here
-and in `~/.android-studio/skills/`. **Cursor** legacy path: `.cursor/skills/` (symlink
-to here when noted below).
+# Project skills (Android Studio)
 
-Invoke with **`/skill-name`** in agent chat (`disable-model-invocation` skills) or
-when the description matches.
+One folder per skill with a `SKILL.md` file. Android Studio discovers skills here (or in `~/.android-studio/skills/`). Do **not** put skills in `.skills/` — that path is deprecated.
 
 | Skill | Purpose |
 |-------|---------|
+| `android-performance-skill/` | ANRs, jank, memory, startup, profiling |
+| `bitdesal-create-spec/` | Interview-driven feature spec + HTML artifact |
+| `bitdesal-create-review/` | GitHub Actions AI PR review setup |
+| `bitdesal-evaluate/` | Triage AI PR review issues |
+| `bitdesal-cleanup/` | Dead-code and project cleanup |
 | `bitdesal-implement/` | Spec-backed GitHub issue → branch `spec/<slug>` → one commit per task → PR |
 | `bitdesal-create-kmp-spec/` | Interview KMP feature → `specs/<slug>/spec.json` + HTML |
 | `bitdesal-evaluate/` | Triage AI PR review; one commit per valid finding |
@@ -18,8 +20,4 @@ when the description matches.
 | `bitdesal-draft-idea/` | Idea → PDF briefs |
 | `bitdesal-create-kmp-spec/` | See `.cursor/skills/` copies for same names |
 
-**Canonical for `bitdesal-implement`:** `.agents/skills/bitdesal-implement/`.  
-Other BitDesal skills may still live only under `.cursor/skills/` until migrated.
-
-**Personal skills (all projects):** `~/.cursor/skills/` (e.g. `bitdesal-create-release`,
-`bitdesal-implement` symlink to this repo).
+Invoke with `@skill-name` in agent chat or let the agent match the skill description.
