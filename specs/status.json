@@ -37,10 +37,13 @@
       }
     },
     "platform-schema-v02": {
-      "note": "V1__initial_schema.sqm existe con el modelo 0.1 (19 tablas). Falta pasarlo a v0.2: org_roles, sesiones Google, stored_files, version, seeds.",
+      "note": "SQLite schema v0.2 complete: V1__initial_schema.sqm (24 tables), V2__seed.sqm (§12.1-12.2), DatabaseTest v0.2 suite, and synced docs.",
       "tasks": {
-        "T2": "wip",
-        "T4": "wip"
+        "T1": "done",
+        "T2": "done",
+        "T3": "done",
+        "T4": "done",
+        "T5": "done"
       }
     },
     "platform-openapi-deploy": {

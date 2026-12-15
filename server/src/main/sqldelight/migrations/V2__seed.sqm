@@ -1,0 +1,101 @@
+-- Initial seed data for the Muixeranga d'Elx data model v0.2
+-- (docs/especificacion-tecnica.md v1.3 §12.1 and §12.2).
+--
+-- Inserts:
+--   - 1 own colla in groups ("Muixeranga d'Elx")
+--   - 8 areas (1 board + 7 working areas)
+--   - 40 org_roles with is_lead flags and legal role descriptions
+--   - 10 position_types
+--
+-- Users and org_role_holders are intentionally omitted (personal data is created
+-- via BOOTSTRAP_ADMIN_EMAIL and the management app).
+
+INSERT INTO groups (id, name, subtitle, foundation, is_own, created_at, updated_at) VALUES
+    (
+        '00000000-0000-7000-8000-000000000001',
+        'Muixeranga d''Elx',
+        'Fem pinya com una tabala',
+        2022,
+        1,
+        strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
+        strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+    );
+
+INSERT INTO areas (id, name, slug, kind, status, sort_order, created_at, updated_at) VALUES
+    ('00000000-0000-7000-8100-000000000001', 'Junta directiva',         'junta',         'board', 'active', 1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    ('00000000-0000-7000-8100-000000000002', 'Tècnica',                 'tecnica',       'area',  'active', 2, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    ('00000000-0000-7000-8100-000000000003', 'Xicalla',                 'xicalla',       'area',  'active', 3, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    ('00000000-0000-7000-8100-000000000004', 'Membres',                 'membres',       'area',  'active', 4, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    ('00000000-0000-7000-8100-000000000005', 'Màrqueting i comunicació','marqueting',    'area',  'active', 5, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    ('00000000-0000-7000-8100-000000000006', 'Esdeveniments i tallers', 'esdeveniments', 'area',  'active', 6, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    ('00000000-0000-7000-8100-000000000007', 'Relacions',               'relacions',     'area',  'active', 7, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    ('00000000-0000-7000-8100-000000000008', 'Material i logística',    'material',      'area',  'active', 8, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));
+
+INSERT INTO org_roles (id, area_id, name, description, is_lead, sort_order, created_at, updated_at) VALUES
+    -- Junta directiva (4)
+    ('00000000-0000-7000-8201-000000000001', '00000000-0000-7000-8100-000000000001', 'Presidència',     NULL, 1, 1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    ('00000000-0000-7000-8201-000000000002', '00000000-0000-7000-8100-000000000001', 'Vicepresidència', NULL, 0, 2, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    ('00000000-0000-7000-8201-000000000003', '00000000-0000-7000-8100-000000000001', 'Secretaria',      NULL, 0, 3, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    ('00000000-0000-7000-8201-000000000004', '00000000-0000-7000-8100-000000000001', 'Tresoreria',      NULL, 0, 4, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+
+    -- Tècnica (5)
+    ('00000000-0000-7000-8202-000000000001', '00000000-0000-7000-8100-000000000002', 'Mestre',                          NULL, 0, 1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    ('00000000-0000-7000-8202-000000000002', '00000000-0000-7000-8100-000000000002', 'Responsable de tècnica',          NULL, 1, 2, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    ('00000000-0000-7000-8202-000000000003', '00000000-0000-7000-8100-000000000002', 'Caps de bases i pinya',           NULL, 0, 3, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    ('00000000-0000-7000-8202-000000000004', '00000000-0000-7000-8100-000000000002', 'Balls tradicionals i folklore',   NULL, 0, 4, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    ('00000000-0000-7000-8202-000000000005', '00000000-0000-7000-8100-000000000002', 'Escalfament i preparació física', NULL, 0, 5, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+
+    -- Xicalla (4)
+    ('00000000-0000-7000-8203-000000000001', '00000000-0000-7000-8100-000000000003', 'Responsable de xicalla',    NULL, 1, 1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    ('00000000-0000-7000-8203-000000000002', '00000000-0000-7000-8100-000000000003', 'Entrenaments de la xicalla', NULL, 0, 2, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    ('00000000-0000-7000-8203-000000000003', '00000000-0000-7000-8100-000000000003', 'Cura en les actuacions',    NULL, 0, 3, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    ('00000000-0000-7000-8203-000000000004', '00000000-0000-7000-8100-000000000003', 'Famílies i autoritzacions', NULL, 0, 4, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+
+    -- Membres (8)
+    ('00000000-0000-7000-8204-000000000001', '00000000-0000-7000-8100-000000000004', 'Acollida i padrins',            NULL, 0, 1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    ('00000000-0000-7000-8204-000000000002', '00000000-0000-7000-8100-000000000004', 'Assistència als assajos',       NULL, 0, 2, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    ('00000000-0000-7000-8204-000000000003', '00000000-0000-7000-8100-000000000004', 'Socis i quotes',                NULL, 0, 3, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    ('00000000-0000-7000-8204-000000000004', '00000000-0000-7000-8100-000000000004', 'Seguretat i primers auxilis',   NULL, 0, 4, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    ('00000000-0000-7000-8204-000000000005', '00000000-0000-7000-8100-000000000004', 'Igualtat',                      NULL, 0, 5, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    ('00000000-0000-7000-8204-000000000006', '00000000-0000-7000-8100-000000000004', 'Legal intern',                  'Estatuts, règim intern, protecció de dades i resolució de conflictes.', 0, 6, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    ('00000000-0000-7000-8204-000000000007', '00000000-0000-7000-8100-000000000004', 'Dinars, sopars i festes',       NULL, 0, 7, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    ('00000000-0000-7000-8204-000000000008', '00000000-0000-7000-8100-000000000004', 'Cohesió i activitats internes', NULL, 0, 8, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+
+    -- Màrqueting i comunicació (5)
+    ('00000000-0000-7000-8205-000000000001', '00000000-0000-7000-8100-000000000005', 'Xarxes socials',            NULL, 0, 1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    ('00000000-0000-7000-8205-000000000002', '00000000-0000-7000-8100-000000000005', 'Web, eines digitals i app', NULL, 0, 2, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    ('00000000-0000-7000-8205-000000000003', '00000000-0000-7000-8100-000000000005', 'Fotografia i vídeo',        NULL, 0, 3, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    ('00000000-0000-7000-8205-000000000004', '00000000-0000-7000-8100-000000000005', 'Premsa',                    NULL, 0, 4, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    ('00000000-0000-7000-8205-000000000005', '00000000-0000-7000-8100-000000000005', 'Disseny gràfic',            NULL, 0, 5, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+
+    -- Esdeveniments i tallers (4)
+    ('00000000-0000-7000-8206-000000000001', '00000000-0000-7000-8100-000000000006', 'Contractacions',                 NULL, 0, 1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    ('00000000-0000-7000-8206-000000000002', '00000000-0000-7000-8100-000000000006', 'Organització d''esdeveniments',  NULL, 0, 2, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    ('00000000-0000-7000-8206-000000000003', '00000000-0000-7000-8100-000000000006', 'Tallers i escoles',              NULL, 0, 3, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    ('00000000-0000-7000-8206-000000000004', '00000000-0000-7000-8100-000000000006', 'Música (dolçaines i tabals)',    NULL, 0, 4, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+
+    -- Relacions (5)
+    ('00000000-0000-7000-8207-000000000001', '00000000-0000-7000-8100-000000000007', 'Relacions amb altres colles',           NULL, 0, 1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    ('00000000-0000-7000-8207-000000000002', '00000000-0000-7000-8100-000000000007', 'Ajuntament, Diputació i Conselleria',   NULL, 0, 2, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    ('00000000-0000-7000-8207-000000000003', '00000000-0000-7000-8100-000000000007', 'Federació de Muixerangues (FCM)',       NULL, 0, 3, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    ('00000000-0000-7000-8207-000000000004', '00000000-0000-7000-8100-000000000007', 'Subvencions',                           NULL, 0, 4, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    ('00000000-0000-7000-8207-000000000005', '00000000-0000-7000-8100-000000000007', 'Legal extern',                          'Assegurances, permisos d''actuació i tràmits amb les administracions.', 0, 5, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+
+    -- Material i logística (5)
+    ('00000000-0000-7000-8208-000000000001', '00000000-0000-7000-8100-000000000008', 'Local d''assaig',              NULL, 0, 1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    ('00000000-0000-7000-8208-000000000002', '00000000-0000-7000-8100-000000000008', 'Inventari i material tècnic',  NULL, 0, 2, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    ('00000000-0000-7000-8208-000000000003', '00000000-0000-7000-8100-000000000008', 'Indumentària',                 NULL, 0, 3, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    ('00000000-0000-7000-8208-000000000004', '00000000-0000-7000-8100-000000000008', 'Transport i desplaçaments',    NULL, 0, 4, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    ('00000000-0000-7000-8208-000000000005', '00000000-0000-7000-8100-000000000008', 'Marxandatge',                  NULL, 0, 5, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));
+
+INSERT INTO position_types (id, name, created_at, updated_at) VALUES
+    ('mestre',     'Mestre/a',   strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    ('bases',      'Bases',      strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    ('alcadors',   'Alçadors',   strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    ('contrafort', 'Contrafort', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    ('escala',     'Escala',     strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    ('mans',       'Mans',       strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    ('passador',   'Passador',   strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    ('segon',      'Segon',      strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    ('terc',       'Terç',       strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    ('xicalla',    'Xicalla',    strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));
