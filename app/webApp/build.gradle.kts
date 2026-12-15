@@ -1,3 +1,4 @@
+import org.apache.tools.ant.filters.ReplaceTokens
 import org.gradle.language.jvm.tasks.ProcessResources
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 
@@ -7,13 +8,9 @@ plugins {
     alias(libs.plugins.composeCompiler)
 }
 
-val defaultApiBaseUrl = "http://localhost:8080/api/v1"
-val apiBaseUrlPlaceholder = "__API_BASE_URL__"
-
-val resolvedApiBaseUrl: String = (findProperty("apiBaseUrl") as String?)
-    ?.trim()
-    ?.takeIf { it.isNotEmpty() }
-    ?: defaultApiBaseUrl
+val apiBaseUrlProvider = providers.gradleProperty("apiBaseUrl")
+    .map { it.trim() }
+    .orElse("http://localhost:8080/api/v1")
 
 kotlin {
     js {
@@ -37,8 +34,9 @@ kotlin {
 }
 
 tasks.withType<ProcessResources>().configureEach {
-    inputs.property("apiBaseUrl", resolvedApiBaseUrl)
+    val resolvedUrl = apiBaseUrlProvider.get().ifEmpty { "http://localhost:8080/api/v1" }
+    inputs.property("apiBaseUrl", resolvedUrl)
     filesMatching("index.html") {
-        filter { line -> line.replace(apiBaseUrlPlaceholder, resolvedApiBaseUrl) }
+        filter(mapOf("tokens" to mapOf("API_BASE_URL" to resolvedUrl)), ReplaceTokens::class.java)
     }
 }
