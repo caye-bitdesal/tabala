@@ -56,6 +56,7 @@ dependencies {
     implementation(libs.flyway.core)
     implementation(libs.sqlite.jdbc)
     implementation(libs.sqldelight.sqliteDriver)
+    implementation(libs.twelvemonkeys.imageioWebp)
     testImplementation(libs.ktor.serverTestHost)
     testImplementation(libs.kotlin.testJunit)
     testImplementation(libs.kotlinx.coroutinesCore)

@@ -10,6 +10,9 @@ import com.bitdesal.tabala.auth.JwtService
 import com.bitdesal.tabala.auth.SessionService
 import com.bitdesal.tabala.config.EnvConfig
 import com.bitdesal.tabala.database.DatabaseAccess
+import com.bitdesal.tabala.files.FileAccessPolicy
+import com.bitdesal.tabala.files.FileStorageService
+import com.bitdesal.tabala.files.ImagePipeline
 import com.bitdesal.tabala.mapping.UserSelfMapper
 import com.bitdesal.tabala.routes.UserSelfLoader
 import kotlinx.serialization.ExperimentalSerializationApi
@@ -40,7 +43,23 @@ fun serverModules(
     single<ActiveSessionValidator> { get<SessionService>() }
     single { AccountLinkingService(databaseAccess = get(), clock = get()) }
     single { BootstrapAdmin(databaseAccess = get(), clock = get()) }
-    single { UserSelfMapper(databaseAccess = get(), clock = get()) }
+    single { ImagePipeline() }
+    single {
+        FileStorageService(
+            config = get(),
+            databaseAccess = get(),
+            imagePipeline = get(),
+            clock = get(),
+        )
+    }
+    single { FileAccessPolicy(databaseAccess = get(), clock = get()) }
+    single {
+        UserSelfMapper(
+            databaseAccess = get(),
+            clock = get(),
+            publicBaseUrl = get<EnvConfig>().publicBaseUrl,
+        )
+    }
     single<UserSelfLoader> { get<UserSelfMapper>() }
     single { AuthRateLimiters(clock = get()) }
 }

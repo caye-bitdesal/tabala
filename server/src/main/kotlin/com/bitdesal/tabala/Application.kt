@@ -13,6 +13,8 @@ import com.bitdesal.tabala.database.DatabaseAccess
 import com.bitdesal.tabala.database.openDatabaseAccess
 import com.bitdesal.tabala.di.serverModules
 import com.bitdesal.tabala.error.installErrorHandling
+import com.bitdesal.tabala.files.FileAccessPolicy
+import com.bitdesal.tabala.files.FileStorageService
 import com.bitdesal.tabala.http.JsonBodyLimitPlugin
 import com.bitdesal.tabala.http.TrustedProxyPlugin
 import com.bitdesal.tabala.http.configureCredentialedCors
@@ -20,6 +22,7 @@ import com.bitdesal.tabala.http.configurePublicGetCors
 import com.bitdesal.tabala.http.configureRequestLogging
 import com.bitdesal.tabala.mapping.UserSelfMapper
 import com.bitdesal.tabala.routes.registerAuthRoutes
+import com.bitdesal.tabala.routes.registerFileRoutes
 import com.bitdesal.tabala.routes.registerHealthRoutes
 import com.bitdesal.tabala.routes.registerMeRoutes
 import io.ktor.http.HttpStatusCode
@@ -74,6 +77,8 @@ fun Application.module(
     val bootstrapAdmin by inject<BootstrapAdmin>()
     val userSelfMapper by inject<UserSelfMapper>()
     val rateLimiters by inject<AuthRateLimiters>()
+    val fileStorageService by inject<FileStorageService>()
+    val fileAccessPolicy by inject<FileAccessPolicy>()
 
     runBlocking {
         bootstrapAdmin.runIfNeeded(config.bootstrapAdminEmail)
@@ -121,6 +126,12 @@ fun Application.module(
                     userSelfMapper = userSelfMapper,
                     sessionService = sessionService,
                     clock = clock,
+                )
+                registerFileRoutes(
+                    fileStorageService = fileStorageService,
+                    fileAccessPolicy = fileAccessPolicy,
+                    jwtService = jwtService,
+                    activeSessionValidator = sessionService,
                 )
             }
         }

@@ -14,6 +14,7 @@ import com.bitdesal.tabala.api.Permission
 import com.bitdesal.tabala.api.RefreshRequest
 import com.bitdesal.tabala.api.SessionSummary
 import com.bitdesal.tabala.api.TabalaJson
+import com.bitdesal.tabala.model.FileRef
 import com.bitdesal.tabala.model.UserPatchMe
 import com.bitdesal.tabala.model.UserSelf
 import com.bitdesal.tabala.model.enums.MemberStatus
@@ -214,5 +215,50 @@ class MuixerangaApiTest {
         assertEquals(HttpStatusCode.BadGateway, ex.status)
         assertEquals(ErrorCodes.INTERNAL_ERROR, ex.errorResponse.code)
         assertEquals("Bad Gateway", ex.errorResponse.message)
+    }
+
+    @Test
+    fun `uploadMyAvatar and deleteMyAvatar call me avatar endpoint with Bearer auth`() = runTest {
+        val expectedRef = FileRef(
+            id = "file-1",
+            url = "https://api.muixerangadelx.com/api/v1/files/file-1/photo.png",
+            thumbUrl = "https://api.muixerangadelx.com/api/v1/files/file-1/thumb/photo.png",
+            contentType = "image/png",
+            size = 1234L,
+        )
+        val seenMethods = mutableListOf<HttpMethod>()
+        val engine = MockEngine { request ->
+            assertEquals("/api/v1/me/avatar", request.url.encodedPath)
+            assertEquals("Bearer token-xyz", request.headers[HttpHeaders.Authorization])
+            seenMethods += request.method
+            when (request.method) {
+                HttpMethod.Put -> {
+                    val bodyText = request.body.toByteArray().decodeToString()
+                    assertTrue(bodyText.contains("name=file") || bodyText.contains("name=\"file\""))
+                    assertTrue(bodyText.contains("photo.png"))
+                    respond(
+                        TabalaJson.encodeToString(expectedRef),
+                        HttpStatusCode.OK,
+                        jsonHeaders,
+                    )
+                }
+                HttpMethod.Delete -> respond("", HttpStatusCode.NoContent)
+                else -> error("Unexpected method ${request.method}")
+            }
+        }
+        val api = MuixerangaApi(
+            baseUrl = "https://api.muixerangadelx.com",
+            httpClient = createTabalaHttpClient(engine),
+            accessTokenProvider = { "token-xyz" },
+        )
+
+        val uploaded = api.uploadMyAvatar(
+            bytes = byteArrayOf(1, 2, 3, 4),
+            filename = "photo.png",
+            contentType = "image/png",
+        )
+        assertEquals(expectedRef, uploaded)
+        api.deleteMyAvatar()
+        assertEquals(listOf(HttpMethod.Put, HttpMethod.Delete), seenMethods)
     }
 }
