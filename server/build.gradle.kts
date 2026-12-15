@@ -60,4 +60,5 @@ dependencies {
     testImplementation(libs.ktor.serverTestHost)
     testImplementation(libs.kotlin.testJunit)
     testImplementation(libs.kotlinx.coroutinesCore)
+    testImplementation(libs.snakeyaml)
 }
