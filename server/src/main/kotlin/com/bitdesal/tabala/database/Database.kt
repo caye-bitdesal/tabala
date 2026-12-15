@@ -77,10 +77,10 @@ class DatabaseAccess internal constructor(
         }
     }
 
-    fun ping(): Boolean {
+    suspend fun ping(): Boolean {
         if (closed) return false
         return try {
-            writerDriver.queryScalarLong("SELECT 1") == 1L
+            read { it.queryScalarLong("SELECT 1") == 1L }
         } catch (_: Exception) {
             false
         }

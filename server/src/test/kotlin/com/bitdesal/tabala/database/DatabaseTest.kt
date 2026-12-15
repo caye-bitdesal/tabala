@@ -84,7 +84,7 @@ class DatabaseTest {
     }
 
     @Test
-    fun `ping returns true when database is open`() {
+    fun `ping returns true when database is open`() = runBlocking {
         openDatabaseAccess(databasePath()).use { access ->
             assertTrue(access.ping())
         }
