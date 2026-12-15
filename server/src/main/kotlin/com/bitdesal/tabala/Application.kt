@@ -8,7 +8,8 @@ import com.bitdesal.tabala.error.installErrorHandling
 import com.bitdesal.tabala.http.JsonBodyLimitPlugin
 import com.bitdesal.tabala.routes.registerHealthRoutes
 import com.bitdesal.tabala.http.TrustedProxyPlugin
-import com.bitdesal.tabala.http.configureCors
+import com.bitdesal.tabala.http.configureCredentialedCors
+import com.bitdesal.tabala.http.configurePublicGetCors
 import com.bitdesal.tabala.http.configureRequestLogging
 import io.ktor.serialization.kotlinx.json.*
 import io.ktor.server.application.*
@@ -52,13 +53,15 @@ fun Application.module(
         json()
     }
     install(JsonBodyLimitPlugin)
-    configureCors(config)
     installErrorHandling()
 
     routing {
+        configureCredentialedCors(config)
         registerHealthRoutes(databaseAccess, SERVER_VERSION)
         route("/api/v1") {
-            route("public") {}
+            route("public") {
+                configurePublicGetCors()
+            }
         }
     }
 }
