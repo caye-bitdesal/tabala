@@ -47,9 +47,15 @@
       }
     },
     "platform-openapi-deploy": {
-      "note": "ci.yml compila y lanza tests de :server y :app:shared. Faltan los workflows de deploy, el fat JAR y la medición del bundle wasm.",
+      "note": "OpenAPI 3.1 baseline, vendored read-only Swagger UI (/api/v1/docs), OpenApiRouteSyncTest, server-all.jar fat JAR, executable deploy scripts, v1 CI + deploy workflows, and docs/api.md.",
       "tasks": {
-        "T6": "wip"
+        "T1": "done",
+        "T2": "done",
+        "T3": "done",
+        "T4": "done",
+        "T5": "done",
+        "T6": "done",
+        "T7": "done"
       }
     },
     "platform-core-contract": {

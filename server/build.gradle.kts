@@ -11,6 +11,12 @@ application {
     mainClass = "com.bitdesal.tabala.ApplicationKt"
 }
 
+ktor {
+    fatJar {
+        archiveFileName.set("server-all.jar")
+    }
+}
+
 val flywayMigrationsDir = layout.buildDirectory.dir("generated/flyway")
 
 sqldelight {
@@ -60,4 +66,5 @@ dependencies {
     testImplementation(libs.ktor.serverTestHost)
     testImplementation(libs.kotlin.testJunit)
     testImplementation(libs.kotlinx.coroutinesCore)
+    testImplementation(libs.snakeyaml)
 }

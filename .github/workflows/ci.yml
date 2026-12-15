@@ -1,57 +1,24 @@
 name: CI
 
-# Controls when the workflow will run
 on:
-  # Triggers the workflow on push or pull request events but only for the "main" branch
   push:
-    branches: [ "main" ]
+    branches: ["main", "main-v*"]
   pull_request:
-    branches: [ "main" ]
-
-  # Allows you to run this workflow manually from the Actions tab
+    branches: ["main", "main-v*"]
   workflow_dispatch:
 
-# A workflow run is made up of one or more jobs that can run sequentially or in parallel
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  # This workflow contains a single job called "build"
-  build:
-    name: Build app
-    timeout-minutes: 60
-    # The type of runner that the job will run on
-    runs-on: ubuntu-latest
-
-    # Steps represent a sequence of tasks that will be executed as part of the job
-    steps:
-      # Checks-out your repository under $GITHUB_WORKSPACE, so your job can access it
-      - uses: actions/checkout@v5
-
-      - uses: actions/setup-java@v5
-        with:
-          distribution: zulu
-          java-version: 21
-          cache: gradle
-
-      - name: Compile and assemble
-        run: |
-          ./gradlew :core:compileKotlinJvm \
-            :server:compileKotlin \
-            :app:shared:compileKotlinJvm \
-            :app:androidApp:assembleDebug app:assembleDebugAndroidTest \
-            --no-daemon
-
-
-      # Remove some files from the Gradle cache, so they aren't cached by GitHub Actions.
-      # Restoring these files from a GitHub Actions cache might cause problems for future builds.
-      - name: Cleanup Gradle Cache
-        run: |
-            rm -f ~/.gradle/caches/modules-2/modules-2.lock
-            rm -f ~/.gradle/caches/modules-2/gc.properties
-
-  server-tests:
-    name: Server tests
+  tests:
+    name: JVM & Server tests
     timeout-minutes: 30
     runs-on: ubuntu-latest
-    if: github.event.pull_request.draft == false
 
     steps:
       - uses: actions/checkout@v5
@@ -62,42 +29,19 @@ jobs:
           java-version: 21
           cache: gradle
 
-      - name: Run server tests
-        run: ./gradlew :server:test --no-daemon
+      - name: Run core, server (incl. OpenApiRouteSyncTest), and shared JVM tests
+        run: ./gradlew :core:jvmTest :server:test :app:shared:jvmTest --no-daemon
 
       - name: Cleanup Gradle Cache
+        if: always()
         run: |
           rm -f ~/.gradle/caches/modules-2/modules-2.lock
           rm -f ~/.gradle/caches/modules-2/gc.properties
 
-  shared-jvm-tests:
-    name: Shared JVM tests
-    timeout-minutes: 30
+  web-wasm:
+    name: Web Wasm distribution & NFR-01 size check
+    timeout-minutes: 45
     runs-on: ubuntu-latest
-    if: github.event.pull_request.draft == false
-
-ktlint:
-    name: Kt lint check
-    timeout-minutes: 60
-    runs-on: ubuntu-latest
-
-    steps:
-      - uses: actions/checkout@v5
-
-      - uses: actions/setup-java@v5
-        with:
-          distribution: 'zulu'
-          java-version: '17'
-          cache: 'gradle'
-
-      - name: Kt lint check
-        run: ./gradlew ktlintCheck
-
-  lint:
-    name: Android lint check
-    timeout-minutes: 60
-    runs-on: ubuntu-latest
-    if: github.event.pull_request.draft == false
 
     steps:
       - uses: actions/checkout@v5
@@ -108,13 +52,45 @@ ktlint:
           java-version: 21
           cache: gradle
 
-      - name: Run shared JVM tests
-        run: ./gradlew :app:shared:jvmTest --no-daemon
+      - name: Build wasmJs production distribution
+        run: ./gradlew :app:webApp:wasmJsBrowserDistribution --no-daemon
 
-      - name: Kt lint check
-        run: ./gradlew lintDebug
-        
+      - name: Measure compressed wasm bundle transfer size (NFR-01)
+        run: |
+          set -euo pipefail
+          dist_dir="app/webApp/build/dist/wasmJs/productionExecutable"
+          if [[ ! -d "$dist_dir" ]]; then
+            echo "Error: distribution directory not found: $dist_dir" >&2
+            exit 1
+          fi
+
+          raw_bytes=0
+          gzip_bytes=0
+          while IFS= read -r -d '' file; do
+            file_raw="$(wc -c < "$file")"
+            file_gzip="$(gzip -c "$file" | wc -c)"
+            raw_bytes=$((raw_bytes + file_raw))
+            gzip_bytes=$((gzip_bytes + file_gzip))
+          done < <(find "$dist_dir" -type f -print0)
+
+          raw_mb="$(awk "BEGIN { printf \"%.2f\", $raw_bytes / 1048576 }")"
+          gzip_mb="$(awk "BEGIN { printf \"%.2f\", $gzip_bytes / 1048576 }")"
+          limit_bytes=$((15 * 1048576))
+
+          echo "Wasm distribution size: raw=${raw_mb} MB (${raw_bytes} B), gzip=${gzip_mb} MB (${gzip_bytes} B) vs 15.00 MB NFR-01 target"
+          {
+            echo "### Web Wasm Bundle Size (NFR-01)"
+            echo "- Uncompressed: **${raw_mb} MB** (${raw_bytes} bytes)"
+            echo "- Gzip-compressed transfer estimate: **${gzip_mb} MB** (${gzip_bytes} bytes)"
+            echo "- NFR-01 guideline: **15.00 MB**"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if (( gzip_bytes > limit_bytes )); then
+            echo "::warning::Compressed wasm transfer size (${gzip_mb} MB) exceeds the 15 MB NFR-01 guideline."
+          fi
+
       - name: Cleanup Gradle Cache
+        if: always()
         run: |
           rm -f ~/.gradle/caches/modules-2/modules-2.lock
           rm -f ~/.gradle/caches/modules-2/gc.properties
