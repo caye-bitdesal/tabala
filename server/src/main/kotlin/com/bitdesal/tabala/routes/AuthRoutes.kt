@@ -9,19 +9,18 @@ import com.bitdesal.tabala.api.RefreshRequest
 import com.bitdesal.tabala.api.TabalaJson
 import com.bitdesal.tabala.auth.AUTH_JWT_PROVIDER
 import com.bitdesal.tabala.auth.AccountLinkingService
-import com.bitdesal.tabala.auth.AuthRateLimiters
 import com.bitdesal.tabala.auth.GoogleIdTokenService
 import com.bitdesal.tabala.auth.JwtService
 import com.bitdesal.tabala.auth.REFRESH_TOKEN_TTL_SECONDS
-import com.bitdesal.tabala.auth.RateLimitDecision
 import com.bitdesal.tabala.auth.SessionService
-import com.bitdesal.tabala.auth.SlidingWindowRateLimiter
 import com.bitdesal.tabala.auth.extractBearerToken
 import com.bitdesal.tabala.auth.requireAuthPrincipal
 import com.bitdesal.tabala.config.EnvConfig
 import com.bitdesal.tabala.error.AppException
+import com.bitdesal.tabala.http.RateLimitScope
 import com.bitdesal.tabala.http.RequestUserIdKey
-import com.bitdesal.tabala.http.resolvedClientIp
+import com.bitdesal.tabala.http.TokenBucketStore
+import com.bitdesal.tabala.http.withRateLimit
 import com.bitdesal.tabala.model.UserSelf
 import io.ktor.http.Cookie
 import io.ktor.http.CookieEncoding
@@ -31,7 +30,6 @@ import io.ktor.server.application.ApplicationCall
 import io.ktor.server.auth.authenticate
 import io.ktor.server.request.receive
 import io.ktor.server.request.receiveText
-import io.ktor.server.response.header
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
@@ -53,126 +51,135 @@ fun Route.registerAuthRoutes(
     sessionService: SessionService,
     jwtService: JwtService,
     userSelfLoader: UserSelfLoader,
-    rateLimiters: AuthRateLimiters = AuthRateLimiters(),
+    rateLimitStore: TokenBucketStore = TokenBucketStore(),
 ) {
     val allowedOrigins = config.corsOrigins.map(::normalizeOrigin).toSet()
     val secureCookies = config.publicBaseUrl.startsWith("https://", ignoreCase = true)
+    val rateLimitingEnabled = config.rateLimitingEnabled
 
     route("/auth") {
-        get("/config") {
-            call.respond(
-                HttpStatusCode.OK,
-                AuthConfigResponse(googleClientId = config.googleClientIds.first()),
-            )
+        withRateLimit(RateLimitScope.PUBLIC, rateLimitStore, rateLimitingEnabled) {
+            get("/config") {
+                call.respond(
+                    HttpStatusCode.OK,
+                    AuthConfigResponse(googleClientId = config.googleClientIds.first()),
+                )
+            }
         }
 
-        post("/google") {
-            call.enforceAllowedOrigin(allowedOrigins)
-            call.enforceRateLimit(rateLimiters.googleLogin)
+        withRateLimit(RateLimitScope.AUTH_GOOGLE, rateLimitStore, rateLimitingEnabled) {
+            post("/google") {
+                call.enforceAllowedOrigin(allowedOrigins)
 
-            val request = call.receive<GoogleAuthRequest>()
-            val identity = googleIdTokenService.verify(request.idToken, request.nonce)
-            val account = accountLinkingService.linkOrResolve(identity)
+                val request = call.receive<GoogleAuthRequest>()
+                val identity = googleIdTokenService.verify(request.idToken, request.nonce)
+                val account = accountLinkingService.linkOrResolve(identity)
 
-            val userAgent = request.deviceName?.trim()?.takeIf { it.isNotEmpty() }
-                ?: call.request.headers[HttpHeaders.UserAgent]
-            val createdSession = sessionService.createSession(
-                userId = account.userId,
-                clientType = request.client,
-                userAgent = userAgent,
-            )
-            val issued = jwtService.issue(account.userId, account.role, createdSession.sessionId)
-            call.attributes.put(RequestUserIdKey, account.userId)
-            val user = userSelfLoader.loadUserSelf(account.userId)
+                val userAgent = request.deviceName?.trim()?.takeIf { it.isNotEmpty() }
+                    ?: call.request.headers[HttpHeaders.UserAgent]
+                val createdSession = sessionService.createSession(
+                    userId = account.userId,
+                    clientType = request.client,
+                    userAgent = userAgent,
+                )
+                val issued = jwtService.issue(account.userId, account.role, createdSession.sessionId)
+                call.attributes.put(RequestUserIdKey, account.userId)
+                val user = userSelfLoader.loadUserSelf(account.userId)
 
-            val responseRefreshToken = when (request.client) {
-                AuthClientType.WEB -> {
+                val responseRefreshToken = when (request.client) {
+                    AuthClientType.WEB -> {
+                        call.setRefreshCookie(
+                            token = createdSession.refreshToken,
+                            secure = secureCookies,
+                            cookieDomain = config.cookieDomain,
+                        )
+                        null
+                    }
+                    AuthClientType.NATIVE -> createdSession.refreshToken
+                }
+
+                call.respond(
+                    HttpStatusCode.OK,
+                    AuthTokenResponse(
+                        accessToken = issued.token,
+                        expiresIn = issued.expiresInSeconds,
+                        user = user,
+                        refreshToken = responseRefreshToken,
+                    ),
+                )
+            }
+        }
+
+        withRateLimit(RateLimitScope.AUTH_REFRESH, rateLimitStore, rateLimitingEnabled) {
+            post("/refresh") {
+                call.enforceAllowedOrigin(allowedOrigins)
+
+                val cookieToken = call.request.cookies[REFRESH_COOKIE_NAME]?.takeIf { it.isNotBlank() }
+                val isWebCookieMode = cookieToken != null
+                val rawRefreshToken = cookieToken
+                    ?: call.readOptionalRefreshRequest()?.refreshToken?.takeIf { it.isNotBlank() }
+                    ?: throw AppException(
+                        httpStatus = HttpStatusCode.Unauthorized,
+                        errorCode = ErrorCodes.UNAUTHENTICATED,
+                        message = "Falta el token de renovació.",
+                    )
+
+                val rotated = try {
+                    sessionService.rotateRefreshToken(rawRefreshToken)
+                } catch (ex: AppException) {
+                    if (isWebCookieMode) {
+                        call.clearRefreshCookie(secure = secureCookies, cookieDomain = config.cookieDomain)
+                    }
+                    throw ex
+                }
+
+                val issued = jwtService.issue(rotated.userId, rotated.role, rotated.sessionId)
+                call.attributes.put(RequestUserIdKey, rotated.userId)
+                val user = userSelfLoader.loadUserSelf(rotated.userId)
+
+                val responseRefreshToken = if (isWebCookieMode) {
                     call.setRefreshCookie(
-                        token = createdSession.refreshToken,
+                        token = rotated.refreshToken,
                         secure = secureCookies,
                         cookieDomain = config.cookieDomain,
                     )
                     null
+                } else {
+                    rotated.refreshToken
                 }
-                AuthClientType.NATIVE -> createdSession.refreshToken
-            }
 
-            call.respond(
-                HttpStatusCode.OK,
-                AuthTokenResponse(
-                    accessToken = issued.token,
-                    expiresIn = issued.expiresInSeconds,
-                    user = user,
-                    refreshToken = responseRefreshToken,
-                ),
-            )
+                call.respond(
+                    HttpStatusCode.OK,
+                    AuthTokenResponse(
+                        accessToken = issued.token,
+                        expiresIn = issued.expiresInSeconds,
+                        user = user,
+                        refreshToken = responseRefreshToken,
+                    ),
+                )
+            }
         }
 
-        post("/refresh") {
-            call.enforceAllowedOrigin(allowedOrigins)
-            call.enforceRateLimit(rateLimiters.refresh)
+        withRateLimit(RateLimitScope.PUBLIC, rateLimitStore, rateLimitingEnabled) {
+            post("/logout") {
+                call.enforceAllowedOrigin(allowedOrigins)
 
-            val cookieToken = call.request.cookies[REFRESH_COOKIE_NAME]?.takeIf { it.isNotBlank() }
-            val isWebCookieMode = cookieToken != null
-            val rawRefreshToken = cookieToken ?: call.readOptionalRefreshRequest()?.refreshToken?.takeIf { it.isNotBlank() }
-                ?: throw AppException(
-                    httpStatus = HttpStatusCode.Unauthorized,
-                    errorCode = ErrorCodes.UNAUTHENTICATED,
-                    message = "Falta el token de renovació.",
-                )
-
-            val rotated = try {
-                sessionService.rotateRefreshToken(rawRefreshToken)
-            } catch (ex: AppException) {
-                if (isWebCookieMode) {
-                    call.clearRefreshCookie(secure = secureCookies, cookieDomain = config.cookieDomain)
+                val verifiedBearer = call.extractBearerToken()?.let { jwtService.verify(it) }
+                if (verifiedBearer != null) {
+                    call.attributes.put(RequestUserIdKey, verifiedBearer.userId)
+                    sessionService.revokeSession(verifiedBearer.sessionId)
+                } else {
+                    val cookieToken = call.request.cookies[REFRESH_COOKIE_NAME]?.takeIf { it.isNotBlank() }
+                    val rawRefresh = cookieToken
+                        ?: call.readOptionalRefreshRequest()?.refreshToken?.takeIf { it.isNotBlank() }
+                    if (rawRefresh != null) {
+                        sessionService.revokeSessionByRefreshToken(rawRefresh)
+                    }
                 }
-                throw ex
+
+                call.clearRefreshCookie(secure = secureCookies, cookieDomain = config.cookieDomain)
+                call.respond(HttpStatusCode.NoContent)
             }
-
-            val issued = jwtService.issue(rotated.userId, rotated.role, rotated.sessionId)
-            call.attributes.put(RequestUserIdKey, rotated.userId)
-            val user = userSelfLoader.loadUserSelf(rotated.userId)
-
-            val responseRefreshToken = if (isWebCookieMode) {
-                call.setRefreshCookie(
-                    token = rotated.refreshToken,
-                    secure = secureCookies,
-                    cookieDomain = config.cookieDomain,
-                )
-                null
-            } else {
-                rotated.refreshToken
-            }
-
-            call.respond(
-                HttpStatusCode.OK,
-                AuthTokenResponse(
-                    accessToken = issued.token,
-                    expiresIn = issued.expiresInSeconds,
-                    user = user,
-                    refreshToken = responseRefreshToken,
-                ),
-            )
-        }
-
-        post("/logout") {
-            call.enforceAllowedOrigin(allowedOrigins)
-
-            val verifiedBearer = call.extractBearerToken()?.let { jwtService.verify(it) }
-            if (verifiedBearer != null) {
-                call.attributes.put(RequestUserIdKey, verifiedBearer.userId)
-                sessionService.revokeSession(verifiedBearer.sessionId)
-            } else {
-                val cookieToken = call.request.cookies[REFRESH_COOKIE_NAME]?.takeIf { it.isNotBlank() }
-                val rawRefresh = cookieToken ?: call.readOptionalRefreshRequest()?.refreshToken?.takeIf { it.isNotBlank() }
-                if (rawRefresh != null) {
-                    sessionService.revokeSessionByRefreshToken(rawRefresh)
-                }
-            }
-
-            call.clearRefreshCookie(secure = secureCookies, cookieDomain = config.cookieDomain)
-            call.respond(HttpStatusCode.NoContent)
         }
 
         authenticate(AUTH_JWT_PROVIDER) {
@@ -196,20 +203,6 @@ private fun ApplicationCall.enforceAllowedOrigin(allowedOrigins: Set<String>) {
             errorCode = ErrorCodes.FORBIDDEN,
             message = "Origen no permés.",
         )
-    }
-}
-
-private fun ApplicationCall.enforceRateLimit(limiter: SlidingWindowRateLimiter) {
-    when (val decision = limiter.check(resolvedClientIp())) {
-        RateLimitDecision.Allowed -> Unit
-        is RateLimitDecision.Blocked -> {
-            response.header(HttpHeaders.RetryAfter, decision.retryAfterSeconds.toString())
-            throw AppException(
-                httpStatus = HttpStatusCode.TooManyRequests,
-                errorCode = ErrorCodes.RATE_LIMITED,
-                message = "Massa peticions. Torna-ho a provar més tard.",
-            )
-        }
     }
 }
 

@@ -21,4 +21,5 @@ fun testEnvConfig(
     bootstrapAdminEmail = null,
     dipuCatalogLimit = 5,
     logLevel = "WARN",
+    rateLimitingEnabled = true,
 )

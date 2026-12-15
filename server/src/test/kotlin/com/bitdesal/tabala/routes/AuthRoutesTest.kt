@@ -8,7 +8,6 @@ import com.bitdesal.tabala.api.GoogleAuthRequest
 import com.bitdesal.tabala.api.RefreshRequest
 import com.bitdesal.tabala.api.TabalaJson
 import com.bitdesal.tabala.auth.AccountLinkingService
-import com.bitdesal.tabala.auth.AuthRateLimiters
 import com.bitdesal.tabala.auth.BootstrapAdmin
 import com.bitdesal.tabala.auth.JwksGoogleIdTokenService
 import com.bitdesal.tabala.auth.JwtService
@@ -19,6 +18,7 @@ import com.bitdesal.tabala.auth.installJwtAuthentication
 import com.bitdesal.tabala.config.EnvConfig
 import com.bitdesal.tabala.database.openDatabaseAccess
 import com.bitdesal.tabala.error.installErrorHandling
+import com.bitdesal.tabala.http.TokenBucketStore
 import com.bitdesal.tabala.http.TrustedProxyPlugin
 import com.bitdesal.tabala.model.UserSelf
 import com.bitdesal.tabala.model.enums.AccountRole
@@ -116,7 +116,7 @@ class AuthRoutesTest {
                                 sessionService = sessionService,
                                 jwtService = jwtService,
                                 userSelfLoader = UserSelfLoader { stubUserSelf(it) },
-                                rateLimiters = AuthRateLimiters(clock),
+                                rateLimitStore = TokenBucketStore(clock),
                             )
                         }
                     }
@@ -218,7 +218,7 @@ class AuthRoutesTest {
                                 sessionService = sessionService,
                                 jwtService = jwtService,
                                 userSelfLoader = UserSelfLoader { stubUserSelf(it) },
-                                rateLimiters = AuthRateLimiters(clock),
+                                rateLimitStore = TokenBucketStore(clock),
                             )
                         }
                     }

@@ -18,6 +18,7 @@ data class EnvConfig(
     val bootstrapAdminEmail: String?,
     val dipuCatalogLimit: Int,
     val logLevel: String,
+    val rateLimitingEnabled: Boolean = true,
 ) {
     companion object {
         private const val DEFAULT_HOST = "127.0.0.1"
@@ -26,6 +27,7 @@ data class EnvConfig(
         private const val DEFAULT_ENABLE_API_DOCS = true
         private const val DEFAULT_DIPU_CATALOG_LIMIT = 5
         private const val DEFAULT_LOG_LEVEL = "INFO"
+        private const val DEFAULT_RATE_LIMITING_ENABLED = true
         private const val MIN_JWT_SECRET_BYTES = 32
 
         private val MANDATORY_KEYS = listOf(
@@ -94,6 +96,8 @@ data class EnvConfig(
                 bootstrapAdminEmail = env["BOOTSTRAP_ADMIN_EMAIL"]?.takeIf { it.isNotBlank() },
                 dipuCatalogLimit = dipuLimit,
                 logLevel = env["LOG_LEVEL"]?.takeIf { it.isNotBlank() } ?: DEFAULT_LOG_LEVEL,
+                rateLimitingEnabled = env["RATE_LIMITING_ENABLED"]?.toBooleanStrictOrNull()
+                    ?: DEFAULT_RATE_LIMITING_ENABLED,
             )
         }
 

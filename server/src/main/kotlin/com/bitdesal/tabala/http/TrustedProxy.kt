@@ -1,32 +1,54 @@
 package com.bitdesal.tabala.http
 
-import io.ktor.server.application.*
-import io.ktor.server.plugins.*
-import io.ktor.server.request.*
-import io.ktor.util.*
+import io.ktor.server.application.ApplicationCall
+import io.ktor.server.application.createApplicationPlugin
+import io.ktor.util.AttributeKey
 
 val ResolvedClientIpKey = AttributeKey<String>("ResolvedClientIp")
 
-private val LOOPBACK_HOSTS = setOf("127.0.0.1", "localhost", "::1", "0:0:0:0:0:0:0:1")
+private val LOOPBACK_HOSTS = setOf(
+    "127.0.0.1",
+    "localhost",
+    "::1",
+    "0:0:0:0:0:0:0:1",
+    "::ffff:127.0.0.1",
+)
 
-val TrustedProxyPlugin = createApplicationPlugin(name = "TrustedProxyPlugin") {
+class TrustedProxyConfig {
+    var peerHostResolver: (ApplicationCall) -> String = { it.request.local.remoteHost }
+}
+
+val TrustedProxyPlugin = createApplicationPlugin(
+    name = "TrustedProxyPlugin",
+    createConfiguration = ::TrustedProxyConfig,
+) {
+    val resolvePeer = pluginConfig.peerHostResolver
     onCall { call ->
-        call.attributes.put(ResolvedClientIpKey, call.resolveClientIpDirect())
+        val resolved = resolveClientIp(
+            peerHost = resolvePeer(call),
+            xForwardedFor = call.request.headers["X-Forwarded-For"],
+        )
+        call.attributes.put(ResolvedClientIpKey, resolved)
     }
 }
 
 fun ApplicationCall.resolvedClientIp(): String =
-    attributes.getOrNull(ResolvedClientIpKey) ?: resolveClientIpDirect()
+    attributes.getOrNull(ResolvedClientIpKey) ?: resolveClientIp(
+        peerHost = request.local.remoteHost,
+        xForwardedFor = request.headers["X-Forwarded-For"],
+    )
 
-private fun ApplicationCall.resolveClientIpDirect(): String {
-    val peer = request.local.remoteHost
-    if (peer in LOOPBACK_HOSTS) {
-        val forwarded = request.headers["X-Forwarded-For"]
-            ?.split(',')
-            ?.firstOrNull()
-            ?.trim()
-            ?.takeIf { it.isNotEmpty() }
-        if (forwarded != null) return forwarded
+internal fun resolveClientIp(peerHost: String, xForwardedFor: String?): String {
+    val normalizedPeer = peerHost.trim()
+    if (normalizedPeer in LOOPBACK_HOSTS && xForwardedFor != null) {
+        val forwarded = xForwardedFor
+            .split(',')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .lastOrNull { it !in LOOPBACK_HOSTS }
+        if (forwarded != null) {
+            return forwarded
+        }
     }
-    return peer
+    return normalizedPeer
 }
