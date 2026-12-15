@@ -55,6 +55,22 @@
 --
 -- Foreign keys are only enforced when each connection runs PRAGMA foreign_keys = ON.
 
+CREATE TABLE stored_files (
+    id                TEXT    NOT NULL PRIMARY KEY,
+    owner_type        TEXT    NOT NULL,
+    owner_id          TEXT    NOT NULL,
+    field             TEXT    NOT NULL,
+    original_name     TEXT    NOT NULL,
+    storage_key       TEXT    NOT NULL UNIQUE,
+    thumb_storage_key TEXT,
+    content_type      TEXT    NOT NULL,
+    size              INTEGER NOT NULL CHECK (size >= 0),
+    protected         INTEGER NOT NULL DEFAULT 1 CHECK (protected IN (0, 1)),
+    created_at        TEXT    NOT NULL
+);
+
+CREATE INDEX stored_files_owner ON stored_files (owner_type, owner_id);
+
 CREATE TABLE groups (
     id                 TEXT    NOT NULL PRIMARY KEY,
     name               TEXT    NOT NULL,
@@ -62,8 +78,8 @@ CREATE TABLE groups (
     contact            TEXT,
     foundation         INTEGER,
     history            TEXT,
-    image              TEXT,
-    logo               TEXT,
+    image_file_id      TEXT    REFERENCES stored_files (id) ON DELETE SET NULL,
+    logo_file_id       TEXT    REFERENCES stored_files (id) ON DELETE SET NULL,
     location_latitude  REAL,
     location_longitude REAL,
     faixa              TEXT    NOT NULL DEFAULT '[]' CHECK (json_valid(faixa) AND json_type(faixa) = 'array'),
@@ -75,6 +91,7 @@ CREATE TABLE groups (
     social_facebook    TEXT,
     social_x           TEXT,
     social_youtube     TEXT,
+    version            INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),
     created_at         TEXT    NOT NULL,
     updated_at         TEXT    NOT NULL,
     CHECK ((location_latitude IS NULL) = (location_longitude IS NULL))
@@ -96,18 +113,17 @@ CREATE TABLE users (
     address_city                   TEXT,
     address_province               TEXT,
     about_me                       TEXT    CHECK (length(about_me) <= 2000),
-    avatar                         TEXT,
-    status                         TEXT    NOT NULL CHECK (status IN ('active', 'inactive', 'on_leave', 'former')),
+    avatar_file_id                 TEXT    REFERENCES stored_files (id) ON DELETE SET NULL,
+    status                         TEXT    NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'inactive', 'on_leave', 'deleted')),
     membership_type                TEXT    CHECK (membership_type IN ('member', 'collaborator', 'honorary')),
     member_number                  INTEGER UNIQUE,
     joined_at                      TEXT,
     left_at                        TEXT,
-    board_role                     TEXT    CHECK (board_role IN ('president', 'vice_president', 'secretary', 'treasurer', 'vice_treasurer', 'vocal')),
-    board_role_since               TEXT,
     group_id                       TEXT    REFERENCES groups (id) ON DELETE SET NULL,
-    height_cm                      INTEGER CHECK (height_cm > 0),
+    height_cm                      INTEGER CHECK (height_cm BETWEEN 50 AND 250),
     size_shirt                     TEXT    CHECK (size_shirt IN ('xs', 's', 'm', 'l', 'xl', 'xxl', 'xxxl', 'kids_4', 'kids_6', 'kids_8', 'kids_10', 'kids_12', 'kids_14')),
     size_trousers                  TEXT,
+    preferred_locale               TEXT    NOT NULL DEFAULT 'ca' CHECK (preferred_locale IN ('ca', 'es', 'en')),
     emergency_contact_name         TEXT,
     emergency_contact_relationship TEXT    CHECK (emergency_contact_relationship IN ('mother', 'father', 'legal_guardian', 'partner', 'sibling', 'grandparent', 'friend', 'other')),
     emergency_contact_phone        TEXT,
@@ -118,6 +134,7 @@ CREATE TABLE users (
     consent_signed_at              TEXT,
     consent_signed_by              TEXT,
     notes                          TEXT,
+    version                        INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),
     created_at                     TEXT    NOT NULL,
     updated_at                     TEXT    NOT NULL
 );
@@ -125,20 +142,50 @@ CREATE TABLE users (
 CREATE INDEX users_name ON users (name);
 CREATE INDEX users_group_id ON users (group_id);
 
--- User.account: a row exists only for people with app access. No passwords (Firebase Authentication).
+-- User.account: a row exists only for people with app access (Google OIDC, no passwords, no Firebase).
+-- Invariant (status != 'invited' => google_identities row exists) is enforced by AccountLinkingService.
 CREATE TABLE user_accounts (
     user_id       TEXT NOT NULL PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
     role          TEXT NOT NULL CHECK (role IN ('member', 'technical', 'board', 'admin')),
-    auth_provider TEXT NOT NULL DEFAULT 'firebase' CHECK (auth_provider IN ('firebase')),
-    auth_uid      TEXT UNIQUE,
     login_email   TEXT NOT NULL UNIQUE CHECK (login_email = lower(login_email)),
     status        TEXT NOT NULL CHECK (status IN ('invited', 'active', 'disabled')),
     invited_at    TEXT,
-    last_login_at TEXT,
-    CHECK (status = 'invited' OR auth_uid IS NOT NULL)
+    last_login_at TEXT
 );
 
--- User.guardians
+-- Internal auth tables (§4.5): never exposed directly in API responses.
+CREATE TABLE google_identities (
+    user_id    TEXT NOT NULL PRIMARY KEY REFERENCES user_accounts (user_id) ON DELETE CASCADE,
+    google_sub TEXT NOT NULL UNIQUE,
+    linked_at  TEXT NOT NULL
+);
+
+CREATE TABLE sessions (
+    id           TEXT NOT NULL PRIMARY KEY,
+    user_id      TEXT NOT NULL REFERENCES user_accounts (user_id) ON DELETE CASCADE,
+    created_at   TEXT NOT NULL,
+    last_used_at TEXT NOT NULL,
+    expires_at   TEXT NOT NULL,
+    revoked_at   TEXT,
+    client_type  TEXT NOT NULL CHECK (client_type IN ('web', 'native')),
+    user_agent   TEXT CHECK (length(user_agent) <= 200)
+);
+
+CREATE INDEX sessions_user_id ON sessions (user_id);
+CREATE INDEX sessions_expires_at ON sessions (expires_at);
+CREATE INDEX sessions_revoked_at ON sessions (revoked_at);
+
+CREATE TABLE refresh_tokens (
+    id         TEXT NOT NULL PRIMARY KEY,
+    session_id TEXT NOT NULL REFERENCES sessions (id) ON DELETE CASCADE,
+    token_hash TEXT NOT NULL UNIQUE,
+    created_at TEXT NOT NULL,
+    used_at    TEXT
+);
+
+CREATE INDEX refresh_tokens_session_id ON refresh_tokens (session_id);
+
+-- User.guardians (child table of users)
 CREATE TABLE user_guardians (
     id               INTEGER NOT NULL PRIMARY KEY,
     user_id          TEXT    NOT NULL REFERENCES users (id) ON DELETE CASCADE,
@@ -156,56 +203,74 @@ CREATE INDEX user_guardians_guardian_user_id ON user_guardians (guardian_user_id
 CREATE TABLE areas (
     id                TEXT    NOT NULL PRIMARY KEY,
     name              TEXT    NOT NULL CHECK (length(name) <= 120),
-    slug              TEXT    UNIQUE CHECK (length(slug) <= 60),
+    slug              TEXT    NOT NULL UNIQUE CHECK (length(slug) <= 60),
+    kind              TEXT    NOT NULL DEFAULT 'area' CHECK (kind IN ('board', 'area')),
     description       TEXT,
-    status            TEXT    NOT NULL CHECK (status IN ('active', 'developing', 'inactive')),
+    status            TEXT    NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'developing', 'inactive')),
     whatsapp_group    TEXT    CHECK (length(whatsapp_group) <= 120),
     meeting_frequency TEXT    CHECK (meeting_frequency IN ('weekly', 'biweekly', 'monthly', 'as_needed')),
-    goals             TEXT,
     sort_order        INTEGER,
     color             TEXT    CHECK (color GLOB '#[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f]'),
     notes             TEXT,
+    version           INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),
     created_at        TEXT    NOT NULL,
     updated_at        TEXT    NOT NULL
 );
 
+CREATE UNIQUE INDEX areas_single_board ON areas (kind) WHERE kind = 'board';
 CREATE INDEX areas_sort_order ON areas (sort_order);
 
--- Area.leadIds (role = 'lead') and Area.memberIds (role = 'member').
-CREATE TABLE area_members (
-    area_id TEXT NOT NULL REFERENCES areas (id) ON DELETE CASCADE,
-    user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-    role    TEXT NOT NULL CHECK (role IN ('lead', 'member')),
-    PRIMARY KEY (area_id, user_id)
+-- OrgRole (§5.5): roles belonging to an Area; deleting an area with roles is restricted.
+CREATE TABLE org_roles (
+    id          TEXT    NOT NULL PRIMARY KEY,
+    area_id     TEXT    NOT NULL REFERENCES areas (id) ON DELETE RESTRICT,
+    name        TEXT    NOT NULL CHECK (length(name) <= 120),
+    description TEXT,
+    is_lead     INTEGER NOT NULL DEFAULT 0 CHECK (is_lead IN (0, 1)),
+    sort_order  INTEGER,
+    version     INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),
+    created_at  TEXT    NOT NULL,
+    updated_at  TEXT    NOT NULL,
+    UNIQUE (area_id, name)
 );
 
-CREATE INDEX area_members_user_id ON area_members (user_id);
+CREATE INDEX org_roles_area_id_sort_order ON org_roles (area_id, sort_order);
+
+-- OrgRole.holderIds (child join table of org_roles)
+CREATE TABLE org_role_holders (
+    org_role_id TEXT NOT NULL REFERENCES org_roles (id) ON DELETE CASCADE,
+    user_id     TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    PRIMARY KEY (org_role_id, user_id)
+);
+
+CREATE INDEX org_role_holders_user_id ON org_role_holders (user_id);
 
 CREATE TABLE figures (
     id                 TEXT    NOT NULL PRIMARY KEY,
-    name               TEXT    NOT NULL,
+    name               TEXT    NOT NULL UNIQUE,
     description        TEXT,
     levels             INTEGER CHECK (levels BETWEEN 1 AND 8),
     people_required    INTEGER CHECK (people_required >= 0),
     difficulty         INTEGER CHECK (difficulty BETWEEN 1 AND 5),
     status             TEXT    CHECK (status IN ('learning', 'consolidated', 'retired')),
     first_performed_at TEXT,
-    image              TEXT,
+    image_file_id      TEXT    REFERENCES stored_files (id) ON DELETE SET NULL,
     video_url          TEXT,
+    version            INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),
     created_at         TEXT    NOT NULL,
     updated_at         TEXT    NOT NULL
 );
 
-CREATE INDEX figures_name ON figures (name);
-
 CREATE TABLE position_types (
-    id         TEXT NOT NULL PRIMARY KEY,
-    name       TEXT NOT NULL UNIQUE CHECK (length(name) <= 60),
-    created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
+    id         TEXT    NOT NULL PRIMARY KEY,
+    name       TEXT    NOT NULL UNIQUE CHECK (length(name) <= 60),
+    version    INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),
+    created_at TEXT    NOT NULL,
+    updated_at TEXT    NOT NULL
 );
 
 -- A person appears at most once per figure; unassigned positions (user_id NULL) are not limited.
+-- Coordinates are unique per figure and bounded to the figure grid (§5.10, docs/decisiones.md).
 CREATE TABLE positions (
     id               TEXT    NOT NULL PRIMARY KEY,
     figure_id        TEXT    NOT NULL REFERENCES figures (id) ON DELETE CASCADE,
@@ -216,7 +281,9 @@ CREATE TABLE positions (
     z                INTEGER NOT NULL,
     created_at       TEXT    NOT NULL,
     updated_at       TEXT    NOT NULL,
-    UNIQUE (figure_id, user_id)
+    UNIQUE (figure_id, user_id),
+    UNIQUE (figure_id, x, y, z),
+    CHECK (x BETWEEN -20 AND 20 AND y BETWEEN -20 AND 20 AND z BETWEEN 0 AND 8)
 );
 
 CREATE INDEX positions_figure_id_z ON positions (figure_id, z);
@@ -230,11 +297,11 @@ CREATE TABLE events (
     end_date           TEXT,
     all_day            INTEGER NOT NULL DEFAULT 0 CHECK (all_day IN (0, 1)),
     type               TEXT    NOT NULL CHECK (type IN ('assaig', 'actuacio', 'altre')),
-    category           TEXT    CHECK (category IN ('actuacio', 'taller', 'diada', 'trobada', 'assaig', 'reunio', 'termini', 'altre')),
-    status             TEXT    CHECK (status IN ('planned', 'confirmed', 'done', 'cancelled')),
+    category           TEXT    NOT NULL CHECK (category IN ('actuacio', 'taller', 'diada', 'trobada', 'assaig', 'reunio', 'termini', 'altre')),
+    status             TEXT    NOT NULL DEFAULT 'planned' CHECK (status IN ('planned', 'confirmed', 'done', 'cancelled')),
     published          INTEGER NOT NULL DEFAULT 0 CHECK (published IN (0, 1)),
     description        TEXT,
-    image              TEXT,
+    image_file_id      TEXT    REFERENCES stored_files (id) ON DELETE SET NULL,
     link               TEXT,
     location_latitude  REAL,
     location_longitude REAL,
@@ -246,10 +313,11 @@ CREATE TABLE events (
     owner_id           TEXT    REFERENCES users (id) ON DELETE SET NULL,
     attendance_open    INTEGER NOT NULL DEFAULT 0 CHECK (attendance_open IN (0, 1)),
     notes              TEXT,
+    version            INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),
     created_at         TEXT    NOT NULL,
     updated_at         TEXT    NOT NULL,
     CHECK ((location_latitude IS NULL) = (location_longitude IS NULL)),
-    CHECK (published = 0 OR category IS NULL OR category NOT IN ('reunio', 'termini'))
+    CHECK (published = 0 OR category NOT IN ('reunio', 'termini'))
 );
 
 CREATE INDEX events_date ON events (date);
@@ -260,9 +328,11 @@ CREATE INDEX events_owner_id ON events (owner_id);
 CREATE TABLE event_gallery (
     event_id   TEXT    NOT NULL REFERENCES events (id) ON DELETE CASCADE,
     sort_order INTEGER NOT NULL CHECK (sort_order BETWEEN 0 AND 49),
-    file       TEXT    NOT NULL,
+    file_id    TEXT    NOT NULL REFERENCES stored_files (id) ON DELETE RESTRICT,
     PRIMARY KEY (event_id, sort_order)
 );
+
+CREATE INDEX event_gallery_file_id ON event_gallery (file_id);
 
 -- Event.figures
 CREATE TABLE event_figures (
@@ -286,7 +356,7 @@ CREATE TABLE contracts (
     id                           TEXT    NOT NULL PRIMARY KEY,
     title                        TEXT    NOT NULL CHECK (length(title) <= 200),
     type                         TEXT    NOT NULL CHECK (type IN ('dipu_catalog', 'grant', 'direct', 'exchange', 'neighbourhood_party', 'other')),
-    status                       TEXT    NOT NULL CHECK (status IN ('to_contact', 'contacted', 'proposal_sent', 'negotiating', 'confirmed', 'done', 'invoiced', 'paid', 'discarded')),
+    status                       TEXT    NOT NULL DEFAULT 'to_contact' CHECK (status IN ('to_contact', 'contacted', 'proposal_sent', 'negotiating', 'confirmed', 'done', 'invoiced', 'paid', 'discarded')),
     client_name                  TEXT,
     client_tax_id                TEXT,
     client_municipality          TEXT,
@@ -316,6 +386,7 @@ CREATE TABLE contracts (
     discard_reason               TEXT,
     notes                        TEXT,
     archived                     INTEGER NOT NULL DEFAULT 0 CHECK (archived IN (0, 1)),
+    version                      INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),
     created_at                   TEXT    NOT NULL,
     updated_at                   TEXT    NOT NULL
 );
@@ -330,18 +401,26 @@ CREATE TABLE inventory_items (
     name               TEXT    NOT NULL CHECK (length(name) <= 200),
     category           TEXT    NOT NULL CHECK (category IN ('merch', 'clothing', 'technical', 'other')),
     description        TEXT,
-    image              TEXT,
+    image_file_id      TEXT    REFERENCES stored_files (id) ON DELETE SET NULL,
     for_sale           INTEGER NOT NULL DEFAULT 0 CHECK (for_sale IN (0, 1)),
     sale_price_cents   INTEGER CHECK (sale_price_cents >= 0),
     member_price_cents INTEGER CHECK (member_price_cents >= 0),
     unit_cost_cents    INTEGER CHECK (unit_cost_cents >= 0),
     supplier           TEXT,
+    supplier_contact   TEXT,
+    supplier_reference TEXT,
+    min_order_qty      INTEGER CHECK (min_order_qty >= 0),
+    lead_time          TEXT,
+    last_ordered_at    TEXT,
+    units_sold         INTEGER NOT NULL DEFAULT 0 CHECK (units_sold >= 0),
+    revenue_cents      INTEGER NOT NULL DEFAULT 0 CHECK (revenue_cents >= 0),
     condition          TEXT    CHECK (condition IN ('new', 'good', 'worn', 'broken', 'lost')),
     storage_location   TEXT    CHECK (length(storage_location) <= 200),
     owner_id           TEXT    REFERENCES users (id) ON DELETE SET NULL,
     last_counted_at    TEXT,
     notes              TEXT,
     archived           INTEGER NOT NULL DEFAULT 0 CHECK (archived IN (0, 1)),
+    version            INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),
     created_at         TEXT    NOT NULL,
     updated_at         TEXT    NOT NULL
 );
@@ -359,15 +438,16 @@ CREATE TABLE inventory_variants (
 );
 
 CREATE TABLE achievements (
-    id         TEXT    NOT NULL PRIMARY KEY,
-    title      TEXT    NOT NULL,
-    subtitle   TEXT,
-    year       INTEGER NOT NULL,
-    logo       TEXT,
-    group_id   TEXT    REFERENCES groups (id) ON DELETE CASCADE,
-    event_id   TEXT    REFERENCES events (id) ON DELETE SET NULL,
-    created_at TEXT    NOT NULL,
-    updated_at TEXT    NOT NULL
+    id           TEXT    NOT NULL PRIMARY KEY,
+    title        TEXT    NOT NULL,
+    subtitle     TEXT,
+    year         INTEGER NOT NULL,
+    logo_file_id TEXT    REFERENCES stored_files (id) ON DELETE SET NULL,
+    group_id     TEXT    REFERENCES groups (id) ON DELETE CASCADE,
+    event_id     TEXT    REFERENCES events (id) ON DELETE SET NULL,
+    version      INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),
+    created_at   TEXT    NOT NULL,
+    updated_at   TEXT    NOT NULL
 );
 
 CREATE INDEX achievements_year ON achievements (year);
@@ -375,21 +455,23 @@ CREATE INDEX achievements_group_id ON achievements (group_id);
 CREATE INDEX achievements_event_id ON achievements (event_id);
 
 CREATE TABLE documents (
-    id         TEXT NOT NULL PRIMARY KEY,
-    title      TEXT NOT NULL CHECK (length(title) <= 200),
-    kind       TEXT NOT NULL CHECK (kind IN ('minutes', 'invoice', 'contract', 'grant', 'statutes', 'insurance', 'consent', 'other')),
+    id         TEXT    NOT NULL PRIMARY KEY,
+    title      TEXT    NOT NULL CHECK (length(title) <= 200),
+    kind       TEXT    NOT NULL CHECK (kind IN ('minutes', 'invoice', 'contract', 'grant', 'statutes', 'insurance', 'consent', 'other')),
     date       TEXT,
-    file       TEXT NOT NULL,
-    event_id   TEXT REFERENCES events (id) ON DELETE RESTRICT,
-    user_id    TEXT REFERENCES users (id) ON DELETE RESTRICT,
+    file_id    TEXT    NOT NULL REFERENCES stored_files (id) ON DELETE RESTRICT,
+    event_id   TEXT    REFERENCES events (id) ON DELETE RESTRICT,
+    user_id    TEXT    REFERENCES users (id) ON DELETE RESTRICT,
     notes      TEXT,
-    created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
+    version    INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),
+    created_at TEXT    NOT NULL,
+    updated_at TEXT    NOT NULL
 );
 
 CREATE INDEX documents_date ON documents (date);
 CREATE INDEX documents_event_id ON documents (event_id);
 CREATE INDEX documents_user_id ON documents (user_id);
+CREATE INDEX documents_file_id ON documents (file_id);
 
 CREATE TABLE attendance (
     id          TEXT NOT NULL PRIMARY KEY,
@@ -404,15 +486,3 @@ CREATE TABLE attendance (
 );
 
 CREATE INDEX attendance_user_id ON attendance (user_id);
-
-INSERT INTO position_types (id, name, created_at, updated_at) VALUES
-    ('mestre',     'Mestre/a',   strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-    ('bases',      'Bases',      strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-    ('alcadors',   'Alçadors',   strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-    ('contrafort', 'Contrafort', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-    ('escala',     'Escala',     strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-    ('mans',       'Mans',       strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-    ('passador',   'Passador',   strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-    ('segon',      'Segon',      strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-    ('terc',       'Terç',       strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-    ('xicalla',    'Xicalla',    strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));
