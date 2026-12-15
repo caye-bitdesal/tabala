@@ -97,6 +97,28 @@ class ApplicationTest {
     }
 
     @Test
+    fun `json body over 1 MB returns 413 when body is read without Content-Length`() = testApplication {
+        application {
+            testModule {
+                routing {
+                    post("/api/v1/echo") {
+                        call.receiveText()
+                    }
+                }
+            }
+        }
+        val payload = "x".repeat((1_048_576 + 1))
+        val response = client.post("/api/v1/echo") {
+            contentType(ContentType.Application.Json)
+            headers {
+                remove(HttpHeaders.ContentLength)
+            }
+            setBody(payload)
+        }
+        assertEquals(HttpStatusCode.PayloadTooLarge, response.status)
+    }
+
+    @Test
     fun `malformed json returns 400 invalid_json envelope`() = testApplication {
         application {
             testModule {
