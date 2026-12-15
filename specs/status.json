@@ -82,6 +82,13 @@
         "T4": "done"
       }
     },
+    "platform-rate-limits": {
+      "note": "Unified in-memory rate-limiting plugin on :server covering all 5 §6.10 scopes (public, private, auth-google, auth-refresh, upload), bounded 10k-key TokenBucketStore with periodic eviction, right-most untrusted X-Forwarded-For proxy handling, and RATE_LIMITING_ENABLED switch.",
+      "tasks": {
+        "T1": "done",
+        "T2": "done"
+      }
+    },
     "platform-web-shell": {
       "ignore_deps": [
         "platform-me-rgpd"
