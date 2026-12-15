@@ -1,5 +1,7 @@
 package com.bitdesal.tabala.di
 
+import com.bitdesal.tabala.platform.GoogleSignInBridge
+import com.bitdesal.tabala.platform.createGoogleSignInBridge
 import org.koin.core.module.Module
 import org.koin.dsl.module
 
@@ -30,5 +32,6 @@ data class ApiConfig(
 fun sharedModules(apiConfig: ApiConfig = ApiConfig()): List<Module> = listOf(
     module {
         single { apiConfig }
+        single<GoogleSignInBridge> { createGoogleSignInBridge() }
     },
 )
