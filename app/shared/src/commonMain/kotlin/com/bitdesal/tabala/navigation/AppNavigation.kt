@@ -230,8 +230,8 @@ private fun AuthenticatedShellHost(
                 launchSingleTop = true
                 restoreState = true
             }
+            historyController.pushPath(resolved)
         }
-        historyController.pushPath(resolved)
     }
 
     val mobileTitleMeta = resolveMobileHeaderMeta(activeRoute)
