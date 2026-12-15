@@ -52,6 +52,7 @@ local.properties
 *.iml
 *.iws
 /out/
+.idea/
 
 # User-specific configurations
 .idea/libraries/
@@ -88,3 +89,6 @@ local.properties
 
 ### local db
 data/*.db
+
+### AGENTS
+.agents/
