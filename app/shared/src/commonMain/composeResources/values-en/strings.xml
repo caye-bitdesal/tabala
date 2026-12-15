@@ -1,0 +1,71 @@
+<resources>
+    <string name="app_name">Muixeranga d\'Elx</string>
+    <string name="app_subtitle">Management</string>
+    <string name="section_kicker">INTERNAL MANAGEMENT</string>
+
+    <string name="nav_org_chart">Org chart</string>
+    <string name="nav_calendar">Calendar</string>
+    <string name="nav_contracts">Contracts</string>
+    <string name="nav_inventory">Inventory</string>
+    <string name="nav_members">Members</string>
+    <string name="nav_figures">Figures</string>
+    <string name="nav_documents">Documents</string>
+    <string name="nav_config">Settings</string>
+    <string name="nav_more">More</string>
+
+    <string name="user_menu_profile">My profile</string>
+    <string name="user_menu_sessions">Open sessions</string>
+    <string name="user_menu_my_data">My data</string>
+    <string name="user_menu_logout">Sign out</string>
+
+    <string name="login_title">Muixeranga d\'Elx</string>
+    <string name="login_subtitle">Internal management for Muixeranga d\'Elx</string>
+    <string name="login_checking_session">Checking session…</string>
+    <string name="login_signing_in">Signing in…</string>
+    <string name="login_not_invited">This Google account (%1$s) does not have access. Ask the board to invite you with this email.</string>
+    <string name="login_not_invited_no_email">This Google account does not have access. Ask the board to invite you with this email.</string>
+    <string name="login_try_another_account">Try another account</string>
+    <string name="login_account_disabled">This account is disabled. Please contact the board.</string>
+    <string name="login_invalid_google_token">Could not verify the Google account. Please try again.</string>
+    <string name="login_network_error">Could not connect to the server. Check your connection and try again.</string>
+    <string name="login_generic_error">Could not sign in. Please try again.</string>
+    <string name="login_config_error">Could not load Google sign-in. Please try again.</string>
+    <string name="login_fallback_hint">Sign in with your board-authorized Google account.</string>
+
+    <string name="action_cancel">Cancel</string>
+    <string name="action_save">SAVE</string>
+    <string name="action_retry">Try again</string>
+    <string name="action_reload">Reload</string>
+    <string name="action_close">Close</string>
+    <string name="action_confirm">Confirm</string>
+
+    <string name="version_conflict_title">Version conflict</string>
+    <string name="version_conflict_message">Someone modified this item while you were editing it.</string>
+
+    <string name="placeholder_coming_soon">This section will be available soon.</string>
+    <string name="placeholder_profile_subtitle">Here you can review and edit your personal details and consents.</string>
+    <string name="placeholder_consent_title">Initial setup and GDPR consent</string>
+    <string name="placeholder_consent_subtitle">You must accept data processing before accessing internal management.</string>
+
+    <string name="sessions_title">Open sessions</string>
+    <string name="sessions_subtitle">Review and sign out devices currently signed in to your account.</string>
+    <string name="sessions_current_badge">Current session</string>
+    <string name="sessions_revoke">Sign out</string>
+    <string name="sessions_logout_all">Sign out all sessions</string>
+    <string name="sessions_logout_all_confirm_title">Sign out all sessions?</string>
+    <string name="sessions_logout_all_confirm_message">All active sessions across all devices will be closed, including this one.</string>
+    <string name="sessions_empty">No active sessions.</string>
+    <string name="sessions_client_web">Web</string>
+    <string name="sessions_client_native">App</string>
+    <string name="sessions_last_used">Last used: %1$s</string>
+    <string name="sessions_created_at">Started: %1$s</string>
+    <string name="sessions_unknown_device">Unknown browser</string>
+    <string name="sessions_load_error">Could not load open sessions.</string>
+    <string name="sessions_revoke_error">Could not close the selected session.</string>
+    <string name="sessions_logout_all_error">Could not close all sessions.</string>
+
+    <string name="cd_crest">Muixeranga d\'Elx crest</string>
+    <string name="cd_user_menu">User menu</string>
+    <string name="cd_primary_action">Primary action</string>
+    <string name="cd_close">Close</string>
+</resources>

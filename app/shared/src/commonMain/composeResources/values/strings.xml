@@ -1,0 +1,71 @@
+<resources>
+    <string name="app_name">Muixeranga d\'Elx</string>
+    <string name="app_subtitle">Gestió</string>
+    <string name="section_kicker">GESTIÓ INTERNA</string>
+
+    <string name="nav_org_chart">Organigrama</string>
+    <string name="nav_calendar">Calendari</string>
+    <string name="nav_contracts">Contractacions</string>
+    <string name="nav_inventory">Inventari</string>
+    <string name="nav_members">Membres</string>
+    <string name="nav_figures">Figures</string>
+    <string name="nav_documents">Documents</string>
+    <string name="nav_config">Configuració</string>
+    <string name="nav_more">Més</string>
+
+    <string name="user_menu_profile">El meu perfil</string>
+    <string name="user_menu_sessions">Sessions obertes</string>
+    <string name="user_menu_my_data">Les meues dades</string>
+    <string name="user_menu_logout">Tanca la sessió</string>
+
+    <string name="login_title">Muixeranga d\'Elx</string>
+    <string name="login_subtitle">Gestió interna de la Muixeranga d\'Elx</string>
+    <string name="login_checking_session">Comprovant la sessió…</string>
+    <string name="login_signing_in">Iniciant la sessió…</string>
+    <string name="login_not_invited">Aquest compte de Google (%1$s) no té accés. Demana a la junta que et done d\'alta amb aquest correu.</string>
+    <string name="login_not_invited_no_email">Aquest compte de Google no té accés. Demana a la junta que et done d\'alta amb aquest correu.</string>
+    <string name="login_try_another_account">Prova amb un altre compte</string>
+    <string name="login_account_disabled">Aquest compte està desactivat. Parla amb la junta.</string>
+    <string name="login_invalid_google_token">No s\'ha pogut validar el compte de Google. Torna-ho a provar.</string>
+    <string name="login_network_error">No s\'ha pogut connectar amb el servidor. Comprova la connexió i torna-ho a provar.</string>
+    <string name="login_generic_error">No s\'ha pogut iniciar la sessió. Torna-ho a provar.</string>
+    <string name="login_config_error">No s\'ha pogut carregar l\'accés amb Google. Torna-ho a provar.</string>
+    <string name="login_fallback_hint">Inicia la sessió amb el teu compte de Google autoritzat per la junta.</string>
+
+    <string name="action_cancel">Cancel·la</string>
+    <string name="action_save">DESA</string>
+    <string name="action_retry">Torna-ho a provar</string>
+    <string name="action_reload">Recarrega</string>
+    <string name="action_close">Tanca</string>
+    <string name="action_confirm">Confirma</string>
+
+    <string name="version_conflict_title">Conflicte de versió</string>
+    <string name="version_conflict_message">Algú ha modificat aquest element mentre l\'editaves.</string>
+
+    <string name="placeholder_coming_soon">Aquesta secció estarà disponible pròximament.</string>
+    <string name="placeholder_profile_subtitle">Ací podràs revisar i editar les teues dades personals i els consentiments.</string>
+    <string name="placeholder_consent_title">Configuració inicial i consentiment RGPD</string>
+    <string name="placeholder_consent_subtitle">Cal acceptar el tractament de dades abans d\'accedir a la gestió interna.</string>
+
+    <string name="sessions_title">Sessions obertes</string>
+    <string name="sessions_subtitle">Consulta i tanca els dispositius amb sessió activa al teu compte.</string>
+    <string name="sessions_current_badge">Sessió actual</string>
+    <string name="sessions_revoke">Tanca la sessió</string>
+    <string name="sessions_logout_all">Tanca totes les sessions</string>
+    <string name="sessions_logout_all_confirm_title">Tancar totes les sessions?</string>
+    <string name="sessions_logout_all_confirm_message">Es tancaran totes les sessions obertes en tots els dispositius, inclosa aquesta.</string>
+    <string name="sessions_empty">No hi ha sessions actives.</string>
+    <string name="sessions_client_web">Web</string>
+    <string name="sessions_client_native">App</string>
+    <string name="sessions_last_used">Últim ús: %1$s</string>
+    <string name="sessions_created_at">Iniciada: %1$s</string>
+    <string name="sessions_unknown_device">Navegador desconegut</string>
+    <string name="sessions_load_error">No s\'han pogut carregar les sessions obertes.</string>
+    <string name="sessions_revoke_error">No s\'ha pogut tancar la sessió seleccionada.</string>
+    <string name="sessions_logout_all_error">No s\'han pogut tancar totes les sessions.</string>
+
+    <string name="cd_crest">Escut de la Muixeranga d\'Elx</string>
+    <string name="cd_user_menu">Menú d\'usuari</string>
+    <string name="cd_primary_action">Acció principal</string>
+    <string name="cd_close">Tanca</string>
+</resources>
