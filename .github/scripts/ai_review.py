@@ -4,6 +4,9 @@ AI-powered PR code review for Tabala.
 
 Runs on every PR open/update. Uses Gemini to review changed Kotlin, Gradle,
 SQLDelight, and config files, then posts a structured GitHub PR review.
+
+On subsequent pushes to the same PR the agent re-reads previous review comments
+and notes which concerns have been addressed vs. which remain open.
 """
 
 from __future__ import annotations
@@ -16,16 +19,29 @@ import textwrap
 
 from google import genai
 from google.genai import types
-from github import Auth, Github
+from github import Github, Auth
 
+# ---------------------------------------------------------------------------
+# Configuration
+# ---------------------------------------------------------------------------
+
+# Update to the latest available model when Google releases new ones.
+# See: https://ai.google.dev/gemini-api/docs/models
 GEMINI_MODEL = "gemini-3.6-flash"
 PROJECT_NAME = os.environ.get("PROJECT_NAME", "Tabala")
+# Only review these file types (keeps the diff focused and tokens down)
 REVIEWED_EXTENSIONS = ("*.kt", "*.kts", "*.sq", "*.xml", "*.toml")
+# Hard cap on diff size sent to the model (characters, not tokens)
 MAX_DIFF_CHARS = 90_000
 
-SYSTEM_PROMPT = textwrap.dedent(f"""\
-    You are a senior Kotlin engineer performing a thorough code review for
-    {PROJECT_NAME}, a Kotlin Multiplatform project. Typical stack:
+# ---------------------------------------------------------------------------
+# Prompt
+# ---------------------------------------------------------------------------
+
+SYSTEM_PROMPT = textwrap.dedent("""\
+    You are a senior Kotlin engineer performing a thorough code review for {PROJECT_NAME}, 
+    a Kotlin Multiplatform project. See AGENTS.md in the repo root for full conventions.
+    The project's tech stack is:
 
     - Language: Kotlin (idiomatic style required)
     - Architecture: KMP with :core (DTOs), :server (Ktor + SQLite + Flyway),
@@ -43,12 +59,9 @@ SYSTEM_PROMPT = textwrap.dedent(f"""\
     - Dependency Injection: Koin (Hilt, Dagger, Metro banned)
     - Reactivity: Kotlin Coroutines, ViewModel in shared UI
 
-    Read AGENTS.md at the repo root when present — it overrides generic assumptions.
-    
     ─────────────────────────────────────────
     REVIEW CRITERIA — comment only on these:
     ─────────────────────────────────────────
-
     1. BUGS
        Logic errors, null/crash risks, incorrect API usage, resource or memory leaks,
        threading violations, broken edge cases, improper lifecycle handling,
@@ -58,6 +71,10 @@ SYSTEM_PROMPT = textwrap.dedent(f"""\
        Deviations from KMP, Ktor, SQLDelight, Koin, or Compose Multiplatform best practices:
        - Wrong Compose side-effect (LaunchedEffect vs SideEffect vs DisposableEffect)
        - Incorrect coroutine scope (viewModelScope vs rememberCoroutineScope)
+       - Missing lifecycle-awareness (collectAsStateWithLifecycle vs collectAsState)
+       - Improper state hoisting or broken unidirectional data flow
+       - Navigation inside composition instead of callbacks / ViewModel actions
+       - Improper AppContainer wiring (globals, missing TestAppContainer/fakes, wrong provideFactory usage)
        - Client cache contradicting server source of truth without clear strategy
        - Koin module/scope mistakes (startKoin, koinViewModel, test doubles)
        - Ktor ContentNegotiation / status code / error body inconsistencies
@@ -77,20 +94,23 @@ SYSTEM_PROMPT = textwrap.dedent(f"""\
     If previous review comments are included, determine which concerns were addressed
     and list them in addressed_comments.
 
-    Return ONLY a JSON object matching this schema. All arrays may be empty [].
+    ─────────────────────────────────────────
+    OUTPUT FORMAT — strict JSON, no extra text
+    ─────────────────────────────────────────
+    Return ONLY a JSON object matching the schema below. All arrays may be empty [].
 
-    {{
-      "summary": "2-3 sentence overall assessment of the PR",
+    {
+      "summary": "2–3 sentence overall assessment of the PR",
       "verdict": "approve" | "request_changes" | "comment",
       "issues": [
-        {{
+        {
           "file": "relative/path/to/File.kt",
           "line": 42,
           "severity": "error" | "warning" | "suggestion",
           "category": "bug" | "platform_correctness" | "understandability" | "reusability",
           "title": "Short imperative title",
           "body": "Detailed explanation and a concrete suggestion or code snippet"
-        }}
+        }
       ],
       "open_questions": [
         "A specific question for the PR author that needs an answer before merging?"
@@ -101,7 +121,7 @@ SYSTEM_PROMPT = textwrap.dedent(f"""\
       "praise": [
         "One specific thing done well in this PR"
       ]
-    }}
+    }
 
     Use verdict="request_changes" ONLY when there is at least one issue with severity="error".
     Warnings and suggestions alone must NOT block a merge — use verdict="comment".
@@ -113,6 +133,7 @@ SEVERITY_LABEL = {
     "warning": "[warning]",
     "suggestion": "[suggestion]",
 }
+SEVERITY_EMOJI = {"error": "🔴", "warning": "🟡", "suggestion": "🔵"}
 CATEGORY_LABEL = {
     "bug": "Bug",
     "platform_correctness": "Platform Correctness",
@@ -218,6 +239,7 @@ def call_gemini(user_prompt: str) -> dict:
         ),
     )
 
+    # Check finish_reason before accessing text — the new SDK uses enum values
     candidate = response.candidates[0] if response.candidates else None
     if candidate is None:
         raise RuntimeError("Gemini returned no candidates.")
@@ -235,6 +257,7 @@ def call_gemini(user_prompt: str) -> dict:
         )
 
     raw = response.text.strip()
+    # Strip accidental markdown code fences (shouldn't happen with response_mime_type=json)
     if raw.startswith("```"):
         raw = raw.split("\n", 1)[1]
         raw = raw.rsplit("```", 1)[0]
@@ -248,6 +271,8 @@ def format_review_body(review: dict) -> str:
     if issues:
         lines.append("---\n### Issues\n")
         for issue in issues:
+            emoji = SEVERITY_EMOJI.get(issue["severity"], "⚪")
+            cat = CATEGORY_LABEL.get(issue["category"], issue["category"])
             severity = SEVERITY_LABEL.get(issue["severity"], "[info]")
             category = CATEGORY_LABEL.get(issue["category"], issue["category"])
             location = f"`{issue['file']}`"
