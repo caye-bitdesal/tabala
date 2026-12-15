@@ -14,6 +14,7 @@ import org.sqlite.SQLiteConfig
 import org.sqlite.SQLiteDataSource
 import java.io.Closeable
 import java.io.File
+
 private const val BUSY_TIMEOUT_MS = 5_000
 private const val READER_POOL_SIZE = 8
 
@@ -48,9 +49,9 @@ class DatabaseAccess internal constructor(
 ) : Closeable {
     private val writeMutex = Mutex()
     private val readerPermits = Semaphore(READER_POOL_SIZE)
-    private val availableReaders = ArrayDeque<SqlDriver>(
-        List(READER_POOL_SIZE) { JdbcSqliteDriver(url, properties) },
-    )
+    private val allReaders: List<SqlDriver> =
+        List(READER_POOL_SIZE) { JdbcSqliteDriver(url, properties) }
+    private val availableReaders = ArrayDeque(allReaders)
     private val readerPoolLock = Any()
     @Volatile
     private var closed = false
@@ -89,8 +90,9 @@ class DatabaseAccess internal constructor(
         if (closed) return
         closed = true
         synchronized(readerPoolLock) {
-            while (availableReaders.isNotEmpty()) {
-                availableReaders.removeFirst().close()
+            availableReaders.clear()
+            allReaders.forEach { reader ->
+                runCatching { reader.close() }
             }
         }
         writerDriver.close()
@@ -108,7 +110,11 @@ class DatabaseAccess internal constructor(
 
     private fun returnReader(reader: SqlDriver) {
         synchronized(readerPoolLock) {
-            availableReaders.addLast(reader)
+            if (closed) {
+                runCatching { reader.close() }
+            } else {
+                availableReaders.addLast(reader)
+            }
         }
     }
 }
