@@ -19,6 +19,7 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
@@ -157,7 +158,7 @@ class SessionManagerTest {
         manager.setAccessToken("initial-token", expiresInSeconds = 900L)
 
         val events = mutableListOf<SessionEvent>()
-        val collectJob = launch {
+        val collectJob = launch(start = CoroutineStart.UNDISPATCHED) {
             events += manager.events.first()
         }
 
@@ -236,7 +237,7 @@ class SessionManagerTest {
         manager.setAccessToken("valid-token", expiresInSeconds = 900L)
 
         val events = mutableListOf<SessionEvent>()
-        val collectJob = launch {
+        val collectJob = launch(start = CoroutineStart.UNDISPATCHED) {
             events += manager.events.first()
         }
 
