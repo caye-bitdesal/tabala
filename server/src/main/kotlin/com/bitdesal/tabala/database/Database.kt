@@ -48,6 +48,10 @@ class DatabaseAccess internal constructor(
 ) : Closeable {
     private val writeMutex = Mutex()
     private val readerPermits = Semaphore(READER_POOL_SIZE)
+    private val availableReaders = ArrayDeque<SqlDriver>(
+        List(READER_POOL_SIZE) { JdbcSqliteDriver(url, properties) },
+    )
+    private val readerPoolLock = Any()
     @Volatile
     private var closed = false
 
@@ -56,11 +60,11 @@ class DatabaseAccess internal constructor(
     suspend fun <T> read(block: suspend (SqlDriver) -> T): T = withContext(Dispatchers.IO) {
         checkOpen()
         readerPermits.acquire()
+        val reader = borrowReader()
         try {
-            JdbcSqliteDriver(url, properties).use { reader ->
-                block(reader)
-            }
+            block(reader)
         } finally {
+            returnReader(reader)
             readerPermits.release()
         }
     }
@@ -75,9 +79,7 @@ class DatabaseAccess internal constructor(
     fun ping(): Boolean {
         if (closed) return false
         return try {
-            JdbcSqliteDriver(url, properties).use { reader ->
-                reader.queryLong("SELECT 1") == 1L
-            }
+            writerDriver.queryScalarLong("SELECT 1") == 1L
         } catch (_: Exception) {
             false
         }
@@ -86,6 +88,11 @@ class DatabaseAccess internal constructor(
     override fun close() {
         if (closed) return
         closed = true
+        synchronized(readerPoolLock) {
+            while (availableReaders.isNotEmpty()) {
+                availableReaders.removeFirst().close()
+            }
+        }
         writerDriver.close()
     }
 
@@ -93,9 +100,21 @@ class DatabaseAccess internal constructor(
         check(!closed) { "DatabaseAccess is closed" }
     }
 
-    private fun SqlDriver.queryLong(sql: String): Long? =
-        executeQuery(null, sql, { cursor -> QueryResult.Value(cursor.takeIf { it.next().value }?.getLong(0)) }, 0).value
+    private fun borrowReader(): SqlDriver =
+        synchronized(readerPoolLock) {
+            check(availableReaders.isNotEmpty()) { "No reader connections available" }
+            availableReaders.removeFirst()
+        }
+
+    private fun returnReader(reader: SqlDriver) {
+        synchronized(readerPoolLock) {
+            availableReaders.addLast(reader)
+        }
+    }
 }
+
+internal fun SqlDriver.queryScalarLong(sql: String): Long? =
+    executeQuery(null, sql, { cursor -> QueryResult.Value(cursor.takeIf { it.next().value }?.getLong(0)) }, 0).value
 
 private fun newSqliteConfig(): SQLiteConfig =
     SQLiteConfig().apply {
