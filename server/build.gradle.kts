@@ -11,6 +11,12 @@ application {
     mainClass = "com.bitdesal.tabala.ApplicationKt"
 }
 
+ktor {
+    fatJar {
+        archiveFileName.set("server-all.jar")
+    }
+}
+
 val flywayMigrationsDir = layout.buildDirectory.dir("generated/flyway")
 
 sqldelight {
