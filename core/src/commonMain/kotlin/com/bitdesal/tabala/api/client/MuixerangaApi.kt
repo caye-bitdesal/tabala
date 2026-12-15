@@ -11,6 +11,7 @@ import com.bitdesal.tabala.api.MeResponse
 import com.bitdesal.tabala.api.RefreshRequest
 import com.bitdesal.tabala.api.SessionSummary
 import com.bitdesal.tabala.api.TabalaJson
+import com.bitdesal.tabala.model.FileRef
 import com.bitdesal.tabala.model.UserPatchMe
 import com.bitdesal.tabala.model.UserSelf
 import io.ktor.client.HttpClient
@@ -20,14 +21,18 @@ import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.delete
+import io.ktor.client.request.forms.MultiPartFormDataContent
+import io.ktor.client.request.forms.formData
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.patch
 import io.ktor.client.request.post
+import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
+import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
@@ -141,6 +146,43 @@ class MuixerangaApi(
     suspend fun deleteMeSession(sessionId: String) {
         val encodedId = sessionId.encodeURLPathPart()
         val response = httpClient.delete(endpointUrl("/api/v1/me/sessions/$encodedId")) {
+            applyBearerAuth()
+        }
+        ensureSuccess(response)
+    }
+
+    suspend fun uploadMyAvatar(
+        bytes: ByteArray,
+        filename: String,
+        contentType: String = ContentType.Application.OctetStream.toString(),
+    ): FileRef {
+        val safeFilename = filename
+            .replace("\"", "_")
+            .replace("\r", "")
+            .replace("\n", "")
+            .ifBlank { "avatar.bin" }
+        val response = httpClient.put(endpointUrl("/api/v1/me/avatar")) {
+            applyBearerAuth()
+            setBody(
+                MultiPartFormDataContent(
+                    formData {
+                        append(
+                            key = "file",
+                            value = bytes,
+                            headers = Headers.build {
+                                append(HttpHeaders.ContentType, contentType)
+                                append(HttpHeaders.ContentDisposition, "filename=\"$safeFilename\"")
+                            },
+                        )
+                    },
+                ),
+            )
+        }
+        return decodeOrThrow(response)
+    }
+
+    suspend fun deleteMyAvatar() {
+        val response = httpClient.delete(endpointUrl("/api/v1/me/avatar")) {
             applyBearerAuth()
         }
         ensureSuccess(response)

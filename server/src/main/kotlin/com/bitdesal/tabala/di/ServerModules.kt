@@ -10,6 +10,7 @@ import com.bitdesal.tabala.auth.JwtService
 import com.bitdesal.tabala.auth.SessionService
 import com.bitdesal.tabala.config.EnvConfig
 import com.bitdesal.tabala.database.DatabaseAccess
+import com.bitdesal.tabala.files.FileAccessPolicy
 import com.bitdesal.tabala.files.FileStorageService
 import com.bitdesal.tabala.files.ImagePipeline
 import com.bitdesal.tabala.mapping.UserSelfMapper
@@ -51,6 +52,7 @@ fun serverModules(
             clock = get(),
         )
     }
+    single { FileAccessPolicy(databaseAccess = get(), clock = get()) }
     single {
         UserSelfMapper(
             databaseAccess = get(),
