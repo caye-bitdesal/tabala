@@ -53,7 +53,19 @@
       }
     },
     "platform-core-contract": {
-      "note": ":core tiene targets jvm/js/wasmJs/android pero sin dependencias ni DTOs."
+      "note": "Shared v0.2 KMP contract complete in :core: DTOs, MoneyCents, PatchField, Permissions, §5.3 enums + Valencian labels, validation, MuixerangaApi skeleton, and GreetingUtil cleanup.",
+      "tasks": {
+        "T1": "done",
+        "T2": "done",
+        "T3": "done",
+        "T4": "done",
+        "T5": "done",
+        "T6": "done",
+        "T7": "done",
+        "T8": "done",
+        "T9": "done",
+        "T10": "done"
+      }
     },
     "platform-web-shell": {
       "ignore_deps": [
