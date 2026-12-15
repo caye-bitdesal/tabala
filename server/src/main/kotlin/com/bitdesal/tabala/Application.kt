@@ -25,6 +25,7 @@ import com.bitdesal.tabala.routes.registerAuthRoutes
 import com.bitdesal.tabala.routes.registerFileRoutes
 import com.bitdesal.tabala.routes.registerHealthRoutes
 import com.bitdesal.tabala.routes.registerMeRoutes
+import com.bitdesal.tabala.routes.registerOpenApiRoutes
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
@@ -133,6 +134,7 @@ fun Application.module(
                     jwtService = jwtService,
                     activeSessionValidator = sessionService,
                 )
+                registerOpenApiRoutes(enableApiDocs = config.enableApiDocs)
             }
         }
     }
