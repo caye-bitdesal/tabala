@@ -67,6 +67,15 @@
         "T10": "done"
       }
     },
+    "platform-files": {
+      "note": "Server file storage & media pipeline (§6.9): TwelveMonkeys WebP ImageIO, MagicByteSniffer, ImagePipeline (64 MP guard, <=2000 px main, <=400 px thumb), Files.sq + FileStorageService, FileAccessPolicy, FileRoutes (/files/*, /me/avatar), and MuixerangaApi avatar methods.",
+      "tasks": {
+        "T1": "done",
+        "T2": "done",
+        "T3": "done",
+        "T4": "done"
+      }
+    },
     "platform-web-shell": {
       "ignore_deps": [
         "platform-me-rgpd"
