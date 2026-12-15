@@ -16,7 +16,9 @@ import io.ktor.server.application.*
 import io.ktor.server.engine.*
 import io.ktor.server.netty.*
 import io.ktor.server.plugins.contentnegotiation.*
+import io.ktor.server.response.*
 import io.ktor.server.routing.*
+import io.ktor.http.*
 import org.koin.ktor.plugin.Koin
 import org.koin.logger.slf4jLogger
 
@@ -55,13 +57,21 @@ fun Application.module(
     install(JsonBodyLimitPlugin)
     installErrorHandling()
 
+    // Public routes use open GET CORS; credentialed CORS must not wrap them (nested CORS duplicates ACAO).
+    routing {
+        route("/api/v1/public") {
+            configurePublicGetCors()
+            get {
+                call.respond(HttpStatusCode.NoContent)
+            }
+        }
+    }
+
     routing {
         configureCredentialedCors(config)
         registerHealthRoutes(databaseAccess, SERVER_VERSION)
         route("/api/v1") {
-            route("public") {
-                configurePublicGetCors()
-            }
+            // Future authenticated /api/v1/* routes (not under public).
         }
     }
 }

@@ -144,6 +144,18 @@ class ApplicationTest {
     }
 
     @Test
+    fun `public routes emit a single Access-Control-Allow-Origin header`() = testApplication {
+        application { testModule() }
+        val response = client.get("/api/v1/public") {
+            header(HttpHeaders.Origin, "http://localhost:3000")
+        }
+        val allowOrigins = response.headers.getAll(HttpHeaders.AccessControlAllowOrigin)
+            ?: listOfNotNull(response.headers[HttpHeaders.AccessControlAllowOrigin])
+        assertEquals(1, allowOrigins.size)
+        assertEquals("*", allowOrigins.single())
+    }
+
+    @Test
     fun `X-Forwarded-For is used when direct peer is loopback`() = testApplication {
         application {
             testModule {
