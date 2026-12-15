@@ -5,15 +5,15 @@ import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import org.flywaydb.core.Flyway
 import org.sqlite.SQLiteConfig
 import org.sqlite.SQLiteDataSource
 import java.io.Closeable
 import java.io.File
-import java.util.concurrent.Semaphore
-
 private const val BUSY_TIMEOUT_MS = 5_000
 private const val READER_POOL_SIZE = 8
 
@@ -59,13 +59,13 @@ class DatabaseAccess internal constructor(
 
     suspend fun <T> read(block: suspend (SqlDriver) -> T): T = withContext(Dispatchers.IO) {
         checkOpen()
-        readerPermits.acquire()
-        val reader = borrowReader()
-        try {
-            block(reader)
-        } finally {
-            returnReader(reader)
-            readerPermits.release()
+        readerPermits.withPermit {
+            val reader = borrowReader()
+            try {
+                block(reader)
+            } finally {
+                returnReader(reader)
+            }
         }
     }
 
