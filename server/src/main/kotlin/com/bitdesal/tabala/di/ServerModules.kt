@@ -2,7 +2,6 @@ package com.bitdesal.tabala.di
 
 import com.bitdesal.tabala.auth.AccountLinkingService
 import com.bitdesal.tabala.auth.ActiveSessionValidator
-import com.bitdesal.tabala.auth.AuthRateLimiters
 import com.bitdesal.tabala.auth.BootstrapAdmin
 import com.bitdesal.tabala.auth.GoogleIdTokenService
 import com.bitdesal.tabala.auth.JwksGoogleIdTokenService
@@ -13,6 +12,7 @@ import com.bitdesal.tabala.database.DatabaseAccess
 import com.bitdesal.tabala.files.FileAccessPolicy
 import com.bitdesal.tabala.files.FileStorageService
 import com.bitdesal.tabala.files.ImagePipeline
+import com.bitdesal.tabala.http.TokenBucketStore
 import com.bitdesal.tabala.mapping.UserSelfMapper
 import com.bitdesal.tabala.routes.UserSelfLoader
 import kotlinx.serialization.ExperimentalSerializationApi
@@ -61,5 +61,5 @@ fun serverModules(
         )
     }
     single<UserSelfLoader> { get<UserSelfMapper>() }
-    single { AuthRateLimiters(clock = get()) }
+    single { TokenBucketStore(clock = get()) }
 }

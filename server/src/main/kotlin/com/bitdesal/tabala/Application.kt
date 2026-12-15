@@ -1,7 +1,6 @@
 package com.bitdesal.tabala
 
 import com.bitdesal.tabala.auth.AccountLinkingService
-import com.bitdesal.tabala.auth.AuthRateLimiters
 import com.bitdesal.tabala.auth.BootstrapAdmin
 import com.bitdesal.tabala.auth.GoogleIdTokenService
 import com.bitdesal.tabala.auth.JwtService
@@ -16,10 +15,14 @@ import com.bitdesal.tabala.error.installErrorHandling
 import com.bitdesal.tabala.files.FileAccessPolicy
 import com.bitdesal.tabala.files.FileStorageService
 import com.bitdesal.tabala.http.JsonBodyLimitPlugin
+import com.bitdesal.tabala.http.RateLimitScope
+import com.bitdesal.tabala.http.TokenBucketStore
 import com.bitdesal.tabala.http.TrustedProxyPlugin
 import com.bitdesal.tabala.http.configureCredentialedCors
 import com.bitdesal.tabala.http.configurePublicGetCors
 import com.bitdesal.tabala.http.configureRequestLogging
+import com.bitdesal.tabala.http.installRateLimit
+import com.bitdesal.tabala.http.withRateLimit
 import com.bitdesal.tabala.mapping.UserSelfMapper
 import com.bitdesal.tabala.routes.registerAuthRoutes
 import com.bitdesal.tabala.routes.registerFileRoutes
@@ -77,7 +80,7 @@ fun Application.module(
     val accountLinkingService by inject<AccountLinkingService>()
     val bootstrapAdmin by inject<BootstrapAdmin>()
     val userSelfMapper by inject<UserSelfMapper>()
-    val rateLimiters by inject<AuthRateLimiters>()
+    val tokenBucketStore by inject<TokenBucketStore>()
     val fileStorageService by inject<FileStorageService>()
     val fileAccessPolicy by inject<FileAccessPolicy>()
 
@@ -85,9 +88,11 @@ fun Application.module(
         bootstrapAdmin.runIfNeeded(config.bootstrapAdminEmail)
     }
     val purgeJob = sessionService.startPurgeJob(this)
+    val rateLimitEvictionJob = tokenBucketStore.startEvictionJob(this)
 
     monitor.subscribe(ApplicationStopped) {
         purgeJob.cancel()
+        rateLimitEvictionJob.cancel()
         databaseAccess.close()
     }
 
@@ -103,6 +108,11 @@ fun Application.module(
     routing {
         route("/api/v1/public") {
             configurePublicGetCors()
+            installRateLimit(
+                scope = RateLimitScope.PUBLIC,
+                store = tokenBucketStore,
+                enabled = config.rateLimitingEnabled,
+            )
             get {
                 call.respond(HttpStatusCode.NoContent)
             }
@@ -112,6 +122,11 @@ fun Application.module(
             configureCredentialedCors(config)
             registerHealthRoutes(databaseAccess, SERVER_VERSION)
             route("/v1") {
+                installRateLimit(
+                    scope = RateLimitScope.PRIVATE,
+                    store = tokenBucketStore,
+                    enabled = config.rateLimitingEnabled,
+                )
                 installConsentRequired(databaseAccess)
                 registerAuthRoutes(
                     config = config,
@@ -120,7 +135,7 @@ fun Application.module(
                     sessionService = sessionService,
                     jwtService = jwtService,
                     userSelfLoader = userSelfMapper,
-                    rateLimiters = rateLimiters,
+                    rateLimitStore = tokenBucketStore,
                 )
                 registerMeRoutes(
                     databaseAccess = databaseAccess,
@@ -133,8 +148,16 @@ fun Application.module(
                     fileAccessPolicy = fileAccessPolicy,
                     jwtService = jwtService,
                     activeSessionValidator = sessionService,
+                    rateLimitStore = tokenBucketStore,
+                    rateLimitingEnabled = config.rateLimitingEnabled,
                 )
-                registerOpenApiRoutes(enableApiDocs = config.enableApiDocs)
+                withRateLimit(
+                    scope = RateLimitScope.PUBLIC,
+                    store = tokenBucketStore,
+                    enabled = config.rateLimitingEnabled,
+                ) {
+                    registerOpenApiRoutes(enableApiDocs = config.enableApiDocs)
+                }
             }
         }
     }

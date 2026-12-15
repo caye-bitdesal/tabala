@@ -12,7 +12,12 @@ import com.bitdesal.tabala.error.AppException
 import com.bitdesal.tabala.files.FileAccessDecision
 import com.bitdesal.tabala.files.FileAccessPolicy
 import com.bitdesal.tabala.files.FileStorageService
+import com.bitdesal.tabala.http.RateLimitScope
 import com.bitdesal.tabala.http.RequestUserIdKey
+import com.bitdesal.tabala.http.TokenBucketStore
+import com.bitdesal.tabala.http.enforceRateLimit
+import com.bitdesal.tabala.http.resolvedClientIp
+import com.bitdesal.tabala.http.withRateLimit
 import com.bitdesal.tabala.model.FileRef
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
@@ -44,6 +49,8 @@ fun Route.registerFileRoutes(
     fileAccessPolicy: FileAccessPolicy,
     jwtService: JwtService,
     activeSessionValidator: ActiveSessionValidator,
+    rateLimitStore: TokenBucketStore = TokenBucketStore(),
+    rateLimitingEnabled: Boolean = true,
 ) {
     route("/files") {
         get("/{id}/thumb/{filename}") {
@@ -54,6 +61,8 @@ fun Route.registerFileRoutes(
                 fileAccessPolicy = fileAccessPolicy,
                 jwtService = jwtService,
                 activeSessionValidator = activeSessionValidator,
+                rateLimitStore = rateLimitStore,
+                rateLimitingEnabled = rateLimitingEnabled,
             )
         }
 
@@ -65,41 +74,45 @@ fun Route.registerFileRoutes(
                 fileAccessPolicy = fileAccessPolicy,
                 jwtService = jwtService,
                 activeSessionValidator = activeSessionValidator,
+                rateLimitStore = rateLimitStore,
+                rateLimitingEnabled = rateLimitingEnabled,
             )
         }
     }
 
     authenticate(AUTH_JWT_PROVIDER) {
         route("/me/avatar") {
-            put {
-                val principal = call.requireAuthPrincipal()
-                val contentType = call.request.contentType().withoutParameters()
-                if (!contentType.match(ContentType.MultiPart.FormData)) {
-                    throw AppException(
+            withRateLimit(RateLimitScope.UPLOAD, rateLimitStore, rateLimitingEnabled) {
+                put {
+                    val principal = call.requireAuthPrincipal()
+                    val contentType = call.request.contentType().withoutParameters()
+                    if (!contentType.match(ContentType.MultiPart.FormData)) {
+                        throw AppException(
+                            httpStatus = HttpStatusCode.BadRequest,
+                            errorCode = ErrorCodes.BAD_REQUEST,
+                            message = "Expected multipart/form-data request.",
+                        )
+                    }
+
+                    val multipart = call.receiveMultipart()
+                    var storedRef: FileRef? = null
+                    multipart.forEachPart { part ->
+                        try {
+                            if (storedRef == null && part is PartData.FileItem && part.name == MULTIPART_FILE_FIELD) {
+                                storedRef = fileStorageService.storeUserAvatar(principal.userId, part)
+                            }
+                        } finally {
+                            part.release()
+                        }
+                    }
+
+                    val fileRef = storedRef ?: throw AppException(
                         httpStatus = HttpStatusCode.BadRequest,
                         errorCode = ErrorCodes.BAD_REQUEST,
-                        message = "Expected multipart/form-data request.",
+                        message = "Missing multipart file field '$MULTIPART_FILE_FIELD'.",
                     )
+                    call.respond(HttpStatusCode.OK, fileRef)
                 }
-
-                val multipart = call.receiveMultipart()
-                var storedRef: FileRef? = null
-                multipart.forEachPart { part ->
-                    try {
-                        if (storedRef == null && part is PartData.FileItem && part.name == MULTIPART_FILE_FIELD) {
-                            storedRef = fileStorageService.storeUserAvatar(principal.userId, part)
-                        }
-                    } finally {
-                        part.release()
-                    }
-                }
-
-                val fileRef = storedRef ?: throw AppException(
-                    httpStatus = HttpStatusCode.BadRequest,
-                    errorCode = ErrorCodes.BAD_REQUEST,
-                    message = "Missing multipart file field '$MULTIPART_FILE_FIELD'.",
-                )
-                call.respond(HttpStatusCode.OK, fileRef)
             }
 
             delete {
@@ -118,11 +131,29 @@ private suspend fun serveStoredFile(
     fileAccessPolicy: FileAccessPolicy,
     jwtService: JwtService,
     activeSessionValidator: ActiveSessionValidator,
+    rateLimitStore: TokenBucketStore,
+    rateLimitingEnabled: Boolean,
 ) {
+    val principal = resolveOptionalPrincipal(call, jwtService, activeSessionValidator)
+    if (principal != null) {
+        call.enforceRateLimit(
+            scope = RateLimitScope.PRIVATE,
+            store = rateLimitStore,
+            key = principal.userId,
+            enabled = rateLimitingEnabled,
+        )
+    } else {
+        call.enforceRateLimit(
+            scope = RateLimitScope.PUBLIC,
+            store = rateLimitStore,
+            key = call.resolvedClientIp(),
+            enabled = rateLimitingEnabled,
+        )
+    }
+
     val fileId = call.parameters["id"]?.takeIf { it.isNotBlank() } ?: throw notFoundException()
     val storedFile = fileStorageService.findStoredFile(fileId) ?: throw notFoundException()
 
-    val principal = resolveOptionalPrincipal(call, jwtService, activeSessionValidator)
     val decision = fileAccessPolicy.evaluate(storedFile, principal)
     if (decision == FileAccessDecision.Denied) {
         throw notFoundException()

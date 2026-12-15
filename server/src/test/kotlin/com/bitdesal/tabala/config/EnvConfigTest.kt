@@ -37,5 +37,12 @@ class EnvConfigTest {
         assertEquals("127.0.0.1", config.host)
         assertEquals(true, config.enableApiDocs)
         assertEquals(8080, config.port)
+        assertEquals(true, config.rateLimitingEnabled)
+    }
+
+    @Test
+    fun `RATE_LIMITING_ENABLED can be disabled via environment`() {
+        val config = EnvConfig.fromEnv(validEnv() + ("RATE_LIMITING_ENABLED" to "false"))
+        assertEquals(false, config.rateLimitingEnabled)
     }
 }
