@@ -163,13 +163,15 @@ class MuixerangaApi(
         bytes: ByteArray,
         filename: String,
         contentType: String = ContentType.Application.OctetStream.toString(),
-    ): FileRef {
+    ): FileRef = uploadAvatar("/api/v1/me/avatar", bytes, filename, contentType)
+
+    internal suspend fun uploadAvatar(path: String, bytes: ByteArray, filename: String, contentType: String): FileRef {
         val safeFilename = filename
             .replace("\"", "_")
             .replace("\r", "")
             .replace("\n", "")
             .ifBlank { "avatar.bin" }
-        val response = httpClient.put(endpointUrl("/api/v1/me/avatar")) {
+        val response = httpClient.put(endpointUrl(path)) {
             applyBearerAuth()
             setBody(
                 MultiPartFormDataContent(
