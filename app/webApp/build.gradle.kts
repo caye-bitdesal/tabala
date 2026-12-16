@@ -36,20 +36,17 @@ kotlin {
     }
 }
 
-private fun resolvedApiBaseUrl(): String =
-    apiBaseUrlProvider.orNull?.trim().orEmpty().ifEmpty { "http://localhost:8081/api/v1" }
-
-private fun resolvedPrivacyPolicyUrl(): String =
-    privacyPolicyUrlProvider.orNull?.trim().orEmpty().ifEmpty { "https://muixerangadelx.com/privacitat" }
-
 tasks.withType<ProcessResources>().configureEach {
-    inputs.property("apiBaseUrl", apiBaseUrlProvider)
-    inputs.property("privacyPolicyUrl", privacyPolicyUrlProvider)
+    // The HTML filter must capture plain values, not the Gradle script instance.
+    val apiBaseUrl = apiBaseUrlProvider.get()
+    val privacyPolicyUrl = privacyPolicyUrlProvider.get()
+    inputs.property("apiBaseUrl", apiBaseUrl)
+    inputs.property("privacyPolicyUrl", privacyPolicyUrl)
     filesMatching("index.html") {
         filter { line ->
             line
-                .replace("@API_BASE_URL@", resolvedApiBaseUrl())
-                .replace("@PRIVACY_POLICY_URL@", resolvedPrivacyPolicyUrl())
+                .replace("@API_BASE_URL@", apiBaseUrl)
+                .replace("@PRIVACY_POLICY_URL@", privacyPolicyUrl)
         }
     }
 }

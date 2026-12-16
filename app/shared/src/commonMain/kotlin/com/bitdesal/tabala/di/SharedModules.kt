@@ -4,6 +4,8 @@ import com.bitdesal.tabala.api.client.MuixerangaApi
 import com.bitdesal.tabala.feature.profile.DefaultProfileRepository
 import com.bitdesal.tabala.feature.profile.ProfileRepository
 import com.bitdesal.tabala.feature.profile.ProfileViewModel
+import com.bitdesal.tabala.i18n.LanguageManager
+import com.bitdesal.tabala.i18n.LanguagePlatform
 import com.bitdesal.tabala.platform.GoogleSignInBridge
 import com.bitdesal.tabala.platform.WebHistoryController
 import com.bitdesal.tabala.platform.createGoogleSignInBridge
@@ -49,6 +51,7 @@ data class ApiConfig(
 fun sharedModules(
     apiConfig: ApiConfig = ApiConfig(),
     httpClientEngine: HttpClientEngine? = null,
+    languagePlatform: LanguagePlatform = LanguagePlatform.InMemory,
 ): List<Module> = listOf(
     module {
         single { apiConfig }
@@ -56,10 +59,11 @@ fun sharedModules(
         single { SessionManager(apiConfig = get(), engine = get()) }
         single<HttpClient> { get<SessionManager>().httpClient }
         single<MuixerangaApi> { get<SessionManager>().api }
+        single { LanguageManager(api = get(), platform = languagePlatform) }
         single<GoogleSignInBridge> { createGoogleSignInBridge() }
         single<WebHistoryController> { createWebHistoryController() }
         single<ProfileRepository> { DefaultProfileRepository(api = get(), sessionManager = get()) }
-        viewModel { AuthViewModel(sessionManager = get(), googleSignInBridge = get()) }
+        viewModel { AuthViewModel(sessionManager = get(), googleSignInBridge = get(), languages = get()) }
         viewModel { SessionsViewModel(api = get()) }
         viewModel { ProfileViewModel(repository = get()) }
     },

@@ -19,7 +19,7 @@ sealed interface SessionsError {
     data object LoadFailed : SessionsError
     data object RevokeFailed : SessionsError
     data object LogoutAllFailed : SessionsError
-    data class ApiMessage(val message: String) : SessionsError
+    data class ApiMessage(val code: String) : SessionsError
 }
 
 sealed interface SessionsActionEvent {
@@ -64,7 +64,7 @@ class SessionsViewModel(
                 _uiState.update {
                     it.copy(
                         isLoading = false,
-                        error = SessionsError.ApiMessage(apiEx.errorResponse.message),
+                        error = SessionsError.ApiMessage(apiEx.errorResponse.code),
                     )
                 }
             } catch (_: Exception) {
@@ -101,7 +101,7 @@ class SessionsViewModel(
                 _uiState.update { state ->
                     state.copy(
                         revokingSessionIds = state.revokingSessionIds - session.id,
-                        error = SessionsError.ApiMessage(apiEx.errorResponse.message),
+                        error = SessionsError.ApiMessage(apiEx.errorResponse.code),
                     )
                 }
             } catch (_: Exception) {
@@ -129,7 +129,7 @@ class SessionsViewModel(
                 _uiState.update {
                     it.copy(
                         isLoggingOutAll = false,
-                        error = SessionsError.ApiMessage(apiEx.errorResponse.message),
+                        error = SessionsError.ApiMessage(apiEx.errorResponse.code),
                     )
                 }
             } catch (_: Exception) {

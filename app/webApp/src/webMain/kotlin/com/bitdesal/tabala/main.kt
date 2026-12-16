@@ -27,6 +27,7 @@ fun main() {
     startKoin {
         modules(
             sharedModules(
+                languagePlatform = browserLanguagePlatform(),
                 apiConfig = ApiConfig(
                     apiBaseUrl = configuredBaseUrl,
                     privacyPolicyUrl = configuredPrivacyPolicyUrl,

@@ -52,7 +52,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitdesal.tabala.api.MeResponse
-import com.bitdesal.tabala.i18n.labelCa
+import com.bitdesal.tabala.i18n.LocalLanguage
+import com.bitdesal.tabala.i18n.LocalLanguageSyncing
+import com.bitdesal.tabala.i18n.LocalSelectLanguage
+import com.bitdesal.tabala.i18n.label
 import com.bitdesal.tabala.model.UserSelf
 import com.bitdesal.tabala.model.enums.PreferredLocale
 import com.bitdesal.tabala.model.enums.Relationship
@@ -63,7 +66,7 @@ import com.bitdesal.tabala.ui.components.LoadingState
 import com.bitdesal.tabala.ui.components.SectionHeader
 import com.bitdesal.tabala.ui.components.VersionConflictDialog
 import com.bitdesal.tabala.ui.theme.TabalaColors
-import com.bitdesal.tabala.util.DateTimeFormatCa
+import com.bitdesal.tabala.util.DateTimeFormat
 import org.jetbrains.compose.resources.stringResource
 import tabala.app.shared.generated.resources.Res
 import tabala.app.shared.generated.resources.action_save
@@ -153,7 +156,7 @@ fun ProfileScreen(
         onAboutMeChanged = viewModel::onAboutMeChanged,
         onShirtSizeChanged = viewModel::onShirtSizeChanged,
         onTrousersSizeChanged = viewModel::onTrousersSizeChanged,
-        onPreferredLocaleChanged = viewModel::onPreferredLocaleChanged,
+        onPreferredLocaleChanged = LocalSelectLanguage.current,
         onEmergencyContactNameChanged = viewModel::onEmergencyContactNameChanged,
         onEmergencyContactRelationshipChanged = viewModel::onEmergencyContactRelationshipChanged,
         onEmergencyContactPhoneChanged = viewModel::onEmergencyContactPhoneChanged,
@@ -346,10 +349,11 @@ private fun ProfileHeroBanner(
     onChangePhoto: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val summary = remember(user) { user.toShellUserSummary() }
-    val badges = remember(user) {
+    val locale = LocalLanguage.current
+    val summary = remember(user, locale) { user.toShellUserSummary(locale) }
+    val badges = remember(user, locale) {
         buildList {
-            user.account?.role?.labelCa()?.takeIf { it.isNotBlank() }?.let(::add)
+            user.account?.role?.label(locale)?.takeIf { it.isNotBlank() }?.let(::add)
             user.orgRoles.map { it.areaName }.distinct().forEach(::add)
         }
     }
@@ -461,6 +465,7 @@ private fun ProfileEditableColumn(
     onExportData: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val locale = LocalLanguage.current
     BoxWithConstraints(modifier = modifier) {
         val twoColumns = maxWidth >= FORM_TWO_COL_BREAKPOINT
 
@@ -540,7 +545,7 @@ private fun ProfileEditableColumn(
                             label = stringResource(Res.string.profile_field_shirt_size),
                             selected = state.shirtSize,
                             options = ShirtSize.entries,
-                            optionLabel = { it.labelCa() },
+                            optionLabel = { it.label(locale) },
                             noneLabel = stringResource(Res.string.profile_option_none),
                             onSelect = onShirtSizeChanged,
                         )
@@ -560,9 +565,9 @@ private fun ProfileEditableColumn(
                     first = {
                         EnumDropdownField(
                             label = stringResource(Res.string.profile_field_locale),
-                            selected = state.preferredLocale,
+                            selected = locale,
                             options = PreferredLocale.entries,
-                            optionLabel = { it.labelCa() },
+                            optionLabel = { it.label(locale) },
                             onSelect = onPreferredLocaleChanged,
                         )
                     },
@@ -586,7 +591,7 @@ private fun ProfileEditableColumn(
                             label = stringResource(Res.string.profile_field_emergency_relationship),
                             selected = state.emergencyContactRelationship,
                             options = Relationship.entries,
-                            optionLabel = { it.labelCa() },
+                            optionLabel = { it.label(locale) },
                             noneLabel = stringResource(Res.string.profile_option_none),
                             onSelect = onEmergencyContactRelationshipChanged,
                         )
@@ -645,7 +650,7 @@ private fun ProfileEditableColumn(
             ) {
                 Button(
                     onClick = onSave,
-                    enabled = !state.isSaving,
+                    enabled = !state.isSaving && !LocalLanguageSyncing.current,
                     shape = RoundedCornerShape(4.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = TabalaColors.Red,
@@ -757,6 +762,7 @@ private fun ReadOnlyInfoCard(
     user: UserSelf,
     modifier: Modifier = Modifier,
 ) {
+    val locale = LocalLanguage.current
     val rolesText = remember(user.orgRoles) {
         if (user.orgRoles.isEmpty()) {
             null
@@ -810,7 +816,7 @@ private fun ReadOnlyInfoCard(
                 user.joinedAt?.let { joinedAt ->
                     ReadOnlyFieldRow(
                         label = stringResource(Res.string.profile_readonly_joined_at),
-                        value = DateTimeFormatCa.formatShortDate(joinedAt),
+                        value = DateTimeFormat.formatShortDate(joinedAt, locale),
                     )
                 }
                 if (user.isMinor) {
@@ -821,11 +827,11 @@ private fun ReadOnlyInfoCard(
                 }
                 ReadOnlyFieldRow(
                     label = stringResource(Res.string.profile_readonly_status),
-                    value = user.status.labelCa(),
+                    value = user.status.label(locale),
                 )
                 ReadOnlyFieldRow(
                     label = stringResource(Res.string.profile_readonly_membership_type),
-                    value = user.membershipType?.labelCa() ?: "—",
+                    value = user.membershipType?.label(locale) ?: "—",
                 )
                 ReadOnlyFieldRow(
                     label = stringResource(Res.string.profile_readonly_roles),
@@ -845,7 +851,7 @@ private fun ReadOnlyInfoCard(
                     val guardiansSummary = user.guardians.joinToString("\n") { guardian ->
                         val parts = buildList {
                             add(guardian.name)
-                            guardian.relationship?.let { add(it.labelCa()) }
+                            guardian.relationship?.let { add(it.label(locale)) }
                             guardian.phone?.takeIf { it.isNotBlank() }?.let(::add)
                             guardian.email?.takeIf { it.isNotBlank() }?.let(::add)
                         }

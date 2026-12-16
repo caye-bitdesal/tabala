@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Muixeranga d\'Elx</string>
+    <string name="app_name">Muixeranga d'Elx</string>
     <string name="app_subtitle">Management</string>
     <string name="section_kicker">INTERNAL MANAGEMENT</string>
 
@@ -13,13 +13,26 @@
     <string name="nav_config">Settings</string>
     <string name="nav_more">More</string>
 
+    <string name="language">Language</string>
+    <string name="language_sync_failed">Could not save the language to your account.</string>
+    <string name="error_generic">Could not complete the action. Please try again.</string>
+    <string name="error_invalid_request">Check the information you entered.</string>
+    <string name="error_forbidden">You do not have permission to do this.</string>
+    <string name="error_session">Your session has expired. Sign in again.</string>
+    <string name="error_not_found">The item could not be found.</string>
+    <string name="error_rate_limited">Too many attempts. Please try again later.</string>
+    <string name="error_duplicate">This item already exists.</string>
+    <string name="error_in_use">This item is in use.</string>
+    <string name="error_file_size">The file is too large.</string>
+    <string name="error_file_type">Unsupported file format.</string>
+
     <string name="user_menu_profile">My profile</string>
     <string name="user_menu_sessions">Open sessions</string>
     <string name="user_menu_my_data">My data</string>
     <string name="user_menu_logout">Sign out</string>
 
-    <string name="login_title">Muixeranga d\'Elx</string>
-    <string name="login_subtitle">Internal management for Muixeranga d\'Elx</string>
+    <string name="login_title">Muixeranga d'Elx</string>
+    <string name="login_subtitle">Internal management for Muixeranga d'Elx</string>
     <string name="login_checking_session">Checking session…</string>
     <string name="login_signing_in">Signing in…</string>
     <string name="login_not_invited">This Google account (%1$s) does not have access. Ask the board to invite you with this email.</string>
@@ -64,7 +77,7 @@
     <string name="sessions_revoke_error">Could not close the selected session.</string>
     <string name="sessions_logout_all_error">Could not close all sessions.</string>
 
-    <string name="cd_crest">Muixeranga d\'Elx crest</string>
+    <string name="cd_crest">Muixeranga d'Elx crest</string>
     <string name="cd_user_menu">User menu</string>
     <string name="cd_primary_action">Primary action</string>
     <string name="cd_close">Close</string>
@@ -72,7 +85,7 @@
     <string name="consent_setup_title">Initial setup</string>
     <string name="consent_setup_subtitle">Before accessing internal management, please review and accept the processing of your personal data.</string>
     <string name="consent_setup_privacy_link">Read the privacy policy</string>
-    <string name="consent_setup_accept_label">I accept the privacy policy and the processing of my personal data by Muixeranga d\'Elx.</string>
+    <string name="consent_setup_accept_label">I accept the privacy policy and the processing of my personal data by Muixeranga d'Elx.</string>
     <string name="consent_setup_signed_by_label">Signed by</string>
     <string name="consent_setup_signed_by_hint">Full name of the person accepting the consent.</string>
     <string name="consent_setup_minor_hint">Because you are a minor, a parent or legal guardian must sign by entering their full name.</string>

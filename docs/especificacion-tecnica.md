@@ -7,7 +7,7 @@
 | Versión | 1.3 (24/11/2026): alineación con repo Tabala (SQLDelight, módulos `:core`…); junta puede editar figuras; clarificaciones API/RGPD/deploy |
 | Modelo de datos | v0.2 (este documento sustituye a `backend/data-model/data-model.json` v0.1 donde haya diferencias) |
 | Idioma del código | Inglés (nombres de clases, campos, endpoints, valores de enumerados) |
-| Idioma de la interfaz | Valenciano (textos de la webapp y etiquetas de enumerados) |
+| Idiomas de la interfaz | Valencià (por defecto), Castellano y English (§7.5) |
 | Dominios | `api.muixerangadelx.com` (API) · `admin.muixerangadelx.com` (webapp de gestión) |
 
 ---
@@ -112,7 +112,7 @@ El código vive en el monorepo **Tabala** (`com.bitdesal.tabala`). La spec descr
 
 - Persistencia servidor: **SQLDelight + Flyway**, no Exposed.
 - Inyección de dependencias: **Koin** (obligatorio en Tabala).
-- Navegación web: URLs reales en **inglés** (segmentos `kebab-case`); textos de la UI en valenciano (§7.5). Tabla canónica en **§7.3.1**. **Navigation 2** (no Navigation 3 salvo decisión explícita).
+- Navegación web: URLs reales en **inglés** (segmentos `kebab-case`), independientes del idioma de la interfaz (§7.5). Tabla canónica en **§7.3.1**. **Navigation 2** (no Navigation 3 salvo decisión explícita).
 - Esquema SQLite v0.2: sustituye el V1 del andamiaje 0.1 si la base no tiene datos reales en producción.
 
 Un único repositorio Gradle (Kotlin DSL, *version catalog* en `gradle/libs.versions.toml`):
@@ -127,7 +127,7 @@ muixeranga/
 │       │   ├── model/      # DTOs @Serializable (§5), enumerados con @SerialName
 │       │   ├── validation/ # reglas de validación compartidas (cliente y servidor)
 │       │   ├── api/        # MuixerangaApi: cliente Ktor de todos los endpoints (§6)
-│       │   └── i18n/       # etiquetas en valenciano de los enumerados
+│       │   └── i18n/       # etiquetas de enumerados en ca, es y en
 │       └── commonTest/
 ├── server/                 # JVM: Ktor
 │   └── src/
@@ -352,6 +352,7 @@ Se hace una vez, con una cuenta de Google de la colla (no personal), en `console
 | `AccountStatus` | `invited`, `active`, `disabled` |
 | `MemberStatus` | `active`, `inactive`, `on_leave`, `former` |
 | `MembershipType` | `member`, `collaborator`, `honorary` |
+| `PreferredLocale` | `ca`, `es`, `en` (véase §7.5) |
 | `Relationship` | `mother`, `father`, `legal_guardian`, `partner`, `sibling`, `grandparent`, `friend`, `other` |
 | `ShirtSize` | `xs`, `s`, `m`, `l`, `xl`, `xxl`, `xxxl`, `kids_4`, `kids_6`, `kids_8`, `kids_10`, `kids_12`, `kids_14` |
 | `AreaKind` | `board`, `area` |
@@ -369,7 +370,7 @@ Se hace una vez, con una cuenta de Google de la colla (no personal), en `console
 | `DocumentKind` | `minutes`, `invoice`, `contract`, `grant`, `statutes`, `insurance`, `consent`, `other` |
 | `AttendanceStatus` | `yes`, `no`, `maybe`, `attended`, `absent` |
 
-Las etiquetas en valenciano de todos los valores están en §12.3 y **DEBEN** vivir en `shared/i18n`.
+Las etiquetas de los enumerados **DEBEN** vivir en `:core` (`i18n`) y estar disponibles en los tres idiomas (§7.5). §12.3 recoge las de referencia en valenciano.
 
 ### 5.4 User (persona de la colla)
 
@@ -395,6 +396,7 @@ Todas las personas de la colla, tengan cuenta o no (la xicalla normalmente no ti
 | `leftAt` | date | | board | |
 | `heightCm` | integer 50–250 | | staff | Para colocar en figuras. |
 | `sizes` | objeto `{shirt: ShirtSize, trousers: string}` | | self | Tallas. |
+| `preferredLocale` | PreferredLocale | sí | self | Idioma de interfaz de la cuenta, por defecto `ca`. No se publica (§7.5). |
 | `emergencyContact` | objeto `{name, relationship: Relationship, phone}` | | staff | |
 | `guardians` | lista de `{name, relationship, phone, email, userId?}` | si `isMinor` | board | Tutores legales. `userId` si el tutor es también miembro. |
 | `consent` | objeto (ver abajo) | | self | RGPD. |
@@ -408,7 +410,7 @@ Todas las personas de la colla, tengan cuenta o no (la xicalla normalmente no ti
 
 `account`: `role` (AccountRole), `loginEmail` (email, único: el correo de su cuenta de Google), `status` (AccountStatus), `invitedAt` (datetime), `lastLoginAt` (datetime, solo lectura), `googleLinked` (boolean, calculado: ya ha entrado alguna vez). El `googleSub` y las sesiones viven en tablas aparte (§4.5) y **nunca** salen en las respuestas. Solo `admin` modifica `account`.
 
-**Campos que la propia persona puede modificar** (`PATCH /me`): `nickname`, `phoneNumber`, `aboutMe`, `address`, `emergencyContact`, `sizes`, `consent.dataProcessing` (solo a `true` en el setup inicial), `consent.publicProfile`, `consent.imageRights`, `consent.whatsapp`, `consent.signedAt`, `consent.signedBy`, y su `avatar`. Cualquier otro campo en esa petición → **403** `field_not_editable`.
+**Campos que la propia persona puede modificar** (`PATCH /me`): `nickname`, `phoneNumber`, `aboutMe`, `address`, `emergencyContact`, `sizes`, `preferredLocale`, `consent.dataProcessing` (solo a `true` en el setup inicial), `consent.publicProfile`, `consent.imageRights`, `consent.whatsapp`, `consent.signedAt`, `consent.signedBy`, y su `avatar`. Cualquier otro campo en esa petición → **403** `field_not_editable`.
 
 Reglas:
 - Si `isMinor = true`, `guardians` **DEBE** tener al menos un elemento (validación al guardar, 422 si falta). Para menores, `consent` lo firma un tutor.
@@ -687,7 +689,7 @@ Todas las respuestas de error usan el mismo formato:
 | 429 | `rate_limited` (con cabecera `Retry-After`) |
 | 500 | `internal_error` (sin detalles internos ni trazas) |
 
-`message` en valenciano, pensado para mostrarse al usuario. `code` estable, pensado para los clientes.
+`message` es un texto de referencia en valenciano. La webapp **DEBE** traducir los errores a partir de `code` y, cuando proceda, `fields` (§7.5), sin depender del texto literal de `message`.
 
 ### 6.4 Validación
 
@@ -870,7 +872,7 @@ La IP real se obtiene de `X-Forwarded-For` (Caddy delante); el backend solo conf
 - **Compose Multiplatform for Web**, target **`wasmJs`**, en el módulo `webApp`, usando el cliente `MuixerangaApi` de `shared`.
 - **Acceso con Google Identity Services (GIS)**, cargada desde `index.html` (`<script src="https://accounts.google.com/gsi/client" async>`), y llamada desde Kotlin/Wasm con interoperabilidad JS (`external` / `js()`):
   - `google.accounts.id.initialize({client_id, callback, nonce, use_fedcm_for_prompt: true})`;
-  - `google.accounts.id.renderButton(elemento, {theme: "outline", size: "large", text: "signin_with", locale: "ca"})`. Google exige su propio botón, que es un elemento HTML: como Compose pinta en un `<canvas>`, el botón va en un `<div>` del DOM colocado sobre la pantalla de acceso (o con el `WebElementView` de Compose Multiplatform, si la versión lo permite) y se oculta al entrar;
+  - `google.accounts.id.renderButton(elemento, {theme: "outline", size: "large", text: "signin_with", locale: idiomaActivo})` con el idioma de §7.5. Google exige su propio botón, que es un elemento HTML: como Compose pinta en un `<canvas>`, el botón va en un `<div>` del DOM colocado sobre la pantalla de acceso (o con el `WebElementView` de Compose Multiplatform, si la versión lo permite) y se oculta al entrar;
   - opcionalmente `google.accounts.id.prompt()` para *One Tap*.
   - El `callback` recibe `credential` (el ID token), que se envía a `POST /auth/google`.
 - Si la interoperabilidad con GIS en `wasmJs` resultara un bloqueo, se **PUEDE** hacer la pantalla de acceso en HTML/JS simple dentro de `index.html`, o usar el target `js`. Anotarlo en `docs/decisiones.md`.
@@ -900,10 +902,12 @@ La misma que la web de la colla:
 
 ### 7.3 Estructura general
 
+Los textos de ejemplo y los mockups se muestran en valenciano. Toda la interfaz sigue el idioma activo (§7.5), incluida la configuración inicial de consentimientos.
+
 - **Pantalla de acceso** (`/login`): logo, una frase («Gestió interna de la Muixeranga d'Elx») y el botón oficial «Inicia la sessió amb Google». Errores claros: `not_invited` → «Aquest compte de Google (correu@…) no té accés. Demana a la junta que et done d'alta amb aquest correu.» con un botón «Prova amb un altre compte»; `account_disabled` → «Aquest compte està desactivat. Parla amb la junta.»
-- **Navegación** (pestañas en escritorio, menú inferior o lateral en móvil): Organigrama · Calendari · Contractacions · Inventari · Membres · Figures (entrega 3) · Documents (entrega 3) · Configuració. Las rutas URL de cada sección están en **§7.3.1** (inglés); las etiquetas visibles siguen en valenciano.
+- **Navegación** (pestañas en escritorio, menú inferior o lateral en móvil): Organigrama · Calendari · Contractacions · Inventari · Membres · Figures (entrega 3) · Documents (entrega 3) · Configuració. Las rutas URL de cada sección están en **§7.3.1**.
 - Las secciones a las que el usuario no tiene acceso **no se muestran** (según `GET /me` → `permissions`).
-- **Menú de usuario:** «El meu perfil» (`/my-profile`), «Sessions obertes» (`/sessions`), «Les meues dades» (descargar `GET /me/export`), «Tanca la sessió».
+- **Menú de usuario:** «El meu perfil» (`/my-profile`), «Sessions obertes» (`/sessions`), «Idioma» (§7.5), «Les meues dades» (descargar `GET /me/export`), «Tanca la sessió».
 
 ### 7.3.1 Rutas URL de la webapp (fuente de verdad)
 
@@ -912,6 +916,7 @@ Rutas del **front de gestión** (`https://admin.muixerangadelx.com`, módulo `we
 **Convenciones**
 
 - Segmentos en **inglés**, `kebab-case`, sin barra final (`/calendar`, no `/calendar/`).
+- El idioma no se lee ni se escribe en la URL: sin prefijos, parámetros de consulta ni fragmentos de idioma. Un enlace compartido se abre en el idioma del destinatario.
 - Sincronizadas con `window.location.pathname` (History API); deben funcionar al recargar y al compartir enlaces (SPA → `index.html`).
 - `ShellRoutes` en `:app:shared` **DEBE** coincidir con esta tabla.
 - Pantallas de detalle: `/{sección}/{id}` (UUID del recurso).
@@ -958,7 +963,7 @@ En versiones tempranas del shell se usaron segmentos en catalán. No forman part
 | `/configuracio` | `/settings` |
 | `/el-meu-perfil` | `/my-profile` |
 - Cada sección abre con un **panel de cifras** (fondo amarillo, tarjetas blancas) y después el contenido.
-- **Estados vacíos** con texto explicativo y botón para crear el primer elemento. **Cargas** con indicador; **errores** con el `message` de la API y botón «Torna-ho a provar».
+- **Estados vacíos** con texto explicativo y botón para crear el primer elemento. **Cargas** con indicador; **errores** con mensaje localizado (§7.5) y botón «Torna-ho a provar».
 - **Conflictos de versión** (409 `version_conflict`): avisar «Algú ha modificat aquest element mentre l'editaves» y ofrecer recargar.
 
 ### 7.4 Pantallas por sección
@@ -1007,9 +1012,32 @@ En versiones tempranas del shell se usaron segmentos en catalán. No forman part
 
 **Configuració** — datos del grupo propio (logo, colores, redes) y otras colles.
 
-### 7.5 Textos
+### 7.5 Idioma y formatos de la webapp (fuente de verdad)
 
-Todos los textos de la interfaz en **valenciano**, en un único fichero de recursos para poder traducir en el futuro. Formatos de fecha, hora y moneda de `ca-ES` / `Europe/Madrid` (p. ej. `dissabte, 22 de novembre de 2025`, `450,00 €`).
+| Opción del selector | `preferredLocale` / `tabala.locale` | Formato regional |
+|---|---|---|
+| Valencià | `ca` | `ca-ES-valencia` |
+| Castellano | `es` | `es-ES` |
+| English | `en` | `en-GB` (día/mes/año, 24 horas) |
+
+**Selector.** En `/login` aparece arriba a la derecha; con sesión, en el menú de usuario, tanto en móvil como en escritorio. Los nombres se muestran siempre como en la tabla, sin banderas y con la opción activa marcada. El campo de `/my-profile` controla la misma preferencia. Cambiarla actualiza la interfaz inmediatamente, sin recargar, cerrar sesión, modificar la URL o el historial, ni perder filtros, diálogos o ediciones pendientes.
+
+**Prioridad, de mayor a menor:** elección explícita durante el acceso actual → `GET /me` (`user.preferredLocale`) → `localStorage["tabala.locale"]` → `ca`. No se deduce el idioma del navegador ni se usa una cookie de idioma.
+
+| Momento | Comportamiento |
+|---|---|
+| Arranque | Antes de mostrar la interfaz, leer solo un código válido de `tabala.locale`. Si no existe, no es válido o el almacenamiento está bloqueado, arrancar en valenciano. La interfaz debe poder cambiar de idioma aunque solo haya memoria disponible. |
+| Selección en `/login` | Aplicarla y guardarla localmente. Recordar **en memoria** la última elección explícita de este flujo, incluso si coincide con el valor mostrado. Leer la caché no cuenta como elección. |
+| Login correcto | Tras `GET /me`, aplicar la elección explícita si existe y guardarla en la cuenta si difiere. Consumir esa elección una sola vez. Sin elección, aplicar la preferencia de la cuenta y actualizar la caché, nunca al revés. Esto también rige si falta completar el consentimiento. |
+| Recarga con sesión | Tras la renovación silenciosa, prevalece la cuenta y se actualiza la caché. No enviar un cambio por el mero hecho de que la caché sea distinta. |
+| Cambio desde el menú o el perfil | Actualizar la interfaz y la caché; sincronizar la cuenta inmediatamente, sin esperar a «Desa» ni guardar los demás campos del formulario. |
+| Cierre de sesión | Conservar el idioma local para `/login`. Descartar cualquier elección o sincronización pendiente de la cuenta anterior. |
+
+**Sincronización.** Usar `PATCH /me` solo con `preferredLocale` y la `version` vigente (p. ej. `{"preferredLocale":"es","version":4}`). Incorporar la nueva versión sin sustituir borradores abiertos. Una respuesta antigua no puede anular una selección posterior ni aplicarse a otra cuenta. Si falla el guardado, mantener el idioma activo, avisar de que no se ha sincronizado y permitir reintentar sin bloquear la navegación. Ante `409 version_conflict`, obtener la versión actual antes de reintentar solo el idioma.
+
+**Cobertura.** Todas las pantallas usan recursos equivalentes en los tres idiomas, incluidos mensajes de validación, errores de API (mensaje genérico localizado ante códigos desconocidos), etiquetas de enumerados y textos accesibles. Actualizar también el título y `lang` del documento, el botón oficial de Google y el aviso de navegador incompatible. Sin JavaScript, el aviso estático debe ser legible en los tres idiomas. No traducir automáticamente nombres propios ni contenido introducido por usuarios.
+
+**Formatos.** Localizar fechas, días, meses, horas, números e importes según la tabla. Mantener `Europe/Madrid` y EUR en los tres idiomas. No cambiar los valores almacenados, los formatos de intercambio ni los identificadores de la API.
 
 ---
 
@@ -1158,6 +1186,8 @@ Cobertura mínima orientativa del módulo `server`: 80 % de líneas en `auth`, `
 | Sección | Se acepta cuando… |
 |---|---|
 | General | Un `admin` da acceso a un correo de Google; esa persona entra en `https://admin.muixerangadelx.com` con «Inicia la sessió amb Google»; una cuenta de Google no invitada ve el mensaje de «sense accés»; recargar cualquier pantalla mantiene la sesión y la ruta; cerrar sesión impide volver con el botón «atrás». |
+| Idioma (§7.5) | Un navegador limpio en inglés empieza en `ca`. Con caché `es` y cuenta `en`, entrar sin elegir muestra `en` sin escribir en la cuenta; elegir explícitamente `es` en el acceso guarda `es` y se refleja en otro dispositivo al entrar. Al salir, el siguiente usuario conserva su propia preferencia. |
+| Cambio en vivo | Alternar los tres idiomas desde móvil y escritorio conserva la URL, el historial y los datos sin guardar. Menú y perfil coinciden. Se verifican formatos, errores y accesibilidad en los tres idiomas, almacenamiento bloqueado y reintento tras un fallo de sincronización. |
 | SPEC-01 | El organigrama muestra la Junta y las 7 áreas con sus 40 cargos (datos de §12.1); al elegir una persona se resaltan sus cargos; `board` puede asignar titulares y el cambio se ve en la API pública solo para personas públicas. |
 | SPEC-02 | El tablero muestra las contrataciones por estado con las cifras correctas; avanzar de estado funciona; al confirmar el sexto `dipu_catalog` del año la webapp pide confirmación; «Crea l'esdeveniment» crea el evento enlazado. |
 | SPEC-03 | Vista mes y lista con colores por categoría; crear un evento y marcarlo como publicado hace que aparezca en `/public/events` y en el `.ics`; una reunión nunca aparece. |
@@ -1217,6 +1247,7 @@ En total: 1 junta con 4 cargos + 7 áreas con 36 cargos = **40 cargos**. Los tit
 | AccountStatus | invited → Convidat · active → Actiu · disabled → Desactivat |
 | MemberStatus | active → Actiu · inactive → Inactiu · on_leave → De baixa temporal · former → Antic membre |
 | MembershipType | member → Soci/sòcia · collaborator → Col·laborador/a · honorary → D'honor |
+| PreferredLocale | ca → Valencià · es → Castellano · en → English (nombres invariables, §7.5) |
 | Relationship | mother → Mare · father → Pare · legal_guardian → Tutor/a legal · partner → Parella · sibling → Germà/germana · grandparent → Avi/àvia · friend → Amic/amiga · other → Altre |
 | AreaStatus | active → Activa · developing → En desenvolupament · inactive → Inactiva |
 | EventType | assaig → Assaig · actuacio → Actuació · altre → Altre |

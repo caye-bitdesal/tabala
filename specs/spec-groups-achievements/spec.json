@@ -24,8 +24,8 @@
     "desktopApp": ":app:desktopApp",
     "iosApp": null
   },
-  "shared_ui_policy": "No Compose UI in this slice (`decisiones.md`). All `/configuracio` UI screens live in `spec-configuracio`; this slice ships the complete `:server` API and `:core` `MuixerangaApi` client methods.",
-  "out_of_scope": "- Web UI for `/configuracio` (`spec-configuracio`).\n- Global web theme customization (fixed colla branding in `TabalaTheme`).\n- Android, desktop, JS, iOS clients.",
+  "shared_ui_policy": "No Compose UI in this slice (`decisiones.md`). All `/settings` UI screens live in `spec-configuracio`; this slice ships the complete `:server` API and `:core` `MuixerangaApi` client methods.",
+  "out_of_scope": "- Web UI for `/settings` (`spec-configuracio`).\n- Global web theme customization (fixed colla branding in `TabalaTheme`).\n- Android, desktop, JS, iOS clients.",
   "external_systems": [
     {
       "name": "Astro (muixerangadelx.com)",

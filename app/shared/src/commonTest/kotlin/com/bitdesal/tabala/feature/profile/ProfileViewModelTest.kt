@@ -261,9 +261,8 @@ class ProfileViewModelTest {
             currentMe = MeResponse(consentedUser, listOf(Permission.EVENTS_READ)),
             onPatch = { patch ->
                 val nextPhone = (patch.phoneNumber as? PatchField.Value)?.value ?: consentedUser.phoneNumber
-                val nextLocale = (patch.preferredLocale as? PatchField.Value)?.value ?: consentedUser.preferredLocale
                 MeResponse(
-                    consentedUser.copy(phoneNumber = nextPhone, preferredLocale = nextLocale, version = 2),
+                    consentedUser.copy(phoneNumber = nextPhone, preferredLocale = PreferredLocale.ES, version = 3),
                     listOf(Permission.EVENTS_READ),
                 )
             },
@@ -280,19 +279,40 @@ class ProfileViewModelTest {
         assertEquals("invalid_phone", viewModel.uiState.value.fieldErrors["phoneNumber"])
         assertTrue(repo.patches.isEmpty())
 
+        // The menu saved only the language; the invalid phone draft and validation must survive.
+        viewModel.bindMe(
+            MeResponse(consentedUser.copy(preferredLocale = PreferredLocale.ES, version = 2), listOf(Permission.EVENTS_READ)),
+        )
+        assertEquals("abc-123", viewModel.uiState.value.phoneNumber)
+        assertEquals("invalid_phone", viewModel.uiState.value.fieldErrors["phoneNumber"])
+
         // Valid Spanish local phone normalized to E.164 and only changed fields included
         viewModel.onPhoneNumberChanged("611 222 333")
-        viewModel.onPreferredLocaleChanged(PreferredLocale.ES)
         viewModel.saveProfile()
         advanceUntilIdle()
 
         assertEquals(1, repo.patches.size)
         val sent = repo.patches.single()
-        assertEquals(1, sent.version)
+        assertEquals(2, sent.version)
         assertEquals(PatchField.Absent, sent.nickname)
         assertEquals(PatchField.Value("+34611222333"), sent.phoneNumber)
-        assertEquals(PatchField.Value(PreferredLocale.ES), sent.preferredLocale)
+        assertEquals(PatchField.Absent, sent.preferredLocale)
         assertTrue(viewModel.uiState.value.saveSucceeded)
+    }
+
+    @Test
+    fun `language sync never submits or resets the consent draft`() = runTest(testDispatcher) {
+        val me = MeResponse(baseUser, emptyList())
+        val repo = FakeProfileRepository(me)
+        val viewModel = ProfileViewModel(repo)
+        viewModel.bindMe(me)
+        viewModel.onSetupSignedByChanged("Draft")
+        viewModel.onSetupDataProcessingChanged(true)
+        viewModel.bindMe(me.copy(user = baseUser.copy(preferredLocale = PreferredLocale.EN, version = 2)))
+        assertEquals("Draft", viewModel.uiState.value.setupSignedBy)
+        assertTrue(viewModel.uiState.value.canSubmitConsentSetup)
+        assertFalse(viewModel.uiState.value.me!!.user.consent.dataProcessing)
+        assertTrue(repo.patches.isEmpty())
     }
 
     @Test

@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -43,13 +44,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.bitdesal.tabala.i18n.labelCa
+import com.bitdesal.tabala.i18n.label
 import com.bitdesal.tabala.model.UserSelf
+import com.bitdesal.tabala.model.enums.PreferredLocale
 import com.bitdesal.tabala.navigation.ShellRoutes
 import com.bitdesal.tabala.ui.theme.TabalaColors
 import com.bitdesal.tabala.ui.theme.TabalaIcons
@@ -100,7 +104,7 @@ data class ShellUserSummary(
     val roleLabel: String,
 )
 
-fun UserSelf.toShellUserSummary(): ShellUserSummary {
+fun UserSelf.toShellUserSummary(locale: PreferredLocale = PreferredLocale.CA): ShellUserSummary {
     val fullName = listOfNotNull(name.takeIf { it.isNotBlank() }, lastNames?.takeIf { it.isNotBlank() })
         .joinToString(" ")
         .ifBlank { name }
@@ -114,7 +118,7 @@ fun UserSelf.toShellUserSummary(): ShellUserSummary {
         displayName = fullName,
         initials = initials,
         email = account?.loginEmail ?: email,
-        roleLabel = account?.role?.labelCa().orEmpty(),
+        roleLabel = account?.role?.label(locale).orEmpty(),
     )
 }
 
@@ -511,11 +515,12 @@ private fun MobileTopBar(
                         .background(TabalaColors.Yellow),
                 )
                 Box {
+                    val menuLabel = stringResource(Res.string.cd_user_menu)
                     Surface(
                         onClick = { showUserMenu = true },
                         color = TabalaColors.NavyPill,
                         shape = RoundedCornerShape(6.dp),
-                        modifier = Modifier.size(34.dp),
+                        modifier = Modifier.size(34.dp).semantics { contentDescription = menuLabel },
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Text(
@@ -737,6 +742,7 @@ private fun UserDropdownMenu(
                 onClick = onExportMyData,
             )
         }
+        UserLanguageSelector(onDismiss)
         HorizontalDivider(color = TabalaColors.BorderLight)
         DropdownMenuItem(
             text = {
@@ -778,6 +784,7 @@ private fun MobileMoreSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
@@ -817,6 +824,7 @@ private fun MobileMoreSheet(
                     onClick = onExportMyData,
                 )
             }
+            UserLanguageSelector(onDismiss)
             MobileSheetRow(
                 label = stringResource(Res.string.user_menu_logout),
                 icon = TabalaIcons.Logout,

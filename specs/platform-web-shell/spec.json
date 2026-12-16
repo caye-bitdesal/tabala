@@ -4,8 +4,8 @@
   "project_profile": "tabala",
   "parent_package": "com.bitdesal.tabala",
   "scaffold": "MainScaffold",
-  "summary": "Management **webapp shell** (`:app:webApp` `wasmJs` + `:app:shared`): colla theme §7.2, `/login` with Google GIS (`nonce` + DOM button overlay), in-memory access token + cookie refresh (`http://localhost` local dev aligned with `SameSite=Strict`), URL navigation (Navigation 2 + back-button logout guard), permission-based tabs (incl. `technical` access to `/settings` for achievements), user menu, `SessionsScreen` (incl. logout-all), and WasmGC browser fallback. **Web only**.",
-  "overview": "Foundation UI slice before feature specs (organigrama, calendari…). Replaces the demo `App()` with the real admin shell talking to `platform-server-auth` via `MuixerangaApi`.\n\n**Source of truth:** `docs/especificacion-tecnica.md` v1.3 §7.1–7.3.1, §7.5 (web routes table) · `docs/decisiones.md` (Navigation 2, Google GIS, no Firebase, `wasmJs` only in v1).\n\n**Prerequisites**\n- `platform-server-infra` + `platform-server-auth` running locally on `http://localhost:8080` (same-site with webpack dev server on `http://localhost:<port>` so `SameSite=Strict` cookies work).\n- `platform-core-contract`: `MuixerangaApi`, auth DTOs, `Permission` constants.\n- `platform-me-rgpd` plugs into `/consent-setup` and `/my-profile` (this slice registers routes and exposes `AuthViewModel.onMeUpdated(MeResponse)`).\n\n**Acceptance (slice)**\n- `./gradlew :app:webApp:wasmJsBrowserDistribution :app:shared:jvmTest` succeeds.\n- Manual E2E: `/login` → GIS login with `nonce` → token in RAM only (zero `localStorage`/`sessionStorage` token storage) → `GET /me` → home with tabs filtered by `permissions`.\n- Reload any deep link (`/calendar`, `/contracts`) → silent `/auth/refresh` (`credentials: include`) → preserves route and session.\n- Logout → revokes session, calls `google.accounts.id.disableAutoSelect()`, clears backstack and replaces browser history so browser «Back» cannot return to protected UI (§10.2).\n- `technical` sees `/settings` (via `achievements:write` or `config:write`); `member` does not.\n- Auth errors `not_invited` / `account_disabled` display exact §7.3 Valencian copy.\n- Non-WasmGC browsers display a readable Valencian HTML fallback message before Wasm fails (§7.1).",
+  "summary": "Management **webapp shell** (`:app:webApp` `wasmJs` + `:app:shared`): colla theme §7.2, `/login` with Google GIS (`nonce` + DOM button overlay), in-memory access token + cookie refresh (`http://localhost` local dev aligned with `SameSite=Strict`), URL navigation (Navigation 2 + back-button logout guard), permission-based tabs (incl. `technical` access to `/settings` for achievements), user menu, live language selection (ca/es/en), `SessionsScreen` (incl. logout-all), and WasmGC browser fallback. **Web only**.",
+  "overview": "Foundation UI slice before feature specs (organigrama, calendari…). Replaces the demo `App()` with the real admin shell talking to `platform-server-auth` via `MuixerangaApi`.\n\n**Source of truth:** `docs/especificacion-tecnica.md` v1.3 §7.1–7.3.1 (web routes), §7.5 (language policy) · `docs/decisiones.md` (Navigation 2, Google GIS, no Firebase, `wasmJs` only in v1).\n\n**Prerequisites**\n- `platform-server-infra` + `platform-server-auth` running locally on `http://localhost:8080` (same-site with webpack dev server on `http://localhost:<port>` so `SameSite=Strict` cookies work).\n- `platform-core-contract`: `MuixerangaApi`, auth DTOs, `Permission` constants.\n- `platform-me-rgpd` plugs into `/consent-setup` and `/my-profile` (this slice registers routes and exposes `AuthViewModel.onMeUpdated(MeResponse)`).\n\n**Acceptance (slice)**\n- `./gradlew :app:webApp:wasmJsBrowserDistribution :app:shared:jvmTest` succeeds.\n- Manual E2E: `/login` → GIS login with `nonce` → token in RAM only (zero `localStorage`/`sessionStorage` token storage) → `GET /me` → home with tabs filtered by `permissions`.\n- Reload any deep link (`/calendar`, `/contracts`) → silent `/auth/refresh` (`credentials: include`) → preserves route and session.\n- Logout → revokes session, calls `google.accounts.id.disableAutoSelect()`, clears backstack and replaces browser history so browser «Back» cannot return to protected UI (§10.2).\n- `technical` sees `/settings` (via `achievements:write` or `config:write`); `member` does not.\n- Auth errors `not_invited` / `account_disabled` use the active language (§7.5), matching §7.3 in Valencian.\n- Non-WasmGC browsers display a localized HTML fallback message before Wasm fails (§7.1).",
   "client_scope": {
     "preset": "web_only",
     "server": false,
@@ -25,7 +25,7 @@
     "iosApp": null
   },
   "shared_ui_policy": "All shell UI, theme, ViewModels, `SessionManager`, and Navigation 2 live in `:app:shared` (`commonMain` + `wasmJsMain` for GIS/URL/credentials expect/actual). `:app:webApp` only hosts `main()`, `index.html`, `styles.css`, and static assets. Android/desktop/JS are out of v1 scope (keep minimal compile stubs if needed so repo builds).",
-  "out_of_scope": "- Feature screens SPEC-01…08 (render Valencian `PlaceholderScreen` until each feature slice lands).\n- `:server` changes.\n- Android, desktop, JS, iOS clients.\n- Full Caddy CSP deployment (already documented in §9.4).\n- Mandatory One Tap prompt (optional `google.accounts.id.prompt()`).\n- `platform-me-rgpd` form UI (route placeholders + `onMeUpdated` callback hook).",
+  "out_of_scope": "- Feature screens SPEC-01…08 (render localized `PlaceholderScreen` until each feature slice lands).\n- `:server` changes.\n- Android, desktop, JS, iOS clients.\n- Full Caddy CSP deployment (already documented in §9.4).\n- Mandatory One Tap prompt (optional `google.accounts.id.prompt()`).\n- `platform-me-rgpd` form UI (route placeholders + `onMeUpdated` callback hook).",
   "external_systems": [
     {
       "name": "Google Identity Services",
@@ -92,7 +92,7 @@
       "name": "index.html & styles.css",
       "location": "app/webApp/src/webMain/resources/index.html",
       "decision": "modify",
-      "usage": "`lang=\"ca\"`, title «Muixeranga d'Elx — Gestió», `<meta name=\"tabala-api-base-url\" content=\"...\">`, async GIS script, `#google-signin-overlay` / `#google-signin-button` container, WasmGC feature-detection fallback banner + `<noscript>` in Valencian.",
+      "usage": "Dynamic `lang` and title (default `ca`, «Muixeranga d'Elx — Gestió»), `<meta name=\"tabala-api-base-url\" content=\"...\">`, async GIS script, `#google-signin-overlay` / `#google-signin-button` container, localized WasmGC fallback banner and trilingual `<noscript>`.",
       "notes": "Fallback HTML login per §7.1 only if Wasm GIS interop hits a blocker (record in `docs/decisiones.md`).",
       "layer": "webApp",
       "module": ":app:webApp",
@@ -102,10 +102,10 @@
       ]
     },
     {
-      "name": "TabalaTheme + StringsCa",
+      "name": "TabalaTheme + localized resources",
       "location": "app/shared/src/commonMain/kotlin/com/bitdesal/tabala/ui/theme/TabalaTheme.kt",
       "decision": "create",
-      "usage": "Material 3 light-only theme (§7.2): red `#BB2029`, navy `#14005E`, yellow `#FFC432`, white `#FFFFFF`, black `#000000`, bundled Roboto font family (`composeResources/font/roboto_*.ttf`), colla logo resource placeholder, and centralized Valencian string resources (`StringsCa` / `strings.xml`, §7.5).",
+      "usage": "Material 3 light-only theme (§7.2): red `#BB2029`, navy `#14005E`, yellow `#FFC432`, white `#FFFFFF`, black `#000000`, bundled Roboto font family (`composeResources/font/roboto_*.ttf`), colla logo resource placeholder, and Compose `strings.xml` resources with matching keys and arguments in `values` (ca), `values-es` and `values-en` (§7.5).",
       "notes": "Never load fonts from Google Fonts CDN.",
       "layer": "ui",
       "module": ":app:shared",
@@ -118,7 +118,7 @@
       "name": "GoogleSignInBridge (expect/actual)",
       "location": "app/shared/src/commonMain/kotlin/com/bitdesal/tabala/platform/GoogleSignInBridge.kt",
       "decision": "create",
-      "usage": "Generate cryptographic random `nonce`, call `google.accounts.id.initialize({client_id, callback, nonce, use_fedcm_for_prompt: true})` and `renderButton(..., {theme: 'outline', size: 'large', text: 'signin_with', locale: 'ca'})`, position/show `#google-signin-overlay` only while on `/login`, expose `disableAutoSelect()` on logout.",
+      "usage": "Generate cryptographic random `nonce`, call `google.accounts.id.initialize({client_id, callback, nonce, use_fedcm_for_prompt: true})` and `renderButton(..., {theme: 'outline', size: 'large', text: 'signin_with', locale: activeLanguage})`, position/show `#google-signin-overlay` only while on `/login`, expose `disableAutoSelect()` on logout.",
       "notes": "Real implementation in `wasmJsMain`; no-op stubs in other targets for build compatibility.",
       "layer": "platform",
       "module": ":app:shared",
@@ -157,7 +157,7 @@
       "name": "LoginScreen",
       "location": "app/shared/src/commonMain/kotlin/com/bitdesal/tabala/shell/LoginScreen.kt",
       "decision": "create",
-      "usage": "Route `/login`: colla logo, «Gestió interna de la Muixeranga d'Elx», reserved visual slot aligned with `#google-signin-overlay`, and exact §7.3 Valencian error panels (`not_invited` with «Prova amb un altre compte», `account_disabled`).",
+      "usage": "Route `/login`: colla logo, «Gestió interna de la Muixeranga d'Elx», reserved visual slot aligned with `#google-signin-overlay`, a top-right language selector and localized §7.3 error panels (`not_invited` with «Prova amb un altre compte», `account_disabled`).",
       "notes": "",
       "layer": "ui",
       "module": ":app:shared",
@@ -170,7 +170,7 @@
       "name": "MainScaffold",
       "location": "app/shared/src/commonMain/kotlin/com/bitdesal/tabala/shell/MainScaffold.kt",
       "decision": "create",
-      "usage": "Official mockup chrome (`decisiones.md`): **red (`#BB2029`) top bar** with colla crest + «Muixeranga d'Elx / Gestió», centered icon+label tabs (active tab yellow `#FFC432` with bottom yellow bar), right navy (`#14005E`) user pill (`TP` + name + role + chevron) opening an elevated dropdown menu («El meu perfil», «Sessions obertes», «Tanca la sessió»). On mobile (<600 dp, min width 360 dp): compact red bar (crest + `TP` avatar + centered section title), white 4-tab bottom navigation bar (`Calendari`, `Contractacions`, `Membres`, `Més` with red top active indicator), and red `+` FAB.",
+      "usage": "Official mockup chrome (`decisiones.md`): **red (`#BB2029`) top bar** with colla crest + «Muixeranga d'Elx / Gestió», centered icon+label tabs (active tab yellow `#FFC432` with bottom yellow bar), right navy (`#14005E`) user pill (`TP` + name + role + chevron) opening an elevated dropdown menu («El meu perfil», «Sessions obertes», «Idioma», «Les meues dades», «Tanca la sessió»). On mobile (<600 dp, min width 360 dp): compact red bar (crest + `TP` avatar + centered section title), white 4-tab bottom navigation bar (`Calendari`, `Contractacions`, `Membres`, `Més` with red top active indicator), and red `+` FAB.",
       "notes": "Shared reusable UI building blocks: `SectionHeader` (`GESTIÓ INTERNA` red kicker + bold title + subtitle + red `+ ...` CTA), `KpiFilterStrip` (light-grey bordered box with clickable white KPI cards; active card has soft cream fill + `#14005E` border & top stripe; alert cards use soft cream + red value), `RightSideSheet` (overlay edit drawer with sticky `Cancel·la` / `DESA` footer), `CenteredFormModal`, empty state, loading indicator, error banner with «Torna-ho a provar», and 409 conflict dialog.",
       "layer": "ui",
       "module": ":app:shared",
@@ -206,10 +206,21 @@
       ]
     },
     {
+      "name": "LanguageManager",
+      "location": "app/shared/src/commonMain/kotlin/com/bitdesal/tabala/i18n/LanguageManager.kt",
+      "decision": "create",
+      "usage": "One Koin instance exposes the active PreferredLocale as StateFlow to login, the user menu and the profile. Keep the explicit login choice in memory, separate from the browser cache.",
+      "notes": "Inject browser storage from wasmJsMain. Coordinate versioned locale writes with profile and consent edits.",
+      "layer": "shared",
+      "module": ":app:shared",
+      "sourceSet": "commonMain",
+      "clients": ["web"]
+    },
+    {
       "name": "SharedModules (Koin)",
       "location": "app/shared/src/commonMain/kotlin/com/bitdesal/tabala/di/SharedModules.kt",
       "decision": "create",
-      "usage": "Provides `ApiConfig`, `HttpClient`, `MuixerangaApi`, `SessionManager`, `AuthViewModel`, `SessionsViewModel`, and `GoogleSignInBridge`.",
+      "usage": "Provides `ApiConfig`, `HttpClient`, `MuixerangaApi`, `SessionManager`, `LanguageManager`, `AuthViewModel`, `SessionsViewModel`, and `GoogleSignInBridge`.",
       "notes": "Started in `webApp/main.kt` before Compose mounts.",
       "layer": "di",
       "module": ":app:shared",
@@ -228,7 +239,7 @@
     },
     {
       "title": "GIS overlay & WasmGC fallback (§7.1)",
-      "description": "`index.html` runs a small inline WasmGC capability check before loading `webApp.js`; unsupported browsers immediately see a clear Valencian HTML message instead of a blank screen. When Compose is mounted, `#google-signin-overlay` is shown centered over the login card slot only when `AuthUiState` is `LoggedOut`.",
+      "description": "`index.html` runs a small inline WasmGC capability check before loading `webApp.js`; unsupported browsers immediately see an HTML message in the cached language or Valencian by default instead of a blank screen. When Compose is mounted, `#google-signin-overlay` is shown centered over the login card slot only when `AuthUiState` is `LoggedOut`.",
       "behavior": "`GoogleSignInBridge` generates a fresh random `nonce` per sign-in attempt, passes it to `google.accounts.id.initialize`, and forwards both `credential` and `nonce` to `AuthViewModel` → `POST /api/v1/auth/google`. Clicking «Prova amb un altre compte» calls `disableAutoSelect()` and re-renders the button."
     },
     {
@@ -237,9 +248,14 @@
       "behavior": "Public URLs can load normally; protected `/api/v1/files/*` assets never rely on cookies or unauthenticated `<img>` tags."
     },
     {
-      "title": "Shared design system & Valencian formatting (§7.2, §7.5 & mockups)",
-      "description": "Bundle Roboto `.ttf` weights (Regular, Medium, Bold) in `app/shared/src/commonMain/composeResources/font/` and provide `DateTimeFormatCa` (`Europe/Madrid`, `ca-ES`) and `MoneyFormatCa` (`450,00 €`) helpers. Follow the official mockup visual system (`decisiones.md`): red (`#BB2029`) top header, yellow (`#FFC432`) active indicator, navy (`#14005E`) user pill & selected KPI accent, light-grey `KpiFilterStrip`, `RightSideSheet` for entity editing, and `CenteredFormModal` for creation/quick actions.",
-      "behavior": "Centralize all shell copy in Valencian resources (structured cleanly for `preferredLocale` support). Ensure the top-right user dropdown menu renders in a high z-index popup layer above page CTAs. On mobile (<600 dp), render the compact red bar, horizontal scrollable KPI cards, red `+` FAB, and 4-tab bottom bar with «Més» sheet/menu for secondary destinations (Organigrama, Inventari, Figures, Documents, Configuració)."
+      "title": "Language selection and persistence (§7.5)",
+      "description": "Show Valencià, Castellano and English, marking the current choice, at the top right of `/login` and in the user menu on mobile and desktop. The profile uses the same state. Keep English paths (§7.3.1); never read or write the language in a URL prefix, query parameter, fragment or cookie.",
+      "behavior": "Apply the explicit choice made during this login once, otherwise use `GET /me` → `user.preferredLocale`, then `tabala.locale`, then `ca`. Cache reads never trigger a write to the account. Apply changes immediately and persist explicit changes via `PATCH /me` only when different. On logout retain the local code, discard pending account work and ignore stale responses."
+    },
+    {
+      "title": "Shared design system & localized formatting (§7.2, §7.5 & mockups)",
+      "description": "Bundle Roboto `.ttf` weights (Regular, Medium, Bold) in `app/shared/src/commonMain/composeResources/font/` and provide date, time, number and currency helpers for `ca-ES-valencia`, `es-ES` and `en-GB` (day/month/year, 24-hour clock). Keep `Europe/Madrid` and EUR for all languages. Follow the official mockup visual system (`decisiones.md`): red (`#BB2029`) top header, yellow (`#FFC432`) active indicator, navy (`#14005E`) user pill & selected KPI accent, light-grey `KpiFilterStrip`, `RightSideSheet` for entity editing, and `CenteredFormModal` for creation/quick actions.",
+      "behavior": "Localize shell copy per §7.5. Valencian mockup labels illustrate the default language. Ensure the top-right user dropdown menu renders in a high z-index popup layer above page CTAs. On mobile (<600 dp), render the compact red bar, horizontal scrollable KPI cards, red `+` FAB, and 4-tab bottom bar with «Més» sheet/menu for secondary destinations (Organigrama, Inventari, Figures, Documents, Configuració)."
     }
   ],
   "endpoints": [
@@ -302,11 +318,20 @@
       "name": "Current user",
       "method": "GET",
       "path": "/api/v1/me",
-      "notes": "Loads self user, `consent.dataProcessing`, and `permissions`.",
+      "notes": "Loads the current user including `preferredLocale`, `version`, `consent.dataProcessing`, and `permissions`.",
       "implemented_on": "server",
       "consumed_by": [
         "web"
       ],
+      "auth": "bearer"
+    },
+    {
+      "name": "Save language preference",
+      "method": "PATCH",
+      "path": "/api/v1/me",
+      "notes": "Send only preferredLocale and version. Use the returned version for subsequent edits.",
+      "implemented_on": "server",
+      "consumed_by": ["web"],
       "auth": "bearer"
     },
     {
@@ -332,7 +357,7 @@
       "auth": "bearer"
     }
   ],
-  "persistence": "No client database. Access token lives strictly in RAM; refresh token lives only in `HttpOnly` cookie managed by the server.",
+  "persistence": "No client database. Cache only the language code (ca/es/en) in `localStorage` under `tabala.locale`; fall back to memory if unavailable. Access token lives strictly in RAM; refresh token lives only in `HttpOnly` cookie managed by the server.",
   "tasks": [
     {
       "id": "T1",
@@ -353,8 +378,8 @@
     },
     {
       "id": "T2",
-      "title": "TabalaTheme, bundled Roboto, Valencian strings, and reusable chrome",
-      "spec": "Bundle Roboto `.ttf` fonts and colla logo asset in `composeResources`. Implement `TabalaTheme` (§7.2 palette + mockup visual system), `MainScaffold` (red `#BB2029` top header with yellow `#FFC432` active tab + navy `#14005E` user pill & elevated dropdown + mobile compact bar/bottom bar/FAB), `SectionHeader`, `KpiFilterStrip`, `RightSideSheet`, `CenteredFormModal`, `EmptyState`, `ErrorRetryBanner`, `VersionConflictDialog`, and `DateTimeFormatCa`/`MoneyFormatCa`.",
+      "title": "TabalaTheme, bundled Roboto, localized strings, and reusable chrome",
+      "spec": "Bundle Roboto `.ttf` fonts and colla logo asset in `composeResources`. Implement `TabalaTheme` (§7.2 palette + mockup visual system), `MainScaffold` (red `#BB2029` top header with yellow `#FFC432` active tab + navy `#14005E` user pill & elevated dropdown + mobile compact bar/bottom bar/FAB), `SectionHeader`, `KpiFilterStrip`, `RightSideSheet`, `CenteredFormModal`, `EmptyState`, `ErrorRetryBanner`, `VersionConflictDialog`, and locale-aware formatting (§7.5).",
       "acceptance_criteria": [
         "Top bar `#BB2029`, active tab `#FFC432`, user pill & active KPI accent `#14005E` matching reference mockups",
         "User dropdown renders cleanly above page buttons; mobile shows 4-tab bottom bar + FAB",
@@ -364,7 +389,7 @@
         "T1"
       ],
       "components": [
-        "TabalaTheme + StringsCa",
+        "TabalaTheme + localized resources",
         "MainScaffold"
       ],
       "target": "shared",
@@ -376,7 +401,7 @@
     {
       "id": "T3",
       "title": "index.html, WasmGC fallback, and GIS host container",
-      "spec": "Update `app/webApp/src/webMain/resources/index.html` and `styles.css`: Valencian `lang=\"ca\"`, `<meta name=\"tabala-api-base-url\">`, WasmGC support detector with readable Valencian fallback, `<noscript>` warning, async GIS script, and centered `#google-signin-overlay` container.",
+      "spec": "Update `app/webApp/src/webMain/resources/index.html` and `styles.css`: dynamic `lang` (default `ca`), `<meta name=\"tabala-api-base-url\">`, WasmGC support detector with localized fallback, trilingual `<noscript>` warning, async GIS script, and centered `#google-signin-overlay` container.",
       "acceptance_criteria": [
         "Wasm bundle loads cleanly with no console errors",
         "Fallback text renders when WasmGC is unavailable"
@@ -436,7 +461,7 @@
     {
       "id": "T6",
       "title": "AuthViewModel + LoginScreen",
-      "spec": "Implement `AuthViewModel` (cold-start silent refresh, GIS login with `nonce`, `onMeUpdated(me)` hook, logout) and `LoginScreen` with exact §7.3 Valencian messages for `not_invited` and `account_disabled`.",
+      "spec": "Implement `AuthViewModel` (cold-start silent refresh, GIS login with `nonce`, `onMeUpdated(me)` hook, logout) and `LoginScreen` with localized §7.3 messages for `not_invited` and `account_disabled`.",
       "acceptance_criteria": [
         "`jvmTest` verifies error mapping for `not_invited`, `account_disabled`, and network failures",
         "`jvmTest` verifies `onMeUpdated` transitions `ConsentRequired -> Authenticated`"
@@ -498,6 +523,23 @@
       "clients_affected": [
         "web"
       ]
+    },
+    {
+      "id": "T9",
+      "title": "Live language switching and account sync (§7.5)",
+      "spec": "Use platform-core-contract T11 for localized enum labels. Bind Compose resources, labels, formatting, accessibility, document language and title, GIS button and errors to LanguageManager. Map API codes and field errors to resources with a generic localized fallback. Preserve names and user content.",
+      "acceptance_criteria": [
+        "Missing, invalid or blocked storage defaults to ca regardless of browser language. Storage failures do not prevent switching.",
+        "Cached es with an en account resolves to en without PATCH on login or refresh. Explicitly choosing es on login updates the account once, even before consent, and persists across devices.",
+        "Switching preserves the URL, history, session, filters, dialogs and drafts. Logout retains the local language without overriding the next account.",
+        "A failed write keeps the UI usable in the selected language and offers retry. Refresh version after a 409; stale responses cannot undo newer choices.",
+        "Check resource key and placeholder parity, localized errors and date, time and EUR formats in all three languages on mobile and desktop."
+      ],
+      "dependencies": ["T8"],
+      "components": ["LanguageManager", "LoginScreen", "MainScaffold", "AuthViewModel"],
+      "target": "shared",
+      "module": ":app:shared",
+      "clients_affected": ["web"]
     }
   ],
   "web_routes_source": "docs/especificacion-tecnica.md §7.3.1 (canonical; this spec must stay aligned)",

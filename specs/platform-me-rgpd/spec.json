@@ -5,7 +5,7 @@
   "parent_package": "com.bitdesal.tabala.feature.profile",
   "scaffold": "MainScaffold",
   "summary": "Complete **self-service RGPD** flow: server `GET /me/export` (incl. own documents metadata, notes, guardians if minor), hardened `PATCH /me` consent rules, setup gate after login; webapp screens setup inicial, perfil y descàrrega «Les meues dades». **Server + web (wasmJs)**.",
-  "overview": "Completes what `platform-server-auth` leaves open (RGPD export, consent hardening, full self-profile editing) and connects it to the web management shell.\n\n**Source of truth:** `docs/especificacion-tecnica.md` v1.3 §5.4, §6.7 (`/me/export`), §7.3 · `docs/decisiones.md` (RGPD).\n\n**Prerequisites**\n- `platform-server-infra`, `platform-schema-v02`, `platform-core-contract`\n- `platform-server-auth`: Bearer session, `GET/PATCH /me`, `ConsentRequiredPlugin` (allowlist already includes `/me/export`)\n- `platform-web-shell`: GIS login, `SessionManager`, `AuthViewModel`, `AppNavigation`\n\n**Behaviour summary (`decisiones.md`)**\n1. After login, if `consent.dataProcessing == false`, webapp navigates to **setup** (`/consent-setup`) until the user (or tutor text in `signedBy` for minors) accepts privacy policy via `PATCH /me`.\n2. Any API call returning `403 consent_required` redirects the webapp to `/consent-setup`.\n3. `GET /me` and `GET /me/export` return self-visible data including `emergencyContact`, `isMinor`, `notes`, and (when minor) `guardians`. `GET /me/export` additionally bundles `orgRoles`, `positions`, own `attendance`, active `sessions` (no hashes), and metadata of `documents` linked to `userId = me` (e.g., signed consent PDFs).\n4. Profile screen edits only §5.4 self fields (using `PatchField<T>` + `version`) and provides a download button saving `muixeranga-dades-YYYY-MM-DD.json` via browser `Blob` download.\n\n**Acceptance (slice)**\n- `./gradlew :server:test :app:shared:jvmTest :app:webApp:compileKotlinWasmJs` green.\n- Integration: `GET /api/v1/me/export` → `200 application/json` containing `user` (with `notes`, `emergencyContact`, `isMinor`, `guardians` if minor), `orgRoles`, `positions`, `attendance`, `documents` (own `userId` only), `sessions`; never `googleSub` or refresh hashes; accessible even before `dataProcessing=true`.\n- `PATCH /me` enforces monotonic `dataProcessing` (`false -> true` only; `true -> false` returns `422 validation_failed`), server fills `signedAt = now()` if omitted when enabling `dataProcessing` or changing consents, and requires non-blank `signedBy` when enabling `dataProcessing`.\n- Web: login without consent → forced setup → after accept `AuthViewModel` refreshes `Me` and enters app; menu «Les meues dades» downloads JSON file.",
+  "overview": "Completes what `platform-server-auth` leaves open (RGPD export, consent hardening, full self-profile editing) and connects it to the web management shell.\n\n**Source of truth:** `docs/especificacion-tecnica.md` v1.3 §5.4, §6.7 (`/me/export`), §7.3, §7.5 · `docs/decisiones.md` (RGPD).\n\n**Prerequisites**\n- `platform-server-infra`, `platform-schema-v02`, `platform-core-contract`\n- `platform-server-auth`: Bearer session, `GET/PATCH /me`, `ConsentRequiredPlugin` (allowlist already includes `/me/export`)\n- `platform-web-shell`: GIS login, `SessionManager`, `AuthViewModel`, `AppNavigation`\n\n**Behaviour summary (`decisiones.md`)**\n1. After login, if `consent.dataProcessing == false`, webapp navigates to **setup** (`/consent-setup`) until the user (or tutor text in `signedBy` for minors) accepts privacy policy via `PATCH /me`.\n2. Any API call returning `403 consent_required` redirects the webapp to `/consent-setup`.\n3. `GET /me` and `GET /me/export` return self-visible data including `emergencyContact`, `isMinor`, `notes`, and (when minor) `guardians`. `GET /me/export` additionally bundles `orgRoles`, `positions`, own `attendance`, active `sessions` (no hashes), and metadata of `documents` linked to `userId = me` (e.g., signed consent PDFs).\n4. Profile screen edits only §5.4 self fields (using `PatchField<T>` + `version`) and provides a download button saving `muixeranga-dades-YYYY-MM-DD.json` via browser `Blob` download.\n\n**Acceptance (slice)**\n- `./gradlew :server:test :app:shared:jvmTest :app:webApp:compileKotlinWasmJs` green.\n- Integration: `GET /api/v1/me/export` → `200 application/json` containing `user` (with `notes`, `emergencyContact`, `isMinor`, `guardians` if minor), `orgRoles`, `positions`, `attendance`, `documents` (own `userId` only), `sessions`; never `googleSub` or refresh hashes; accessible even before `dataProcessing=true`.\n- `PATCH /me` enforces monotonic `dataProcessing` (`false -> true` only; `true -> false` returns `422 validation_failed`), server fills `signedAt = now()` if omitted when enabling `dataProcessing` or changing consents, and requires non-blank `signedBy` when enabling `dataProcessing`.\n- Web: login without consent → forced setup → after accept `AuthViewModel` refreshes `Me` and enters app; menu «Les meues dades» downloads JSON file.",
   "client_scope": {
     "preset": "server_web",
     "server": true,
@@ -40,7 +40,7 @@
   ],
   "images": [
     {
-      "path": "assets/my-profile-desktop.png",
+      "path": "assets/el-meu-perfil-desktop.png",
       "caption": "El meu perfil: navy hero banner with avatar + Canvia la foto, 3 editable white cards (Informació personal incl. Idioma de la interfície, Contacte i emergència, Privacitat i dades with RGPD JSON export), and right read-only card with yellow top stripe",
       "kind": "desktop"
     }
@@ -143,7 +143,7 @@
       "location": "app/shared/src/commonMain/kotlin/com/bitdesal/tabala/feature/profile/ConsentSetupScreen.kt",
       "decision": "create",
       "usage": "Blocking first-run screen at `/consent-setup`: privacy policy link (`https://muixerangadelx.com/privacitat`, configurable via `PRIVACY_POLICY_URL`), mandatory `dataProcessing` checkbox, `signedBy` text field (prefilled with full name, tutor guidance if `isMinor`), optional toggles for `publicProfile`/`imageRights`/`whatsapp`.",
-      "notes": "All copy in Valencian.",
+      "notes": "Use the active language (§7.5), including the explicit login choice. A locale update never grants consent.",
       "layer": "ui",
       "module": ":app:shared",
       "sourceSet": "commonMain",
@@ -193,7 +193,7 @@
     {
       "title": "Profile editing and download (`ProfileScreen`)",
       "description": "«El meu perfil» renders the navy hero banner (avatar, name, nickname, badges, «Canvia la foto» wired once `platform-files` lands) above a 2-column layout (stacked on mobile): left column has 3 bordered white cards — `Informació personal` (malnom, telèfon, carrer i número, codi postal, ciutat, sobre mi, talla de camiseta, talla de pantaló, **idioma de la interfície** `preferredLocale`), `Contacte i emergència`, and `Privacitat i dades` (switches `Perfil públic a la web`, `Drets d'imatge`, `Grup de WhatsApp` + callout box «Descarrega les meues dades») with red `DESA` button; right column shows the yellow-top-bordered `Informació de només lectura` card («Per a canviar-ho, parla amb la junta»: Nom, Cognoms, Data de naixement, Estat, Tipus de membre, Càrrecs actuals, plus `notes` and `guardians` if minor).",
-      "behavior": "Sends only changed fields (including `preferredLocale`) via `PatchField<T>` + `version`. On `409 version_conflict`, shows «Algú ha modificat aquest element mentre l'editaves» with a «Recarrega» action. Clicking «Descarrega les meues dades» calls `GET /api/v1/me/export` and downloads `muixeranga-dades-YYYY-MM-DD.json` via `BrowserFileDownload`."
+      "behavior": "The profile selector shares `LanguageManager` with the menu. Changing language immediately sends only `preferredLocale` and `version` via `PATCH /me`. Keep unsaved edits and update the version for the next save. `DESA` sends only other changed fields via `PatchField<T>` + `version`. On `409 version_conflict`, shows «Algú ha modificat aquest element mentre l'editaves» with a «Recarrega» action. Clicking «Descarrega les meues dades» calls `GET /api/v1/me/export` and downloads `muixeranga-dades-YYYY-MM-DD.json` via `BrowserFileDownload`."
     }
   ],
   "endpoints": [
@@ -314,7 +314,7 @@
       "title": "ProfileRepository + ProfileViewModel",
       "spec": "Create `ProfileRepository` (wired in Koin) and `ProfileViewModel` with `StateFlow<ProfileUiState>`, client validation, `409 version_conflict` reload handling, consent accept flow updating `AuthViewModel` Me state, and JSON export trigger.",
       "acceptance_criteria": [
-        "`jvmTest` verifies consent acceptance refreshes shared Me state",
+        "`jvmTest` verifies consent acceptance refreshes shared Me state and that a language change preserves pending edits, updates the menu and advances the version without submitting consent",
         "`jvmTest` verifies `409 version_conflict` sets conflict UI flag"
       ],
       "dependencies": [
@@ -334,7 +334,7 @@
     {
       "id": "T6",
       "title": "ConsentSetupScreen + ProfileScreen + Navigation gate",
-      "spec": "Implement `ConsentSetupScreen` (`/consent-setup`) and `ProfileScreen` (`/my-profile`) in Valencian Material 3, and wire global `consent_required` redirect + post-login consent check in `AppNavigation`.",
+      "spec": "Implement `ConsentSetupScreen` (`/consent-setup`) and `ProfileScreen` (`/my-profile`) in Material 3 for all three languages (§7.5), and wire global `consent_required` redirect + post-login consent check in `AppNavigation`.",
       "acceptance_criteria": [
         "Submit disabled until privacy checkbox ticked and `signedBy` filled",
         "User without consent is redirected to `/consent-setup` on any protected route",

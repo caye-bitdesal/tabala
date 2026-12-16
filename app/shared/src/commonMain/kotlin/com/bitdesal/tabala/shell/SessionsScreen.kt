@@ -38,13 +38,15 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitdesal.tabala.api.AuthClientType
 import com.bitdesal.tabala.api.SessionSummary
+import com.bitdesal.tabala.i18n.LocalLanguage
+import com.bitdesal.tabala.i18n.localizedError
 import com.bitdesal.tabala.ui.components.EmptyState
 import com.bitdesal.tabala.ui.components.ErrorRetryBanner
 import com.bitdesal.tabala.ui.components.LoadingState
 import com.bitdesal.tabala.ui.components.SectionHeader
 import com.bitdesal.tabala.ui.theme.TabalaColors
 import com.bitdesal.tabala.ui.theme.TabalaTheme
-import com.bitdesal.tabala.util.DateTimeFormatCa
+import com.bitdesal.tabala.util.DateTimeFormat
 import org.jetbrains.compose.resources.stringResource
 import tabala.app.shared.generated.resources.Res
 import tabala.app.shared.generated.resources.action_cancel
@@ -159,7 +161,7 @@ internal fun SessionsScreenContent(
                 SessionsError.LoadFailed -> stringResource(Res.string.sessions_load_error)
                 SessionsError.RevokeFailed -> stringResource(Res.string.sessions_revoke_error)
                 SessionsError.LogoutAllFailed -> stringResource(Res.string.sessions_logout_all_error)
-                is SessionsError.ApiMessage -> state.error.message
+                is SessionsError.ApiMessage -> localizedError(state.error.code)
             }
             ErrorRetryBanner(
                 message = message,
@@ -198,6 +200,7 @@ private fun SessionCard(
     isRevoking: Boolean,
     onRevoke: () -> Unit,
 ) {
+    val locale = LocalLanguage.current
     Surface(
         color = TabalaColors.White,
         shape = RoundedCornerShape(6.dp),
@@ -265,7 +268,7 @@ private fun SessionCard(
                 Text(
                     text = stringResource(
                         Res.string.sessions_last_used,
-                        DateTimeFormatCa.formatDateTime(session.lastUsedAt),
+                        DateTimeFormat.formatDateTime(session.lastUsedAt, locale),
                     ),
                     color = TabalaColors.InkSecondary,
                     style = MaterialTheme.typography.bodySmall,
@@ -274,7 +277,7 @@ private fun SessionCard(
                 Text(
                     text = stringResource(
                         Res.string.sessions_created_at,
-                        DateTimeFormatCa.formatDateTime(session.createdAt),
+                        DateTimeFormat.formatDateTime(session.createdAt, locale),
                     ),
                     color = TabalaColors.InkSecondary,
                     style = MaterialTheme.typography.bodySmall,

@@ -47,9 +47,16 @@ Fuente de producto: [especificacion-tecnica.md](./especificacion-tecnica.md) (v1
 5. **Baja (`DELETE /users/{id}`):** marca `status = deleted`, quita a la persona de `org_role_holders` y desactiva automáticamente su cuenta (`account.status = disabled` + revoca todas sus sesiones), conservando datos personales e históricos por si vuelve.
 6. **Anonimización (`POST /users/{id}/anonymize`):** borra datos identificables (`name = "Persona eliminada"`, `status = deleted`, elimina cuenta, vínculo Google, sesiones, tutores y avatar, quita de `org_role_holders`, pone `userId = null` en `positions`), pero mantiene el registro `User`, sus `documents` y sus `attendance` para preservar el histórico.
 
+## Idioma de la webapp (§7.5)
+
+- **Política canónica:** [§7.5 de la especificación técnica](./especificacion-tecnica.md#75-idioma-y-formatos-de-la-webapp-fuente-de-verdad). Valencià por defecto, Castellano e inglés británico. Los textos de los mockups son ejemplos en valenciano.
+- **`:core`** define `PreferredLocale` y las etiquetas localizadas de enumerados. Se reutiliza `users.preferred_locale` (`ca`, `es`, `en`; por defecto `ca`), editable por la propia persona en `PATCH /me` y por `board`/`admin` en `PATCH /users/{id}`. No se necesita una migración ni un endpoint nuevo.
+- **`:app:shared`** comparte un `LanguageManager` reactivo entre acceso, menú y perfil. Mantiene separadas la elección explícita del acceso actual (solo en memoria) y la preferencia de la cuenta. Coordina los cambios de `version` con el perfil y los consentimientos. Los recursos de Compose (`values`, `values-es`, `values-en`) deben mantener las mismas claves y argumentos.
+- **Web:** `wasmJsMain` guarda solo el código de idioma en `localStorage` (`tabala.locale`). Sirve para mostrar la interfaz antes de conocer la cuenta; no implica que se deba modificar el perfil. No se envía en cookies ni en enlaces. Se mantiene la política de tokens de §4.
+
 ## Navegación y división de slices de configuración
 
-- **Rutas URL de la webapp:** segmentos en **inglés** (`kebab-case`); etiquetas de UI en valenciano. Tabla canónica en **`docs/especificacion-tecnica.md` §7.3.1** (también `web_routes` en `specs/platform-web-shell/spec.json`). La API REST sigue en `/api/v1/…` (§6).
+- **Rutas URL de la webapp:** segmentos en **inglés** (`kebab-case`); solo se traducen las etiquetas (§7.5). Tabla canónica en **`docs/especificacion-tecnica.md` §7.3.1** (también `web_routes` en `specs/platform-web-shell/spec.json`). La API REST sigue en `/api/v1/…` (§6).
 - **`/settings`:** visible también para `technical` (que tiene `achievements:write`), mostrando la gestión de Logros y ocultando/bloqueando la edición de Grupos (`groups:write` / `config:write`, solo `board`/`admin`).
 - **`spec-groups-achievements` vs `spec-configuracio`:** `spec-groups-achievements` implementa **todo el backend** (CRUD completo de `groups` y `achievements`, colores `#RRGGBB`, redes sociales, logos/imágenes, campos calculados y `/public/*`); `spec-configuracio` implementa **toda la UI web** de `/settings`.
 
@@ -62,6 +69,5 @@ Fuente de producto: [especificacion-tecnica.md](./especificacion-tecnica.md) (v1
   - **Edición en panel lateral derecho (*side sheet*)** para Membres, Contractacions, Organigrama y «Tots els pròxims esdeveniments»; **modales centrados** para altas (`Nova ...`) y acciones rápidas (`Registra venda`, `Informació de comanda`, `Edita l'article`, `Edita l'esdeveniment`).
   - **Móvil:** barra superior roja compacta (escudo + avatar `TP` a la izquierda, sección centrada), tira KPI con scroll horizontal, FAB rojo `+` abajo a la derecha y barra inferior blanca de 4 pestañas (`Calendari`, `Contractacions`, `Membres`, `Més`) con indicador superior rojo.
 - **Inventari (`inventory_items` + ventas):** se añaden al esquema v0.2 las columnas de reposición/proveedor (`supplier_contact`, `supplier_reference`, `min_order_qty`, `lead_time`, `last_ordered_at`) y contadores acumulados de venta (`units_sold`, `revenue_cents`), junto con el endpoint atómico `POST /api/v1/inventory-items/{id}/sell` (decrementa stock de la variante elegida y suma `units_sold` e `revenue_cents` en una transacción).
-- **Idioma de interfaz en usuario (`users.preferred_locale`):** se añade `preferred_locale TEXT NOT NULL DEFAULT 'ca' CHECK (preferred_locale IN ('ca', 'es'))` editable por la propia persona en `PATCH /me` («El meu perfil») y por `board`/`admin` en `PATCH /users/{id}`.
 - **Frecuencia de reunión en áreas (`areas.meeting_frequency`):** se conserva la columna opcional `meeting_frequency IN ('weekly', 'biweekly', 'monthly', 'as_needed')` en `areas` para soportar el campo «Freqüència de reunió» del panel «Edita l'àrea».
 
