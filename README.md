@@ -27,7 +27,7 @@ Use the run configurations in your IDE, or:
   `set -a && source server/.env.local && set +a && ./gradlew :server:run` — listens on `8080`; default DB `data/muixeranga.db` (override with `DB_PATH`).  
   `CORS_ORIGINS` must list the webapp origin (wasm dev server: `http://localhost:8081` — see [app/webApp/webpack.config.d/devServer.js](app/webApp/webpack.config.d/devServer.js)).
 - Web:
-  - Wasm (v1 target): `./gradlew :app:webApp:wasmJsBrowserDevelopmentRun` (then open `http://localhost:8081` with the server running and CORS configured)
+  - Wasm (v1 target): `./gradlew :app:webApp:wasmJsBrowserDevelopmentRun` — open **`http://localhost:8081`** (not `127.0.0.1`). The dev server proxies `/api` to Ktor on `8080` and injects `API_BASE_URL=http://localhost:8081/api/v1` so session cookies work. A **401** on `POST /api/v1/auth/refresh` before login is normal (no session yet).
   - JS: `./gradlew :app:webApp:jsBrowserDevelopmentRun`
 
 `kotlin-js-store/` is gitignored; Yarn lockfiles are generated locally by the Kotlin/JS Gradle plugin when you build web targets.

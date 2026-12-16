@@ -6,6 +6,7 @@ import com.bitdesal.tabala.di.ApiConfig
 import com.bitdesal.tabala.di.DEFAULT_API_BASE_URL
 import com.bitdesal.tabala.di.DEFAULT_PRIVACY_POLICY_URL
 import com.bitdesal.tabala.di.sharedModules
+import com.bitdesal.tabala.platform.ensureGoogleSignInOverlayDom
 import org.koin.core.context.startKoin
 
 private const val UNREPLACED_API_TOKEN_MARKER = "@API_BASE_URL@"
@@ -39,4 +40,7 @@ fun main() {
     ComposeViewport {
         TabalaApp()
     }
+
+    // Compose may replace body children; re-attach GIS host after viewport mounts.
+    ensureGoogleSignInOverlayDom()
 }

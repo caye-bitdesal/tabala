@@ -11,9 +11,7 @@ import kotlin.js.Promise
 private fun jsFetchWithAuthCredentials(input: String, init: RequestInit?): Promise<Response> = js(
     """(() => {
         const opts = Object.assign({}, init || {});
-        if (input.indexOf('/api/v1/auth/') !== -1) {
-            opts.credentials = 'include';
-        }
+        opts.credentials = 'include';
         return window.fetch(input, opts);
     })()""",
 )

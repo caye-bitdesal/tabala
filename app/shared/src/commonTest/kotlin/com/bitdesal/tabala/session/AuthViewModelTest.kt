@@ -61,7 +61,7 @@ class AuthViewModelTest {
             onError: (String) -> Unit,
         ) = Unit
 
-        override fun setOverlayVisible(visible: Boolean) {
+        override fun setOverlayVisible(visible: Boolean, pushBelowErrorBanner: Boolean) {
             lastOverlayVisible = visible
         }
 

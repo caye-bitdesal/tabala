@@ -9,7 +9,7 @@ plugins {
 
 val apiBaseUrlProvider = providers.gradleProperty("apiBaseUrl")
     .map { it.trim() }
-    .orElse("http://localhost:8080/api/v1")
+    .orElse("http://localhost:8081/api/v1")
 
 val privacyPolicyUrlProvider = providers.gradleProperty("privacyPolicyUrl")
     .map { it.trim() }
@@ -37,7 +37,7 @@ kotlin {
 }
 
 private fun resolvedApiBaseUrl(): String =
-    apiBaseUrlProvider.orNull?.trim().orEmpty().ifEmpty { "http://localhost:8080/api/v1" }
+    apiBaseUrlProvider.orNull?.trim().orEmpty().ifEmpty { "http://localhost:8081/api/v1" }
 
 private fun resolvedPrivacyPolicyUrl(): String =
     privacyPolicyUrlProvider.orNull?.trim().orEmpty().ifEmpty { "https://muixerangadelx.com/privacitat" }

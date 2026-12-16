@@ -33,6 +33,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.bitdesal.tabala.platform.GoogleCredentialPayload
 import com.bitdesal.tabala.platform.GoogleSignInBridge
+import com.bitdesal.tabala.platform.ensureGoogleSignInOverlayDom
 import com.bitdesal.tabala.session.AuthError
 import com.bitdesal.tabala.session.AuthUiState
 import com.bitdesal.tabala.ui.components.ErrorRetryBanner
@@ -97,10 +98,21 @@ fun LoginScreen(
     modifier: Modifier = Modifier,
 ) {
     val shouldShowGisOverlay = !state.isSubmitting &&
-        state.error == null &&
-        !state.googleClientId.isNullOrBlank()
+        !state.googleClientId.isNullOrBlank() &&
+        when (state.error) {
+            null -> true
+            is AuthError.ConfigLoadFailed -> true
+            else -> false
+        }
+    val pushGisBelowErrorBanner = state.error is AuthError.ConfigLoadFailed
 
-    LaunchedEffect(state.googleClientId, state.gisRenderNonce, shouldShowGisOverlay) {
+    LaunchedEffect(
+        state.googleClientId,
+        state.gisRenderNonce,
+        shouldShowGisOverlay,
+        pushGisBelowErrorBanner,
+    ) {
+        ensureGoogleSignInOverlayDom()
         val clientId = state.googleClientId
         if (shouldShowGisOverlay && !clientId.isNullOrBlank()) {
             googleSignInBridge.renderButton(
@@ -109,7 +121,7 @@ fun LoginScreen(
                 onCredential = onGoogleCredential,
                 onError = onGisError,
             )
-            googleSignInBridge.setOverlayVisible(true)
+            googleSignInBridge.setOverlayVisible(true, pushGisBelowErrorBanner)
         } else {
             googleSignInBridge.setOverlayVisible(false)
         }
@@ -208,15 +220,25 @@ internal fun LoginScreenContent(
                             }
                         }
 
-                        state.error != null -> {
+                        state.error != null && state.error !is AuthError.ConfigLoadFailed -> {
                             LoginErrorPanel(
                                 error = state.error,
                                 onTryAnotherAccount = onTryAnotherAccount,
                                 onRetryConfig = onRetryConfig,
                             )
+                            // Reserve space so the card height matches the GIS layout (button hidden).
+                            Spacer(Modifier.height(GIS_SLOT_HEIGHT + 12.dp))
                         }
 
                         else -> {
+                            if (state.error is AuthError.ConfigLoadFailed) {
+                                LoginErrorPanel(
+                                    error = state.error,
+                                    onTryAnotherAccount = onTryAnotherAccount,
+                                    onRetryConfig = onRetryConfig,
+                                )
+                                Spacer(Modifier.height(16.dp))
+                            }
                             // Reserved visual slot aligned with centered #google-signin-overlay.
                             Box(
                                 modifier = Modifier

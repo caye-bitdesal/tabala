@@ -8,9 +8,11 @@ private class NoOpGoogleSignInBridge : GoogleSignInBridge {
         onError: (String) -> Unit,
     ) = Unit
 
-    override fun setOverlayVisible(visible: Boolean) = Unit
+    override fun setOverlayVisible(visible: Boolean, pushBelowErrorBanner: Boolean) = Unit
 
     override fun disableAutoSelect() = Unit
 }
+
+actual fun ensureGoogleSignInOverlayDom() = Unit
 
 actual fun createGoogleSignInBridge(): GoogleSignInBridge = NoOpGoogleSignInBridge()
