@@ -2,8 +2,8 @@
 name: bitdesal-implement
 description: >-
   Implements a GitHub issue that references a specs/ feature spec: reads spec.json,
-  creates branch spec/<feature-slug> from main, one commit per issue task, then
-  pushes and opens a PR to main. Invoked via /bitdesal-implement. Use when the user
+  branches from main or main-vX.Y.Z, commits once per issue task, then pushes
+  and opens a PR to that same branch. Invoked via /bitdesal-implement. Use when the user
   runs that command or asks to implement a spec-backed GitHub issue end-to-end.
 disable-model-invocation: true
 ---
@@ -11,9 +11,9 @@ disable-model-invocation: true
 # /bitdesal-implement
 
 Turn a **spec-backed GitHub issue** into a merge-ready PR: load the issue,
-read the linked spec under `specs/`, branch from `main`, implement **each issue
-task** in order with **one commit per task**, then push and open a PR against
-`main`.
+read the linked spec under `specs/`, branch from the current `main` or `main-vX.Y.Z`,
+implement **each issue task** in order with **one commit per task**, then push
+and open a PR against that same base branch.
 
 Invoke with: `/bitdesal-implement` (optional `#42` or issue URL on the same line).
 
@@ -59,18 +59,22 @@ Before loading the issue, verify:
 
 | Check | Action if it fails |
 |-------|-------------------|
-| User is on **`main`** | Stop. Ask the user to `git checkout main` and sync with `origin/main`, then re-run. Do not create the feature branch from another branch. |
+| Current branch is `main` or `main-vX.Y.Z` | Stop on detached HEAD or any other name. Ask the user to check out an allowed branch, sync it with its namesake on `origin`, then re-run. |
 | Working tree | Prefer clean tree. If there are uncommitted changes, stop and ask the user to commit, stash, or discard — do not mix unrelated work into spec commits. |
 | `gh` CLI | Issue view and PR create require `gh` authenticated for this repo. |
 | Issue references a spec | Body must point at `specs/<feature-slug>/` (see [reference.md](reference.md)). If missing, ask for the spec path or slug. |
 
-Record **`BASE_BRANCH=main`** for the PR base.
+Capture **`BASE_BRANCH`** from `git branch --show-current` before switching branches.
+Require an exact match against the extended regex `^main(-v[0-9]+\.[0-9]+\.[0-9]+)?$`.
+Each version component is a non-negative decimal integer (e.g. `main-v1.0.0`, `main-v1.0.1`).
+Keep the captured name for sync and PR creation. In separate shell calls, substitute its
+literal value for `$BASE_BRANCH`; never infer it from the feature branch or default to `main`.
 
 ## Workflow checklist
 
 ```text
 Implement Progress:
-- [ ] Step 0: Preconditions (on main, clean tree, gh)
+- [ ] Step 0: Preconditions (allowed base branch, clean tree, gh)
 - [ ] Step 1: Load GitHub issue and normalize tasks
 - [ ] Step 2: Load spec.json (+ images/docs as needed)
 - [ ] Step 3: Map issue tasks ↔ spec tasks; confirm order
@@ -117,7 +121,8 @@ Show a short plan before large edits when there are 3+ tasks.
 
 ### Step 4: Create the implementation branch
 
-From **`main`** (`git pull --ff-only origin main` when safe):
+Verify the current branch still matches the captured **`BASE_BRANCH`**.
+When safe, run `git pull --ff-only origin "$BASE_BRANCH"` before branching. Stop if sync fails.
 
 ```bash
 git checkout -b spec/<feature-slug>
@@ -149,7 +154,7 @@ Add wasm/other modules from spec acceptance when in scope. Fix on new commit(s).
 
 ```bash
 git push -u origin HEAD
-gh pr create --base main --title "..." --body "..."
+gh pr create --base "$BASE_BRANCH" --title "..." --body "..."
 ```
 
 Template in [reference.md](reference.md). Use `Closes #N` when the full issue is done.
