@@ -246,7 +246,7 @@ internal fun ConsentSetupContent(
                         ) {
                             Checkbox(
                                 checked = state.setupDataProcessingAccepted,
-                                onCheckedChange = onDataProcessingChanged,
+                                onCheckedChange = null,
                                 colors = CheckboxDefaults.colors(
                                     checkedColor = TabalaColors.Navy,
                                     uncheckedColor = TabalaColors.InkSecondary,
@@ -425,7 +425,7 @@ internal fun ConsentSwitchRow(
     ) {
         Switch(
             checked = checked,
-            onCheckedChange = onCheckedChange,
+            onCheckedChange = null,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = TabalaColors.White,
                 checkedTrackColor = TabalaColors.Navy,
