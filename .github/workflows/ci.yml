@@ -30,7 +30,14 @@ jobs:
           cache: gradle
 
       - name: Run core, server (incl. OpenApiRouteSyncTest), and shared JVM tests
-        run: ./gradlew :core:jvmTest :server:test :app:shared:jvmTest --no-daemon
+        shell: bash
+        run: |
+          status=0
+          ./gradlew :core:jvmTest :server:test :app:shared:jvmTest \
+            --no-daemon --continue --quiet --console=plain \
+            > /dev/null 2> "$RUNNER_TEMP/gradle-errors.log" || status=$?
+          python3 .github/scripts/jvm_test_report.py "$status" < "$RUNNER_TEMP/gradle-errors.log" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Cleanup Gradle Cache
         if: always()
