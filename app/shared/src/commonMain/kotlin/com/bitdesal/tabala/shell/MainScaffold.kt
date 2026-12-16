@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bitdesal.tabala.i18n.labelCa
 import com.bitdesal.tabala.model.UserSelf
+import com.bitdesal.tabala.navigation.ShellRoutes
 import com.bitdesal.tabala.ui.theme.TabalaColors
 import com.bitdesal.tabala.ui.theme.TabalaIcons
 import com.bitdesal.tabala.ui.theme.TabalaTheme
@@ -80,7 +81,11 @@ private val MOBILE_BOTTOM_BAR_HEIGHT = 64.dp
 private val MAX_CONTENT_WIDTH = 1240.dp
 private val ACTIVE_INDICATOR_HEIGHT = 3.dp
 private val MOBILE_PRIMARY_TAB_LIMIT = 3
-private val MOBILE_PREFERRED_PRIMARY_ROUTES = listOf("/calendari", "/contractacions", "/membres")
+private val MOBILE_PREFERRED_PRIMARY_ROUTES = listOf(
+    ShellRoutes.CALENDAR,
+    ShellRoutes.CONTRACTS,
+    ShellRoutes.MEMBERS,
+)
 
 data class ShellTab(
     val route: String,
@@ -861,12 +866,12 @@ private fun MainScaffoldPreview() {
     TabalaTheme {
         MainScaffold(
             tabs = listOf(
-                ShellTab("/calendari", Res.string.nav_calendar, TabalaIcons.Calendar),
-                ShellTab("/contractacions", Res.string.nav_contracts, TabalaIcons.Contracts),
-                ShellTab("/membres", Res.string.nav_members, TabalaIcons.Members),
-                ShellTab("/organigrama", Res.string.nav_org_chart, TabalaIcons.OrgChart),
+                ShellTab(ShellRoutes.CALENDAR, Res.string.nav_calendar, TabalaIcons.Calendar),
+                ShellTab(ShellRoutes.CONTRACTS, Res.string.nav_contracts, TabalaIcons.Contracts),
+                ShellTab(ShellRoutes.MEMBERS, Res.string.nav_members, TabalaIcons.Members),
+                ShellTab(ShellRoutes.ORG_CHART, Res.string.nav_org_chart, TabalaIcons.OrgChart),
             ),
-            activeRoute = "/calendari",
+            activeRoute = ShellRoutes.CALENDAR,
             user = ShellUserSummary(
                 displayName = "Toni Pastor",
                 initials = "TP",

@@ -18,7 +18,7 @@ interface GoogleSignInBridge {
         onError: (String) -> Unit = {},
     )
 
-    /** Toggles visibility of `#google-signin-overlay` (shown only on `/entra`). */
+    /** Toggles visibility of `#google-signin-overlay` (shown only on `/login`). */
     fun setOverlayVisible(visible: Boolean, pushBelowErrorBanner: Boolean = false)
 
     /** Invokes `google.accounts.id.disableAutoSelect()` on logout or account switch. */

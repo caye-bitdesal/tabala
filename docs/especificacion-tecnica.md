@@ -112,7 +112,7 @@ El código vive en el monorepo **Tabala** (`com.bitdesal.tabala`). La spec descr
 
 - Persistencia servidor: **SQLDelight + Flyway**, no Exposed.
 - Inyección de dependencias: **Koin** (obligatorio en Tabala).
-- Navegación web: URLs reales; **Navigation 2** (no Navigation 3 salvo decisión explícita).
+- Navegación web: URLs reales en **inglés** (segmentos `kebab-case`); textos de la UI en valenciano (§7.5). Tabla canónica en **§7.3.1**. **Navigation 2** (no Navigation 3 salvo decisión explícita).
 - Esquema SQLite v0.2: sustituye el V1 del andamiaje 0.1 si la base no tiene datos reales en producción.
 
 Un único repositorio Gradle (Kotlin DSL, *version catalog* en `gradle/libs.versions.toml`):
@@ -875,7 +875,7 @@ La IP real se obtiene de `X-Forwarded-For` (Caddy delante); el backend solo conf
   - El `callback` recibe `credential` (el ID token), que se envía a `POST /auth/google`.
 - Si la interoperabilidad con GIS en `wasmJs` resultara un bloqueo, se **PUEDE** hacer la pantalla de acceso en HTML/JS simple dentro de `index.html`, o usar el target `js`. Anotarlo en `docs/decisiones.md`.
 - El cliente de `shared` **DEBE** gestionar la sesión: guardar el token de acceso en memoria, añadirlo a cada petición, renovarlo con `/auth/refresh` antes de que caduque (o al recibir un 401, una sola vez) y volver a la pantalla de acceso si la renovación falla. Las peticiones a `/auth/*` desde el navegador se hacen con `credentials: "include"` para enviar la cookie.
-- El resultado de `./gradlew :webApp:wasmJsBrowserDistribution` (ficheros estáticos) se copia a `/var/www/admin` en el servidor. Caddy ya sirve esa carpeta en `https://admin.muixerangadelx.com` y redirige cualquier ruta a `index.html`, así que la webapp **DEBE** usar rutas de URL reales (`/calendari`, `/contractacions/{id}`…) que funcionen al recargar la página o al compartir un enlace.
+- El resultado de `./gradlew :webApp:wasmJsBrowserDistribution` (ficheros estáticos) se copia a `/var/www/admin` en el servidor. Caddy ya sirve esa carpeta en `https://admin.muixerangadelx.com` y redirige cualquier ruta a `index.html`, así que la webapp **DEBE** usar rutas de URL reales (§7.3.1, p. ej. `/calendar`, `/contracts/{id}`) que funcionen al recargar la página o al compartir un enlace.
 - Configuración en tiempo de compilación: `API_BASE_URL` (por defecto `https://api.muixerangadelx.com/api/v1`). El ID de cliente de Google se lee de `GET /auth/config`.
 - Navegadores: versiones recientes de Chrome, Edge, Firefox y Safari (los que soportan WasmGC). Si el navegador no es compatible, mostrar un aviso legible en HTML puro.
 
@@ -900,10 +900,63 @@ La misma que la web de la colla:
 
 ### 7.3 Estructura general
 
-- **Pantalla de acceso** (`/entra`): logo, una frase («Gestió interna de la Muixeranga d'Elx») y el botón oficial «Inicia la sessió amb Google». Errores claros: `not_invited` → «Aquest compte de Google (correu@…) no té accés. Demana a la junta que et done d'alta amb aquest correu.» con un botón «Prova amb un altre compte»; `account_disabled` → «Aquest compte està desactivat. Parla amb la junta.»
-- **Navegación** (pestañas en escritorio, menú inferior o lateral en móvil): Organigrama · Calendari · Contractacions · Inventari · Membres · Figures (entrega 3) · Documents (entrega 3) · Configuració.
+- **Pantalla de acceso** (`/login`): logo, una frase («Gestió interna de la Muixeranga d'Elx») y el botón oficial «Inicia la sessió amb Google». Errores claros: `not_invited` → «Aquest compte de Google (correu@…) no té accés. Demana a la junta que et done d'alta amb aquest correu.» con un botón «Prova amb un altre compte»; `account_disabled` → «Aquest compte està desactivat. Parla amb la junta.»
+- **Navegación** (pestañas en escritorio, menú inferior o lateral en móvil): Organigrama · Calendari · Contractacions · Inventari · Membres · Figures (entrega 3) · Documents (entrega 3) · Configuració. Las rutas URL de cada sección están en **§7.3.1** (inglés); las etiquetas visibles siguen en valenciano.
 - Las secciones a las que el usuario no tiene acceso **no se muestran** (según `GET /me` → `permissions`).
-- **Menú de usuario:** «El meu perfil» (editar sus datos y consentimientos), «Sessions obertes» (ver y cerrar), «Les meues dades» (descargar `GET /me/export`), «Tanca la sessió».
+- **Menú de usuario:** «El meu perfil» (`/my-profile`), «Sessions obertes» (`/sessions`), «Les meues dades» (descargar `GET /me/export`), «Tanca la sessió».
+
+### 7.3.1 Rutas URL de la webapp (fuente de verdad)
+
+Rutas del **front de gestión** (`https://admin.muixerangadelx.com`, módulo `webApp`). Son distintas de la **API REST** (§6, prefijo `/api/v1/…`, siempre en inglés).
+
+**Convenciones**
+
+- Segmentos en **inglés**, `kebab-case`, sin barra final (`/calendar`, no `/calendar/`).
+- Sincronizadas con `window.location.pathname` (History API); deben funcionar al recargar y al compartir enlaces (SPA → `index.html`).
+- `ShellRoutes` en `:app:shared` **DEBE** coincidir con esta tabla.
+- Pantallas de detalle: `/{sección}/{id}` (UUID del recurso).
+- La raíz `/` redirige a la primera pestaña permitida tras login, o a `/login` si no hay sesión.
+
+| Ruta | Etiqueta UI (val.) | Pantalla / uso | Acceso webapp | Permiso (`GET /me`) |
+|---|---|---|---|---|
+| `/login` | (acceso) | Login + Google GIS | Solo sin sesión | — |
+| `/consent-setup` | Configuració inicial | Aceptación RGPD (`consent.dataProcessing`) | Solo con sesión y sin consentimiento | — |
+| `/org-chart` | Organigrama | SPEC-01 organigrama | Autenticado | `org-chart:read` |
+| `/calendar` | Calendari | SPEC-03 listado / mes | Autenticado | `events:read` |
+| `/calendar/{id}` | Calendari | SPEC-03 detalle de evento | Autenticado | `events:read` |
+| `/contracts` | Contractacions | SPEC-02 listado / kanban | Autenticado | `contracts:read` |
+| `/contracts/{id}` | Contractacions | SPEC-02 ficha contrato | Autenticado | `contracts:read` |
+| `/inventory` | Inventari | SPEC-04 inventario | Autenticado | `inventory:read` |
+| `/members` | Membres | SPEC-05 personas | Autenticado | `users:read` |
+| `/members/{id}` | Membres | SPEC-05 ficha miembro | Autenticado | `users:read` |
+| `/figures` | Figures | SPEC-06 figuras | Autenticado | `figures:read` |
+| `/figures/{id}` | Figures | SPEC-06 editor / detalle | Autenticado | `figures:read` |
+| `/documents` | Documents | SPEC-08 documentos | Autenticado | `documents:read` |
+| `/settings` | Configuració | Grups, logros, ajustes (`spec-configuracio`) | Autenticado | `config:write` **o** `achievements:write` (`technical` ve logros) |
+| `/my-profile` | El meu perfil | Perfil y consentimientos propios | Autenticado | Siempre (self) |
+| `/sessions` | Sessions obertes | Sesiones abiertas del usuario | Autenticado | Siempre (self) |
+
+**Comportamiento de sesión y navegador**
+
+- Tras logout, `history.replaceState` a `/login`; el botón «atrás» del navegador **no** debe volver a pantallas protegidas (§10.2).
+- Con sesión pero sin `consent.dataProcessing`, solo `/consent-setup` y rutas de sesión/perfil; el resto de la API responde `403 consent_required` (§5.4).
+- Si el usuario abre una ruta sin permiso, la app redirige a la primera sección permitida (no muestra la pestaña).
+
+**Rutas en catalán (obsoletas, solo referencia de migración)**
+
+En versiones tempranas del shell se usaron segmentos en catalán. No forman parte del contrato v1.3; al alinear el código, **no** se requieren redirecciones permanentes salvo decisión explícita en `docs/decisiones.md`.
+
+| Antigua (ca) | Canónica (en) |
+|---|---|
+| `/entra` | `/login` |
+| `/configuracio-inicial` | `/consent-setup` |
+| `/organigrama` | `/org-chart` |
+| `/calendari` | `/calendar` |
+| `/contractacions` | `/contracts` |
+| `/inventari` | `/inventory` |
+| `/membres` | `/members` |
+| `/configuracio` | `/settings` |
+| `/el-meu-perfil` | `/my-profile` |
 - Cada sección abre con un **panel de cifras** (fondo amarillo, tarjetas blancas) y después el contenido.
 - **Estados vacíos** con texto explicativo y botón para crear el primer elemento. **Cargas** con indicador; **errores** con el `message` de la API y botón «Torna-ho a provar».
 - **Conflictos de versión** (409 `version_conflict`): avisar «Algú ha modificat aquest element mentre l'editaves» y ofrecer recargar.

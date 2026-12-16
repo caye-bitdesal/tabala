@@ -113,7 +113,7 @@ class ShellNavigationPolicyTest {
 
         assertEquals(
             ShellRoutes.CALENDAR,
-            ShellNavigationPolicy.resolvePostAuthRoute("/calendari", memberPermissions),
+            ShellNavigationPolicy.resolvePostAuthRoute("/calendar", memberPermissions),
         )
         assertEquals(
             ShellRoutes.SESSIONS,
@@ -121,11 +121,11 @@ class ShellNavigationPolicyTest {
         )
         assertEquals(
             ShellRoutes.CALENDAR,
-            ShellNavigationPolicy.resolvePostAuthRoute("/contractacions", memberPermissions),
+            ShellNavigationPolicy.resolvePostAuthRoute("/contracts", memberPermissions),
         )
         assertEquals(
             ShellRoutes.CONTRACTS,
-            ShellNavigationPolicy.resolvePostAuthRoute("/contractacions", boardPermissions),
+            ShellNavigationPolicy.resolvePostAuthRoute("/contracts", boardPermissions),
         )
     }
 
@@ -134,11 +134,11 @@ class ShellNavigationPolicyTest {
         val history = FakeWebHistoryController(ShellRoutes.CALENDAR)
         history.pushPath(ShellRoutes.MEMBERS)
 
-        // Logout replaces current history entry with /entra
+        // Logout replaces current history entry with /login
         ShellNavigationPolicy.applyLogoutHistoryGuard(history)
         assertEquals(ShellRoutes.LOGIN, history.currentPath())
 
-        // User presses browser Back button toward /calendari while logged out
+        // User presses browser Back button toward /calendar while logged out
         var navigatedProtectedRoute: String? = null
         ShellNavigationPolicy.handleBrowserPopState(
             authState = AuthUiState.LoggedOut(googleClientId = "cid"),
@@ -165,7 +165,7 @@ class ShellNavigationPolicyTest {
         )
         assertEquals(ShellRoutes.ORG_CHART, navigated)
 
-        // Attempt to popstate to forbidden /contractacions as member
+        // Attempt to popstate to forbidden /contracts as member
         ShellNavigationPolicy.handleBrowserPopState(
             authState = memberState,
             poppedPath = ShellRoutes.CONTRACTS,
@@ -177,7 +177,7 @@ class ShellNavigationPolicyTest {
     }
 
     @Test
-    fun `browser popstate while ConsentRequired forces user back to configuracio-inicial`() {
+    fun `browser popstate while ConsentRequired forces user back to consent-setup`() {
         val history = FakeWebHistoryController(ShellRoutes.CONSENT_SETUP)
         val consentState = AuthUiState.ConsentRequired(sampleMe(AccountRole.MEMBER))
         var navigated: String? = null

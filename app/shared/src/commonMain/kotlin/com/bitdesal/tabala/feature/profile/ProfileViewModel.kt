@@ -77,7 +77,7 @@ data class ProfileUiState(
     val publicProfile: Boolean = false,
     val imageRights: Boolean = false,
     val whatsapp: Boolean = false,
-    // Initial consent setup fields (/configuracio-inicial)
+    // Initial consent setup fields (/consent-setup)
     val setupDataProcessingAccepted: Boolean = false,
     val setupSignedBy: String = "",
     val setupPublicProfile: Boolean = false,

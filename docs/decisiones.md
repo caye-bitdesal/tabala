@@ -49,8 +49,9 @@ Fuente de producto: [especificacion-tecnica.md](./especificacion-tecnica.md) (v1
 
 ## Navegación y división de slices de configuración
 
-- **`/configuracio`:** visible también para `technical` (que tiene `achievements:write`), mostrando la gestión de Logros y ocultando/bloqueando la edición de Grupos (`groups:write` / `config:write`, solo `board`/`admin`).
-- **`spec-groups-achievements` vs `spec-configuracio`:** `spec-groups-achievements` implementa **todo el backend** (CRUD completo de `groups` y `achievements`, colores `#RRGGBB`, redes sociales, logos/imágenes, campos calculados y `/public/*`); `spec-configuracio` implementa **toda la UI web** de `/configuracio`.
+- **Rutas URL de la webapp:** segmentos en **inglés** (`kebab-case`); etiquetas de UI en valenciano. Tabla canónica en **`docs/especificacion-tecnica.md` §7.3.1** (también `web_routes` en `specs/platform-web-shell/spec.json`). La API REST sigue en `/api/v1/…` (§6).
+- **`/settings`:** visible también para `technical` (que tiene `achievements:write`), mostrando la gestión de Logros y ocultando/bloqueando la edición de Grupos (`groups:write` / `config:write`, solo `board`/`admin`).
+- **`spec-groups-achievements` vs `spec-configuracio`:** `spec-groups-achievements` implementa **todo el backend** (CRUD completo de `groups` y `achievements`, colores `#RRGGBB`, redes sociales, logos/imágenes, campos calculados y `/public/*`); `spec-configuracio` implementa **toda la UI web** de `/settings`.
 
 ## Diseño visual oficial y ajustes de modelo v0.2 (desde mockups)
 

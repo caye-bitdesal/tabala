@@ -4,8 +4,8 @@
   "project_profile": "tabala",
   "parent_package": "com.bitdesal.tabala",
   "scaffold": "MainScaffold",
-  "summary": "Management **webapp shell** (`:app:webApp` `wasmJs` + `:app:shared`): colla theme §7.2, `/entra` with Google GIS (`nonce` + DOM button overlay), in-memory access token + cookie refresh (`http://localhost` local dev aligned with `SameSite=Strict`), URL navigation (Navigation 2 + back-button logout guard), permission-based tabs (incl. `technical` access to `/configuracio` for achievements), user menu, `SessionsScreen` (incl. logout-all), and WasmGC browser fallback. **Web only**.",
-  "overview": "Foundation UI slice before feature specs (organigrama, calendari…). Replaces the demo `App()` with the real admin shell talking to `platform-server-auth` via `MuixerangaApi`.\n\n**Source of truth:** `docs/especificacion-tecnica.md` v1.3 §7.1–7.3, §7.5 · `docs/decisiones.md` (Navigation 2, Google GIS, no Firebase, `wasmJs` only in v1).\n\n**Prerequisites**\n- `platform-server-infra` + `platform-server-auth` running locally on `http://localhost:8080` (same-site with webpack dev server on `http://localhost:<port>` so `SameSite=Strict` cookies work).\n- `platform-core-contract`: `MuixerangaApi`, auth DTOs, `Permission` constants.\n- `platform-me-rgpd` plugs into `/configuracio-inicial` and `/el-meu-perfil` (this slice registers routes and exposes `AuthViewModel.onMeUpdated(MeResponse)`).\n\n**Acceptance (slice)**\n- `./gradlew :app:webApp:wasmJsBrowserDistribution :app:shared:jvmTest` succeeds.\n- Manual E2E: `/entra` → GIS login with `nonce` → token in RAM only (zero `localStorage`/`sessionStorage` token storage) → `GET /me` → home with tabs filtered by `permissions`.\n- Reload any deep link (`/calendari`, `/contractacions`) → silent `/auth/refresh` (`credentials: include`) → preserves route and session.\n- Logout → revokes session, calls `google.accounts.id.disableAutoSelect()`, clears backstack and replaces browser history so browser «Back» cannot return to protected UI (§10.2).\n- `technical` sees `/configuracio` (via `achievements:write` or `config:write`); `member` does not.\n- Auth errors `not_invited` / `account_disabled` display exact §7.3 Valencian copy.\n- Non-WasmGC browsers display a readable Valencian HTML fallback message before Wasm fails (§7.1).",
+  "summary": "Management **webapp shell** (`:app:webApp` `wasmJs` + `:app:shared`): colla theme §7.2, `/login` with Google GIS (`nonce` + DOM button overlay), in-memory access token + cookie refresh (`http://localhost` local dev aligned with `SameSite=Strict`), URL navigation (Navigation 2 + back-button logout guard), permission-based tabs (incl. `technical` access to `/settings` for achievements), user menu, `SessionsScreen` (incl. logout-all), and WasmGC browser fallback. **Web only**.",
+  "overview": "Foundation UI slice before feature specs (organigrama, calendari…). Replaces the demo `App()` with the real admin shell talking to `platform-server-auth` via `MuixerangaApi`.\n\n**Source of truth:** `docs/especificacion-tecnica.md` v1.3 §7.1–7.3.1, §7.5 (web routes table) · `docs/decisiones.md` (Navigation 2, Google GIS, no Firebase, `wasmJs` only in v1).\n\n**Prerequisites**\n- `platform-server-infra` + `platform-server-auth` running locally on `http://localhost:8080` (same-site with webpack dev server on `http://localhost:<port>` so `SameSite=Strict` cookies work).\n- `platform-core-contract`: `MuixerangaApi`, auth DTOs, `Permission` constants.\n- `platform-me-rgpd` plugs into `/consent-setup` and `/my-profile` (this slice registers routes and exposes `AuthViewModel.onMeUpdated(MeResponse)`).\n\n**Acceptance (slice)**\n- `./gradlew :app:webApp:wasmJsBrowserDistribution :app:shared:jvmTest` succeeds.\n- Manual E2E: `/login` → GIS login with `nonce` → token in RAM only (zero `localStorage`/`sessionStorage` token storage) → `GET /me` → home with tabs filtered by `permissions`.\n- Reload any deep link (`/calendar`, `/contracts`) → silent `/auth/refresh` (`credentials: include`) → preserves route and session.\n- Logout → revokes session, calls `google.accounts.id.disableAutoSelect()`, clears backstack and replaces browser history so browser «Back» cannot return to protected UI (§10.2).\n- `technical` sees `/settings` (via `achievements:write` or `config:write`); `member` does not.\n- Auth errors `not_invited` / `account_disabled` display exact §7.3 Valencian copy.\n- Non-WasmGC browsers display a readable Valencian HTML fallback message before Wasm fails (§7.1).",
   "client_scope": {
     "preset": "web_only",
     "server": false,
@@ -41,7 +41,8 @@
     "docs/especificacion-tecnica.md §6.1.1 (permissions)",
     "docs/decisiones.md",
     "specs/platform-core-contract",
-    "specs/platform-server-auth"
+    "specs/platform-server-auth",
+    "docs/especificacion-tecnica.md §7.3.1 (web routes)"
   ],
   "images": [
     {
@@ -70,7 +71,9 @@
       "layer": "ui",
       "module": ":app:shared",
       "sourceSet": "commonMain",
-      "clients": ["web"]
+      "clients": [
+        "web"
+      ]
     },
     {
       "name": "main.kt",
@@ -81,7 +84,9 @@
       "layer": "webApp",
       "module": ":app:webApp",
       "sourceSet": "webMain",
-      "clients": ["web"]
+      "clients": [
+        "web"
+      ]
     },
     {
       "name": "index.html & styles.css",
@@ -92,7 +97,9 @@
       "layer": "webApp",
       "module": ":app:webApp",
       "sourceSet": "webMain",
-      "clients": ["web"]
+      "clients": [
+        "web"
+      ]
     },
     {
       "name": "TabalaTheme + StringsCa",
@@ -103,18 +110,22 @@
       "layer": "ui",
       "module": ":app:shared",
       "sourceSet": "commonMain",
-      "clients": ["web"]
+      "clients": [
+        "web"
+      ]
     },
     {
       "name": "GoogleSignInBridge (expect/actual)",
       "location": "app/shared/src/commonMain/kotlin/com/bitdesal/tabala/platform/GoogleSignInBridge.kt",
       "decision": "create",
-      "usage": "Generate cryptographic random `nonce`, call `google.accounts.id.initialize({client_id, callback, nonce, use_fedcm_for_prompt: true})` and `renderButton(..., {theme: 'outline', size: 'large', text: 'signin_with', locale: 'ca'})`, position/show `#google-signin-overlay` only while on `/entra`, expose `disableAutoSelect()` on logout.",
+      "usage": "Generate cryptographic random `nonce`, call `google.accounts.id.initialize({client_id, callback, nonce, use_fedcm_for_prompt: true})` and `renderButton(..., {theme: 'outline', size: 'large', text: 'signin_with', locale: 'ca'})`, position/show `#google-signin-overlay` only while on `/login`, expose `disableAutoSelect()` on logout.",
       "notes": "Real implementation in `wasmJsMain`; no-op stubs in other targets for build compatibility.",
       "layer": "platform",
       "module": ":app:shared",
       "sourceSet": "commonMain",
-      "clients": ["web"]
+      "clients": [
+        "web"
+      ]
     },
     {
       "name": "SessionManager",
@@ -125,7 +136,9 @@
       "layer": "session",
       "module": ":app:shared",
       "sourceSet": "commonMain",
-      "clients": ["web"]
+      "clients": [
+        "web"
+      ]
     },
     {
       "name": "AuthViewModel",
@@ -136,18 +149,22 @@
       "layer": "viewmodel",
       "module": ":app:shared",
       "sourceSet": "commonMain",
-      "clients": ["web"]
+      "clients": [
+        "web"
+      ]
     },
     {
       "name": "LoginScreen",
       "location": "app/shared/src/commonMain/kotlin/com/bitdesal/tabala/shell/LoginScreen.kt",
       "decision": "create",
-      "usage": "Route `/entra`: colla logo, «Gestió interna de la Muixeranga d'Elx», reserved visual slot aligned with `#google-signin-overlay`, and exact §7.3 Valencian error panels (`not_invited` with «Prova amb un altre compte», `account_disabled`).",
+      "usage": "Route `/login`: colla logo, «Gestió interna de la Muixeranga d'Elx», reserved visual slot aligned with `#google-signin-overlay`, and exact §7.3 Valencian error panels (`not_invited` with «Prova amb un altre compte», `account_disabled`).",
       "notes": "",
       "layer": "ui",
       "module": ":app:shared",
       "sourceSet": "commonMain",
-      "clients": ["web"]
+      "clients": [
+        "web"
+      ]
     },
     {
       "name": "MainScaffold",
@@ -158,18 +175,22 @@
       "layer": "ui",
       "module": ":app:shared",
       "sourceSet": "commonMain",
-      "clients": ["web"]
+      "clients": [
+        "web"
+      ]
     },
     {
       "name": "AppNavigation + WebHistorySync",
       "location": "app/shared/src/commonMain/kotlin/com/bitdesal/tabala/navigation/AppNavigation.kt",
       "decision": "create",
-      "usage": "Navigation Compose 2 with real URL paths synced to `window.location.pathname` / `popstate`. Enforces auth gate (`/entra`), consent gate (`/configuracio-inicial`), permission check per route, and replaces history + clears backstack on logout so «Back» stays on `/entra`.",
+      "usage": "Navigation Compose 2 with real URL paths synced to `window.location.pathname` / `popstate`. Enforces auth gate (`/login`), consent gate (`/consent-setup`), permission check per route, and replaces history + clears backstack on logout so «Back» stays on `/login`.",
       "notes": "",
       "layer": "navigation",
       "module": ":app:shared",
       "sourceSet": "commonMain",
-      "clients": ["web"]
+      "clients": [
+        "web"
+      ]
     },
     {
       "name": "SessionsScreen + SessionsViewModel",
@@ -180,7 +201,9 @@
       "layer": "ui",
       "module": ":app:shared",
       "sourceSet": "commonMain",
-      "clients": ["web"]
+      "clients": [
+        "web"
+      ]
     },
     {
       "name": "SharedModules (Koin)",
@@ -191,10 +214,12 @@
       "layer": "di",
       "module": ":app:shared",
       "sourceSet": "commonMain",
-      "clients": ["web"]
+      "clients": [
+        "web"
+      ]
     }
   ],
-  "structure": "Web shell architecture:\n\n```text\napp/webApp/main.kt\n  → read API_BASE_URL from <meta> (default http://localhost:8080/api/v1 in dev)\n  → startKoin(sharedModules)\n  → ComposeViewport { TabalaTheme { TabalaApp() } }\n\nState routing:\n  Checking        → splash spinner (silent POST /api/v1/auth/refresh)\n  LoggedOut       → /entra (LoginScreen + #google-signin-overlay visible)\n  ConsentRequired → /configuracio-inicial (ConsentSetupScreen / stub)\n  Authenticated   → MainScaffold + NavHost (real URLs synced with History API)\n```\n\nNavigation destinations & permission gates:\n- `/organigrama` — «Organigrama» (`org-chart:read`)\n- `/calendari` — «Calendari» (`events:read`)\n- `/contractacions` — «Contractacions» (`contracts:read`)\n- `/inventari` — «Inventari» (`inventory:read`)\n- `/membres` — «Membres» (`users:read`)\n- `/figures` — «Figures» (`figures:read`)\n- `/documents` — «Documents» (`documents:read`)\n- `/configuracio` — «Configuració» (`config:write` OR `achievements:write`, per `decisiones.md` so `technical` manages achievements)\n- `/el-meu-perfil` — «El meu perfil» (always, self)\n- `/sessions` — «Sessions obertes» (always, self)\n- `/configuracio-inicial` — Setup RGPD (only when `!consent.dataProcessing`)",
+  "structure": "Web shell architecture:\n\n```text\napp/webApp/main.kt\n  → read API_BASE_URL from <meta> (default http://localhost:8080/api/v1 in dev)\n  → startKoin(sharedModules)\n  → ComposeViewport { TabalaTheme { TabalaApp() } }\n\nState routing:\n  Checking        → splash spinner (silent POST /api/v1/auth/refresh)\n  LoggedOut       → /login (LoginScreen + #google-signin-overlay visible)\n  ConsentRequired → /consent-setup (ConsentSetupScreen / stub)\n  Authenticated   → MainScaffold + NavHost (real URLs synced with History API)\n```\n\nCanonical web paths: **docs/especificacion-tecnica.md §7.3.1** (also `web_routes` in this spec JSON).\n\nNavigation destinations & permission gates:\n- `/org-chart` — «Organigrama» (`org-chart:read`)\n- `/calendar` — «Calendari» (`events:read`)\n- `/contracts` — «Contractacions» (`contracts:read`)\n- `/inventory` — «Inventari» (`inventory:read`)\n- `/members` — «Membres» (`users:read`)\n- `/figures` — «Figures» (`figures:read`)\n- `/documents` — «Documents» (`documents:read`)\n- `/settings` — «Configuració» (`config:write` OR `achievements:write`, per `decisiones.md` so `technical` manages achievements)\n- `/my-profile` — «El meu perfil» (always, self)\n- `/sessions` — «Sessions obertes» (always, self)\n- `/consent-setup` — Setup RGPD (only when `!consent.dataProcessing`)",
   "sections": [
     {
       "title": "Local dev origin & API_BASE_URL injection",
@@ -224,7 +249,9 @@
       "path": "/api/v1/auth/config",
       "notes": "Fetch `googleClientId` before GIS init.",
       "implemented_on": "server",
-      "consumed_by": ["web"],
+      "consumed_by": [
+        "web"
+      ],
       "auth": "none"
     },
     {
@@ -233,7 +260,9 @@
       "path": "/api/v1/auth/google",
       "notes": "`credentials: include`, sends `idToken`, `client: \"web\"`, `nonce`.",
       "implemented_on": "server",
-      "consumed_by": ["web"],
+      "consumed_by": [
+        "web"
+      ],
       "auth": "none"
     },
     {
@@ -242,7 +271,9 @@
       "path": "/api/v1/auth/refresh",
       "notes": "Cookie `mux_refresh` (`credentials: include`).",
       "implemented_on": "server",
-      "consumed_by": ["web"],
+      "consumed_by": [
+        "web"
+      ],
       "auth": "cookie"
     },
     {
@@ -251,7 +282,9 @@
       "path": "/api/v1/auth/logout",
       "notes": "Sends Bearer (if present) + cookie (`credentials: include`).",
       "implemented_on": "server",
-      "consumed_by": ["web"],
+      "consumed_by": [
+        "web"
+      ],
       "auth": "optional-bearer-or-cookie"
     },
     {
@@ -260,7 +293,9 @@
       "path": "/api/v1/auth/logout-all",
       "notes": "Triggered from `SessionsScreen`.",
       "implemented_on": "server",
-      "consumed_by": ["web"],
+      "consumed_by": [
+        "web"
+      ],
       "auth": "bearer"
     },
     {
@@ -269,7 +304,9 @@
       "path": "/api/v1/me",
       "notes": "Loads self user, `consent.dataProcessing`, and `permissions`.",
       "implemented_on": "server",
-      "consumed_by": ["web"],
+      "consumed_by": [
+        "web"
+      ],
       "auth": "bearer"
     },
     {
@@ -278,7 +315,9 @@
       "path": "/api/v1/me/sessions",
       "notes": "Displayed in `SessionsScreen`.",
       "implemented_on": "server",
-      "consumed_by": ["web"],
+      "consumed_by": [
+        "web"
+      ],
       "auth": "bearer"
     },
     {
@@ -287,7 +326,9 @@
       "path": "/api/v1/me/sessions/{id}",
       "notes": "Revoke individual session from `SessionsScreen`.",
       "implemented_on": "server",
-      "consumed_by": ["web"],
+      "consumed_by": [
+        "web"
+      ],
       "auth": "bearer"
     }
   ],
@@ -301,10 +342,14 @@
         "`./gradlew :app:shared:compileKotlinWasmJs :app:shared:jvmTest` succeeds"
       ],
       "dependencies": [],
-      "components": ["SharedModules (Koin)"],
+      "components": [
+        "SharedModules (Koin)"
+      ],
       "target": "shared",
       "module": ":app:shared",
-      "clients_affected": ["web"]
+      "clients_affected": [
+        "web"
+      ]
     },
     {
       "id": "T2",
@@ -315,11 +360,18 @@
         "User dropdown renders cleanly above page buttons; mobile shows 4-tab bottom bar + FAB",
         "Zero external Google Fonts references"
       ],
-      "dependencies": ["T1"],
-      "components": ["TabalaTheme + StringsCa", "MainScaffold"],
+      "dependencies": [
+        "T1"
+      ],
+      "components": [
+        "TabalaTheme + StringsCa",
+        "MainScaffold"
+      ],
       "target": "shared",
       "module": ":app:shared",
-      "clients_affected": ["web"]
+      "clients_affected": [
+        "web"
+      ]
     },
     {
       "id": "T3",
@@ -330,10 +382,14 @@
         "Fallback text renders when WasmGC is unavailable"
       ],
       "dependencies": [],
-      "components": ["index.html & styles.css"],
+      "components": [
+        "index.html & styles.css"
+      ],
       "target": "webApp",
       "module": ":app:webApp",
-      "clients_affected": ["web"]
+      "clients_affected": [
+        "web"
+      ]
     },
     {
       "id": "T4",
@@ -343,11 +399,18 @@
         "Compiles cleanly on `wasmJs` and JVM tests",
         "`disableAutoSelect()` invoked on logout and «Prova amb un altre compte»"
       ],
-      "dependencies": ["T3", "T1"],
-      "components": ["GoogleSignInBridge (expect/actual)"],
+      "dependencies": [
+        "T3",
+        "T1"
+      ],
+      "components": [
+        "GoogleSignInBridge (expect/actual)"
+      ],
       "target": "shared",
       "module": ":app:shared",
-      "clients_affected": ["web"]
+      "clients_affected": [
+        "web"
+      ]
     },
     {
       "id": "T5",
@@ -358,11 +421,17 @@
         "`jvmTest` verifies 401 retry succeeds once and logs out on second 401",
         "Zero references to `localStorage` or `sessionStorage` for tokens"
       ],
-      "dependencies": ["T1"],
-      "components": ["SessionManager"],
+      "dependencies": [
+        "T1"
+      ],
+      "components": [
+        "SessionManager"
+      ],
       "target": "shared",
       "module": ":app:shared",
-      "clients_affected": ["web"]
+      "clients_affected": [
+        "web"
+      ]
     },
     {
       "id": "T6",
@@ -372,26 +441,41 @@
         "`jvmTest` verifies error mapping for `not_invited`, `account_disabled`, and network failures",
         "`jvmTest` verifies `onMeUpdated` transitions `ConsentRequired -> Authenticated`"
       ],
-      "dependencies": ["T4", "T5"],
-      "components": ["AuthViewModel", "LoginScreen"],
+      "dependencies": [
+        "T4",
+        "T5"
+      ],
+      "components": [
+        "AuthViewModel",
+        "LoginScreen"
+      ],
       "target": "shared",
       "module": ":app:shared",
-      "clients_affected": ["web"]
+      "clients_affected": [
+        "web"
+      ]
     },
     {
       "id": "T7",
       "title": "AppNavigation, URL sync, permission gates, and back-button logout guard",
-      "spec": "Wire Navigation Compose 2 with browser History API sync (`pathname` read/push/popstate). Filter visible tabs by `permissions` (`technical` sees `/configuracio` via `achievements:write`). Show `PlaceholderScreen` for unimplemented sections. On logout, clear backstack and `history.replaceState` to `/entra`.",
+      "spec": "Wire Navigation Compose 2 with browser History API sync (`pathname` read/push/popstate). Filter visible tabs by `permissions` (`technical` sees `/settings` via `achievements:write`). Show `PlaceholderScreen` for unimplemented sections. On logout, clear backstack and `history.replaceState` to `/login`.",
       "acceptance_criteria": [
         "`jvmTest` verifies `member` cannot see Contractacions/Configuració, `technical` sees Configuració, `board` sees Contractacions/Inventari/Documents",
-        "Reloading `/calendari` restores `/calendari` after silent refresh",
-        "Browser Back after logout remains on `/entra`"
+        "Reloading `/calendar` restores `/calendar` after silent refresh",
+        "Browser Back after logout remains on `/login`"
       ],
-      "dependencies": ["T2", "T6"],
-      "components": ["AppNavigation + WebHistorySync"],
+      "dependencies": [
+        "T2",
+        "T6"
+      ],
+      "components": [
+        "AppNavigation + WebHistorySync"
+      ],
       "target": "shared",
       "module": ":app:shared",
-      "clients_affected": ["web"]
+      "clients_affected": [
+        "web"
+      ]
     },
     {
       "id": "T8",
@@ -401,11 +485,145 @@
         "`./gradlew :app:shared:jvmTest :app:webApp:wasmJsBrowserDistribution` succeeds",
         "No `GreetingUtil` or demo button remains in `:app:shared`"
       ],
-      "dependencies": ["T7"],
-      "components": ["SessionsScreen + SessionsViewModel", "App.kt", "main.kt"],
+      "dependencies": [
+        "T7"
+      ],
+      "components": [
+        "SessionsScreen + SessionsViewModel",
+        "App.kt",
+        "main.kt"
+      ],
       "target": "webApp",
       "module": ":app:webApp",
-      "clients_affected": ["web"]
+      "clients_affected": [
+        "web"
+      ]
+    }
+  ],
+  "web_routes_source": "docs/especificacion-tecnica.md §7.3.1 (canonical; this spec must stay aligned)",
+  "web_routes": [
+    {
+      "path": "/login",
+      "label_ca": "acces",
+      "gate": "logged_out",
+      "permissions_any": []
+    },
+    {
+      "path": "/consent-setup",
+      "label_ca": "Configuració inicial",
+      "gate": "consent_required",
+      "permissions_any": []
+    },
+    {
+      "path": "/org-chart",
+      "label_ca": "Organigrama",
+      "gate": "authenticated",
+      "permissions_any": [
+        "org-chart:read"
+      ]
+    },
+    {
+      "path": "/calendar",
+      "label_ca": "Calendari",
+      "gate": "authenticated",
+      "permissions_any": [
+        "events:read"
+      ]
+    },
+    {
+      "path": "/calendar/{id}",
+      "label_ca": "Calendari",
+      "gate": "authenticated",
+      "permissions_any": [
+        "events:read"
+      ]
+    },
+    {
+      "path": "/contracts",
+      "label_ca": "Contractacions",
+      "gate": "authenticated",
+      "permissions_any": [
+        "contracts:read"
+      ]
+    },
+    {
+      "path": "/contracts/{id}",
+      "label_ca": "Contractacions",
+      "gate": "authenticated",
+      "permissions_any": [
+        "contracts:read"
+      ]
+    },
+    {
+      "path": "/inventory",
+      "label_ca": "Inventari",
+      "gate": "authenticated",
+      "permissions_any": [
+        "inventory:read"
+      ]
+    },
+    {
+      "path": "/members",
+      "label_ca": "Membres",
+      "gate": "authenticated",
+      "permissions_any": [
+        "users:read"
+      ]
+    },
+    {
+      "path": "/members/{id}",
+      "label_ca": "Membres",
+      "gate": "authenticated",
+      "permissions_any": [
+        "users:read"
+      ]
+    },
+    {
+      "path": "/figures",
+      "label_ca": "Figures",
+      "gate": "authenticated",
+      "permissions_any": [
+        "figures:read"
+      ]
+    },
+    {
+      "path": "/figures/{id}",
+      "label_ca": "Figures",
+      "gate": "authenticated",
+      "permissions_any": [
+        "figures:read"
+      ]
+    },
+    {
+      "path": "/documents",
+      "label_ca": "Documents",
+      "gate": "authenticated",
+      "permissions_any": [
+        "documents:read"
+      ]
+    },
+    {
+      "path": "/settings",
+      "label_ca": "Configuració",
+      "gate": "authenticated",
+      "permissions_any": [
+        "config:write",
+        "achievements:write"
+      ]
+    },
+    {
+      "path": "/my-profile",
+      "label_ca": "El meu perfil",
+      "gate": "authenticated",
+      "permissions_any": [],
+      "notes": "always (self)"
+    },
+    {
+      "path": "/sessions",
+      "label_ca": "Sessions obertes",
+      "gate": "authenticated",
+      "permissions_any": [],
+      "notes": "always (self)"
     }
   ]
 }
