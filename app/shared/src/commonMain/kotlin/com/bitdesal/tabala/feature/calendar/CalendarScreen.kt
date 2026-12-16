@@ -463,6 +463,7 @@ internal fun EventDetailSheet(
     val event = detail.event
     val staff = detail as? CalendarEventDetail.Staff
     var editing by remember(event.id) { mutableStateOf(false) }
+    var confirmDelete by remember(event.id) { mutableStateOf(false) }
     if (editing && staff != null) {
         EditEventModal(staff.full, state, vm) { editing = false }
     }
@@ -493,7 +494,33 @@ internal fun EventDetailSheet(
             Button(onClick = { editing = true }, enabled = !state.busy) {
                 Text(stringResource(Res.string.calendar_edit))
             }
+            TextButton(onClick = { confirmDelete = true }, enabled = !state.busy) {
+                Text(stringResource(Res.string.calendar_delete), color = TabalaColors.Red)
+            }
         }
+    }
+    if (confirmDelete && staff != null) {
+        AlertDialog(
+            onDismissRequest = { if (!state.busy) confirmDelete = false },
+            title = { Text(stringResource(Res.string.calendar_delete)) },
+            text = { Text(stringResource(Res.string.calendar_delete_confirm, event.name)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmDelete = false
+                        vm.delete()
+                    },
+                    enabled = !state.busy,
+                ) {
+                    Text(stringResource(Res.string.calendar_delete), color = TabalaColors.Red)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = false }, enabled = !state.busy) {
+                    Text(stringResource(Res.string.action_cancel))
+                }
+            },
+        )
     }
 }
 

@@ -26,6 +26,8 @@
     <string name="calendar_ics_copy">Copiar enlace</string>
     <string name="calendar_ics_copied">Enlace copiado</string>
     <string name="calendar_edit">Editar evento</string>
+    <string name="calendar_delete">Eliminar evento</string>
+    <string name="calendar_delete_confirm">¿Eliminar «%1$s»? Esta acción no se puede deshacer.</string>
     <string name="calendar_create">CREAR</string>
     <string name="calendar_section_basic">Información básica</string>
     <string name="calendar_section_datetime">Fecha y hora</string>
