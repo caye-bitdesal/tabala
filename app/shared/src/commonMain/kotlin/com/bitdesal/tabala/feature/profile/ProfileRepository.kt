@@ -29,7 +29,7 @@ class DefaultProfileRepository(
         val refreshed = try {
             api.getMe()
         } catch (_: Exception) {
-            MeResponse(user = updatedUser, permissions = emptyList())
+            MeResponse(user = updatedUser, permissions = sessionManager.lastKnownPermissions())
         }
         val effectiveMe = if (refreshed.user.version >= updatedUser.version) {
             refreshed

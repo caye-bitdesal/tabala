@@ -81,6 +81,7 @@ class SessionManager(
     val events: SharedFlow<SessionEvent> = _events.asSharedFlow()
 
     private var lastRefreshResponse: AuthTokenResponse? = null
+    private var lastKnownMe: MeResponse? = null
 
     private val rawHttpClient: HttpClient = createTabalaHttpClient(engine)
 
@@ -105,9 +106,13 @@ class SessionManager(
     fun clearSession() {
         _accessToken.value = null
         lastRefreshResponse = null
+        lastKnownMe = null
     }
 
+    fun lastKnownPermissions(): List<String> = lastKnownMe?.permissions.orEmpty()
+
     fun notifyMeUpdated(me: MeResponse) {
+        lastKnownMe = me
         _events.tryEmit(SessionEvent.MeUpdated(me))
     }
 
