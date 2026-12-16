@@ -153,7 +153,7 @@ class CalendarViewModel(
         val staff = (mutable.value.detail as? CalendarEventDetail.Staff)?.full
         if (!mutable.value.canWrite) return
         if (staff == null && !mutable.value.creating) return
-        runOperation {
+        runOperation(replaceInFlight = true) {
             val saved = repository.save(staff, input)
             val closingEdit = staff != null
             if (!closingEdit) selectedId = null
@@ -165,7 +165,7 @@ class CalendarViewModel(
     fun delete() {
         val id = (mutable.value.detail as? CalendarEventDetail.Staff)?.full?.id ?: return
         if (!mutable.value.canWrite) return
-        runOperation {
+        runOperation(replaceInFlight = true) {
             repository.delete(id)
             mutable.update { it.copy(closeRequested = true) }
             refresh(null)
@@ -199,7 +199,7 @@ class CalendarViewModel(
     fun uploadCover(bytes: ByteArray, name: String, type: String) {
         val id = currentEventId() ?: return
         if (!mutable.value.canWrite) return
-        runOperation {
+        runOperation(replaceInFlight = true) {
             repository.uploadImage(id, CalendarImage(bytes, name, type))
             refresh(id)
         }
@@ -208,7 +208,7 @@ class CalendarViewModel(
     fun removeCover() {
         val id = currentEventId() ?: return
         if (!mutable.value.canWrite) return
-        runOperation {
+        runOperation(replaceInFlight = true) {
             repository.deleteImage(id)
             refresh(id)
         }
@@ -217,7 +217,7 @@ class CalendarViewModel(
     fun addGallery(files: List<CalendarImage>) {
         val id = currentEventId() ?: return
         if (!mutable.value.canWrite || files.isEmpty()) return
-        runOperation {
+        runOperation(replaceInFlight = true) {
             repository.uploadGallery(id, files)
             refresh(id)
         }
