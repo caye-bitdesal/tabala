@@ -68,4 +68,71 @@
     <string name="cd_user_menu">Menú de usuario</string>
     <string name="cd_primary_action">Acción principal</string>
     <string name="cd_close">Cerrar</string>
+
+    <string name="consent_setup_title">Configuración inicial</string>
+    <string name="consent_setup_subtitle">Antes de acceder a la gestión interna, revisa y acepta el tratamiento de tus datos personales.</string>
+    <string name="consent_setup_privacy_link">Lee la política de privacidad</string>
+    <string name="consent_setup_accept_label">Acepto la política de privacidad y el tratamiento de mis datos personales por parte de la Muixeranga d\'Elx.</string>
+    <string name="consent_setup_signed_by_label">Firmado por</string>
+    <string name="consent_setup_signed_by_hint">Nombre y apellidos de la persona que acepta el consentimiento.</string>
+    <string name="consent_setup_minor_hint">Al ser menor de edad, debe firmar un padre, madre o tutor/a legal indicando su nombre completo.</string>
+    <string name="consent_setup_optional_heading">Preferencias opcionales</string>
+    <string name="consent_setup_submit">Aceptar y continuar</string>
+    <string name="consent_setup_submitting">Guardando…</string>
+
+    <string name="profile_title">Mi perfil</string>
+    <string name="profile_subtitle">Gestiona tu información personal y las preferencias de privacidad.</string>
+    <string name="profile_change_photo">Cambiar foto</string>
+    <string name="profile_photo_coming_soon">El cambio de foto de perfil estará disponible próximamente.</string>
+    <string name="profile_section_personal">Información personal</string>
+    <string name="profile_section_emergency">Contacto y emergencia</string>
+    <string name="profile_section_privacy">Privacidad y datos</string>
+    <string name="profile_section_readonly">Información de solo lectura</string>
+    <string name="profile_readonly_hint">Para cambiarlo, habla con la junta.</string>
+
+    <string name="profile_field_nickname">Apodo</string>
+    <string name="profile_field_phone">Teléfono</string>
+    <string name="profile_field_street">Calle y número</string>
+    <string name="profile_field_postal_code">Código postal</string>
+    <string name="profile_field_city">Ciudad</string>
+    <string name="profile_field_province">Provincia</string>
+    <string name="profile_field_about_me">Sobre mí</string>
+    <string name="profile_field_shirt_size">Talla de camiseta</string>
+    <string name="profile_field_trousers_size">Talla de pantalón</string>
+    <string name="profile_field_locale">Idioma de la interfaz</string>
+    <string name="profile_field_emergency_name">Nombre del contacto</string>
+    <string name="profile_field_emergency_relationship">Relación</string>
+    <string name="profile_field_emergency_phone">Teléfono de emergencia</string>
+    <string name="profile_option_none">Sin indicar</string>
+
+    <string name="profile_consent_public_profile">Perfil público en la web</string>
+    <string name="profile_consent_image_rights">Derechos de imagen</string>
+    <string name="profile_consent_whatsapp">Grupo de WhatsApp</string>
+
+    <string name="profile_export_title">Descargar mis datos</string>
+    <string name="profile_export_description">Descarga una copia en formato JSON de la información que guarda la colla.</string>
+    <string name="profile_export_button">Descargar mis datos</string>
+    <string name="profile_export_downloading">Preparando descarga…</string>
+    <string name="profile_export_success">Se ha descargado la copia de tus datos.</string>
+
+    <string name="profile_readonly_name">NOMBRE</string>
+    <string name="profile_readonly_last_names">APELLIDOS</string>
+    <string name="profile_readonly_joined_at">FECHA DE ALTA</string>
+    <string name="profile_readonly_minor">MENOR DE EDAD</string>
+    <string name="profile_readonly_minor_yes">Sí</string>
+    <string name="profile_readonly_status">ESTADO</string>
+    <string name="profile_readonly_membership_type">TIPO DE MIEMBRO</string>
+    <string name="profile_readonly_roles">CARGOS ACTUALES</string>
+    <string name="profile_readonly_no_roles">Sin cargos asignados</string>
+    <string name="profile_readonly_notes">NOTAS</string>
+    <string name="profile_readonly_guardians">TUTORES LEGALES</string>
+
+    <string name="profile_save_success">Los cambios se han guardado correctamente.</string>
+    <string name="profile_load_error">No se ha podido cargar tu perfil.</string>
+    <string name="profile_save_error">No se han podido guardar los cambios. Inténtalo de nuevo.</string>
+    <string name="profile_export_error">No se han podido descargar tus datos.</string>
+    <string name="profile_error_required">Este campo es obligatorio.</string>
+    <string name="profile_error_max_length">Este campo supera la longitud máxima permitida.</string>
+    <string name="profile_error_invalid_phone">Introduce un teléfono válido (ej. 600 234 567 o +34600234567).</string>
+    <string name="profile_error_invalid_value">Valor no válido.</string>
 </resources>

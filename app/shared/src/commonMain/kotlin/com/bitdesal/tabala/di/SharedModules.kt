@@ -21,10 +21,12 @@ import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 
 const val DEFAULT_API_BASE_URL = "http://localhost:8080/api/v1"
+const val DEFAULT_PRIVACY_POLICY_URL = "https://muixerangadelx.com/privacitat"
 private const val API_V1_SUFFIX = "/api/v1"
 
 data class ApiConfig(
     val apiBaseUrl: String = DEFAULT_API_BASE_URL,
+    val privacyPolicyUrl: String = DEFAULT_PRIVACY_POLICY_URL,
 ) {
     /**
      * Origin passed to [MuixerangaApi], whose endpoint paths already start with

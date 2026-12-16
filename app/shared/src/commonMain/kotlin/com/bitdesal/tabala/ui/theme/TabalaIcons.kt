@@ -280,6 +280,18 @@ object TabalaIcons {
         }
     }
 
+    val Download: ImageVector by lazy {
+        strokeIcon("Download") {
+            moveTo(12f, 4f)
+            lineTo(12f, 15f)
+            moveTo(7.5f, 10.5f)
+            lineTo(12f, 15f)
+            lineTo(16.5f, 10.5f)
+            moveTo(4f, 19f)
+            lineTo(20f, 19f)
+        }
+    }
+
     private inline fun strokeIcon(
         name: String,
         crossinline block: androidx.compose.ui.graphics.vector.PathBuilder.() -> Unit,

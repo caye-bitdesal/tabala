@@ -68,4 +68,71 @@
     <string name="cd_user_menu">User menu</string>
     <string name="cd_primary_action">Primary action</string>
     <string name="cd_close">Close</string>
+
+    <string name="consent_setup_title">Initial setup</string>
+    <string name="consent_setup_subtitle">Before accessing internal management, please review and accept the processing of your personal data.</string>
+    <string name="consent_setup_privacy_link">Read the privacy policy</string>
+    <string name="consent_setup_accept_label">I accept the privacy policy and the processing of my personal data by Muixeranga d\'Elx.</string>
+    <string name="consent_setup_signed_by_label">Signed by</string>
+    <string name="consent_setup_signed_by_hint">Full name of the person accepting the consent.</string>
+    <string name="consent_setup_minor_hint">Because you are a minor, a parent or legal guardian must sign by entering their full name.</string>
+    <string name="consent_setup_optional_heading">Optional preferences</string>
+    <string name="consent_setup_submit">Accept and continue</string>
+    <string name="consent_setup_submitting">Saving…</string>
+
+    <string name="profile_title">My profile</string>
+    <string name="profile_subtitle">Manage your personal information and privacy preferences.</string>
+    <string name="profile_change_photo">Change photo</string>
+    <string name="profile_photo_coming_soon">Profile photo upload will be available soon.</string>
+    <string name="profile_section_personal">Personal information</string>
+    <string name="profile_section_emergency">Emergency contact</string>
+    <string name="profile_section_privacy">Privacy and data</string>
+    <string name="profile_section_readonly">Read-only information</string>
+    <string name="profile_readonly_hint">To change this, contact the board.</string>
+
+    <string name="profile_field_nickname">Nickname</string>
+    <string name="profile_field_phone">Phone</string>
+    <string name="profile_field_street">Street and number</string>
+    <string name="profile_field_postal_code">Postal code</string>
+    <string name="profile_field_city">City</string>
+    <string name="profile_field_province">Province</string>
+    <string name="profile_field_about_me">About me</string>
+    <string name="profile_field_shirt_size">Shirt size</string>
+    <string name="profile_field_trousers_size">Trousers size</string>
+    <string name="profile_field_locale">Interface language</string>
+    <string name="profile_field_emergency_name">Contact name</string>
+    <string name="profile_field_emergency_relationship">Relationship</string>
+    <string name="profile_field_emergency_phone">Emergency phone</string>
+    <string name="profile_option_none">Not specified</string>
+
+    <string name="profile_consent_public_profile">Public profile on website</string>
+    <string name="profile_consent_image_rights">Image rights</string>
+    <string name="profile_consent_whatsapp">WhatsApp group</string>
+
+    <string name="profile_export_title">Download my data</string>
+    <string name="profile_export_description">Download a JSON copy of the information the colla stores about you.</string>
+    <string name="profile_export_button">Download my data</string>
+    <string name="profile_export_downloading">Preparing download…</string>
+    <string name="profile_export_success">Your personal data export has been downloaded.</string>
+
+    <string name="profile_readonly_name">FIRST NAME</string>
+    <string name="profile_readonly_last_names">LAST NAMES</string>
+    <string name="profile_readonly_joined_at">JOINED</string>
+    <string name="profile_readonly_minor">MINOR</string>
+    <string name="profile_readonly_minor_yes">Yes</string>
+    <string name="profile_readonly_status">STATUS</string>
+    <string name="profile_readonly_membership_type">MEMBERSHIP TYPE</string>
+    <string name="profile_readonly_roles">CURRENT ROLES</string>
+    <string name="profile_readonly_no_roles">No roles assigned</string>
+    <string name="profile_readonly_notes">NOTES</string>
+    <string name="profile_readonly_guardians">LEGAL GUARDIANS</string>
+
+    <string name="profile_save_success">Changes saved successfully.</string>
+    <string name="profile_load_error">Could not load your profile.</string>
+    <string name="profile_save_error">Could not save changes. Please try again.</string>
+    <string name="profile_export_error">Could not download your data.</string>
+    <string name="profile_error_required">This field is required.</string>
+    <string name="profile_error_max_length">This field exceeds the maximum allowed length.</string>
+    <string name="profile_error_invalid_phone">Enter a valid phone number (e.g. 600 234 567 or +34600234567).</string>
+    <string name="profile_error_invalid_value">Invalid value.</string>
 </resources>

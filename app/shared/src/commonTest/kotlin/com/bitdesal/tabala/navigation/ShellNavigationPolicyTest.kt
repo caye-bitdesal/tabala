@@ -175,4 +175,21 @@ class ShellNavigationPolicyTest {
         assertEquals(ShellRoutes.CALENDAR, navigated)
         assertEquals(ShellRoutes.CALENDAR, history.currentPath())
     }
+
+    @Test
+    fun `browser popstate while ConsentRequired forces user back to configuracio-inicial`() {
+        val history = FakeWebHistoryController(ShellRoutes.CONSENT_SETUP)
+        val consentState = AuthUiState.ConsentRequired(sampleMe(AccountRole.MEMBER))
+        var navigated: String? = null
+
+        ShellNavigationPolicy.handleBrowserPopState(
+            authState = consentState,
+            poppedPath = ShellRoutes.MY_PROFILE,
+            historyController = history,
+            onNavigateAuthenticated = { navigated = it },
+        )
+
+        assertEquals(null, navigated)
+        assertEquals(ShellRoutes.CONSENT_SETUP, history.currentPath())
+    }
 }

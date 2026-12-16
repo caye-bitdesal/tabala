@@ -21,6 +21,7 @@ import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.request.HttpRequestData
 import io.ktor.client.request.HttpResponseData
+import io.ktor.client.request.get
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
@@ -244,5 +245,49 @@ class AuthViewModelTest {
         assertIs<AuthUiState.LoggedOut>(viewModel.uiState.value)
         assertNull(manager.accessToken.value)
         assertEquals(1, bridge.disableAutoSelectCalls)
+    }
+
+    @Test
+    fun `403 consent_required redirects to ConsentRequired and notifyMeUpdated recovers`() = runTest(testDispatcher) {
+        val consentedUser = sampleUser(consentAccepted = true)
+        val engine = testMockEngine { request ->
+            when (request.url.encodedPath) {
+                "/api/v1/auth/refresh" -> respond(
+                    TabalaJson.encodeToString(AuthTokenResponse("access-1", 900L, consentedUser)),
+                    HttpStatusCode.OK,
+                    jsonHeaders,
+                )
+                "/api/v1/me" -> respond(
+                    TabalaJson.encodeToString(MeResponse(consentedUser, listOf(Permission.EVENTS_READ))),
+                    HttpStatusCode.OK,
+                    jsonHeaders,
+                )
+                "/api/v1/events" -> respond(
+                    TabalaJson.encodeToString(
+                        ApiErrorResponse(ApiErrorDetail(ErrorCodes.CONSENT_REQUIRED, "Consent required")),
+                    ),
+                    HttpStatusCode.Forbidden,
+                    jsonHeaders,
+                )
+                else -> error("Unexpected path: ${request.url.encodedPath}")
+            }
+        }
+
+        val manager = SessionManager(ApiConfig("http://localhost:8080/api/v1"), engine)
+        val viewModel = AuthViewModel(sessionManager = manager, googleSignInBridge = FakeGoogleSignInBridge())
+        advanceUntilIdle()
+
+        assertIs<AuthUiState.Authenticated>(viewModel.uiState.value)
+
+        // Real 403 consent_required intercepted by SessionManager's HttpClient plugin
+        manager.httpClient.get("http://localhost:8080/api/v1/events")
+        advanceUntilIdle()
+        assertIs<AuthUiState.ConsentRequired>(viewModel.uiState.value)
+
+        // Completing consent via ProfileViewModel notifies SessionManager
+        val refreshedMe = MeResponse(sampleUser(consentAccepted = true), listOf(Permission.EVENTS_READ))
+        manager.notifyMeUpdated(refreshedMe)
+        advanceUntilIdle()
+        assertEquals(refreshedMe, assertIs<AuthUiState.Authenticated>(viewModel.uiState.value).me)
     }
 }
