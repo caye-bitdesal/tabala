@@ -11,6 +11,9 @@ import com.bitdesal.tabala.db.TabalaDatabase
 import com.bitdesal.tabala.error.AppException
 import com.bitdesal.tabala.mapping.UserSelfMapper
 import com.bitdesal.tabala.mapping.toDbValue
+import com.bitdesal.tabala.me.ConsentResolution
+import com.bitdesal.tabala.me.ConsentRules
+import com.bitdesal.tabala.me.ConsentState
 import com.bitdesal.tabala.model.UserPatchMe
 import com.bitdesal.tabala.model.UserSelf
 import com.bitdesal.tabala.validation.FieldValidators
@@ -229,60 +232,21 @@ fun Route.registerMeRoutes(
                             is PatchField.Value -> loc.value.toDbValue()
                         }
 
-                        var consentDataProcessing = current.consent_data_processing
-                        var consentPublicProfile = current.consent_public_profile
-                        var consentImageRights = current.consent_image_rights
-                        var consentWhatsapp = current.consent_whatsapp
-                        var consentSignedAt = current.consent_signed_at
-                        var consentSignedBy = current.consent_signed_by
-
-                        when (val consentPatch = patch.consent) {
-                            PatchField.Absent -> Unit
-                            PatchField.Null -> {
-                                if (current.consent_data_processing == 1L) {
-                                    return@transactionWithResult PatchMeOutcome.ValidationFailed(
-                                        mapOf("consent.dataProcessing" to "immutable"),
-                                    )
-                                }
-                                consentPublicProfile = 0L
-                                consentImageRights = 0L
-                                consentWhatsapp = 0L
-                                consentSignedAt = null
-                                consentSignedBy = null
-                            }
-                            is PatchField.Value -> {
-                                val c = consentPatch.value
-                                when (val dp = c.dataProcessing) {
-                                    PatchField.Absent -> Unit
-                                    PatchField.Null -> {
-                                        if (current.consent_data_processing == 1L) {
-                                            return@transactionWithResult PatchMeOutcome.ValidationFailed(
-                                                mapOf("consent.dataProcessing" to "immutable"),
-                                            )
-                                        }
-                                        consentDataProcessing = 0L
-                                    }
-                                    is PatchField.Value -> {
-                                        if (current.consent_data_processing == 1L && !dp.value) {
-                                            return@transactionWithResult PatchMeOutcome.ValidationFailed(
-                                                mapOf("consent.dataProcessing" to "immutable"),
-                                            )
-                                        }
-                                        consentDataProcessing = if (dp.value) 1L else 0L
-                                    }
-                                }
-                                consentPublicProfile = applyBoolPatch(c.publicProfile, consentPublicProfile)
-                                consentImageRights = applyBoolPatch(c.imageRights, consentImageRights)
-                                consentWhatsapp = applyBoolPatch(c.whatsapp, consentWhatsapp)
-                                consentSignedAt = when (val sa = c.signedAt) {
-                                    PatchField.Absent -> consentSignedAt
-                                    PatchField.Null -> null
-                                    is PatchField.Value -> SessionService.formatUtcTimestamp(
-                                        java.time.Instant.ofEpochSecond(sa.value.epochSeconds, sa.value.nanosecondsOfSecond.toLong()),
-                                    )
-                                }
-                                consentSignedBy = applyStringPatch(c.signedBy, consentSignedBy)
-                            }
+                        val currentConsent = ConsentState(
+                            dataProcessing = current.consent_data_processing == 1L,
+                            publicProfile = current.consent_public_profile == 1L,
+                            imageRights = current.consent_image_rights == 1L,
+                            whatsapp = current.consent_whatsapp == 1L,
+                            signedAt = current.consent_signed_at,
+                            signedBy = current.consent_signed_by,
+                        )
+                        val resolvedConsent = when (
+                            val resolution = ConsentRules.resolve(currentConsent, patch.consent, nowIso)
+                        ) {
+                            is ConsentResolution.Valid -> resolution.state
+                            is ConsentResolution.Invalid -> return@transactionWithResult PatchMeOutcome.ValidationFailed(
+                                resolution.fields,
+                            )
                         }
 
                         val updatedRows = q.updateUserSelf(
@@ -299,12 +263,12 @@ fun Route.registerMeRoutes(
                             sizeShirt = sizeShirt,
                             sizeTrousers = sizeTrousers,
                             preferredLocale = preferredLocale,
-                            consentDataProcessing = consentDataProcessing,
-                            consentPublicProfile = consentPublicProfile,
-                            consentImageRights = consentImageRights,
-                            consentWhatsapp = consentWhatsapp,
-                            consentSignedAt = consentSignedAt,
-                            consentSignedBy = consentSignedBy,
+                            consentDataProcessing = if (resolvedConsent.dataProcessing) 1L else 0L,
+                            consentPublicProfile = if (resolvedConsent.publicProfile) 1L else 0L,
+                            consentImageRights = if (resolvedConsent.imageRights) 1L else 0L,
+                            consentWhatsapp = if (resolvedConsent.whatsapp) 1L else 0L,
+                            consentSignedAt = resolvedConsent.signedAt,
+                            consentSignedBy = resolvedConsent.signedBy,
                             updatedAt = nowIso,
                             id = principal.userId,
                             expectedVersion = patch.version.toLong(),
@@ -397,12 +361,6 @@ private fun applyStringPatch(field: PatchField<String>, current: String?): Strin
     PatchField.Absent -> current
     PatchField.Null -> null
     is PatchField.Value -> FieldValidators.trimToNull(field.value)
-}
-
-private fun applyBoolPatch(field: PatchField<Boolean>, current: Long): Long = when (field) {
-    PatchField.Absent -> current
-    PatchField.Null -> 0L
-    is PatchField.Value -> if (field.value) 1L else 0L
 }
 
 private fun mergeNestedString(
