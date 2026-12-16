@@ -1,0 +1,221 @@
+findById:
+SELECT *
+FROM events
+WHERE id = :id;
+
+linkedDocuments:
+SELECT count(*)
+FROM documents
+WHERE event_id = :eventId;
+
+contractIdForEvent:
+SELECT id
+FROM contracts
+WHERE event_id = :eventId
+LIMIT 1;
+
+documentIdsForEvent:
+SELECT id
+FROM documents
+WHERE event_id = :eventId
+ORDER BY id;
+
+galleryFileIds:
+SELECT file_id
+FROM event_gallery
+WHERE event_id = :eventId
+ORDER BY sort_order;
+
+galleryCount:
+SELECT count(*)
+FROM event_gallery
+WHERE event_id = :eventId;
+
+insertGalleryItem:
+INSERT INTO event_gallery(event_id, sort_order, file_id)
+VALUES (:eventId, :sortOrder, :fileId);
+
+deleteGalleryItem:
+DELETE FROM event_gallery
+WHERE event_id = :eventId
+  AND file_id = :fileId;
+
+figureIds:
+SELECT figure_id
+FROM event_figures
+WHERE event_id = :eventId
+ORDER BY figure_id;
+
+groupIds:
+SELECT group_id
+FROM event_groups
+WHERE event_id = :eventId
+ORDER BY group_id;
+
+clearFigures:
+DELETE FROM event_figures
+WHERE event_id = :eventId;
+
+addFigure:
+INSERT INTO event_figures(event_id, figure_id)
+VALUES (:eventId, :figureId);
+
+clearGroups:
+DELETE FROM event_groups
+WHERE event_id = :eventId;
+
+addGroup:
+INSERT INTO event_groups(event_id, group_id)
+VALUES (:eventId, :groupId);
+
+figureExists:
+SELECT count(*)
+FROM figures
+WHERE id = :id;
+
+groupExists:
+SELECT count(*)
+FROM groups
+WHERE id = :id;
+
+ownerExists:
+SELECT count(*)
+FROM users
+WHERE id = :id
+  AND status <> 'deleted';
+
+attendanceCounts:
+SELECT
+  sum(CASE WHEN status = 'yes' THEN 1 ELSE 0 END) AS yes_count,
+  sum(CASE WHEN status = 'no' THEN 1 ELSE 0 END) AS no_count,
+  sum(CASE WHEN status = 'maybe' THEN 1 ELSE 0 END) AS maybe_count,
+  sum(CASE WHEN status = 'attended' THEN 1 ELSE 0 END) AS attended_count,
+  sum(CASE WHEN status = 'absent' THEN 1 ELSE 0 END) AS absent_count
+FROM attendance
+WHERE event_id = :eventId;
+
+listIds:
+SELECT id
+FROM events
+WHERE date < :rangeEndExclusive
+  AND coalesce(end_date, date) >= :rangeStart
+  AND (:publishedOnly = 0 OR published = 1)
+  AND (:status = '' OR status = :status)
+  AND (:ownerId = '' OR owner_id = :ownerId)
+  AND (:type = '' OR type = :type)
+  AND (:categories = '' OR instr(:categories, '|' || category || '|') > 0)
+  AND (:publishedFilter = -1 OR published = :publishedFilter)
+ORDER BY
+  CASE WHEN :ordering = 'date' THEN date END,
+  CASE WHEN :ordering = '-date' THEN date END DESC,
+  id;
+
+insertEvent:
+INSERT INTO events(
+  id,
+  name,
+  date,
+  end_date,
+  all_day,
+  type,
+  category,
+  status,
+  published,
+  description,
+  image_file_id,
+  link,
+  location_latitude,
+  location_longitude,
+  location_name,
+  address,
+  meeting_time,
+  meeting_point,
+  dress_code,
+  owner_id,
+  attendance_open,
+  notes,
+  version,
+  created_at,
+  updated_at
+) VALUES (
+  :id,
+  :name,
+  :date,
+  :endDate,
+  :allDay,
+  :type,
+  :category,
+  :status,
+  :published,
+  :description,
+  :imageFileId,
+  :link,
+  :latitude,
+  :longitude,
+  :locationName,
+  :address,
+  :meetingTime,
+  :meetingPoint,
+  :dressCode,
+  :ownerId,
+  :attendanceOpen,
+  :notes,
+  :version,
+  :createdAt,
+  :updatedAt
+);
+
+updateEvent:
+UPDATE events
+SET
+  name = :name,
+  date = :date,
+  end_date = :endDate,
+  all_day = :allDay,
+  type = :type,
+  category = :category,
+  status = :status,
+  published = :published,
+  description = :description,
+  link = :link,
+  location_latitude = :latitude,
+  location_longitude = :longitude,
+  location_name = :locationName,
+  address = :address,
+  meeting_time = :meetingTime,
+  meeting_point = :meetingPoint,
+  dress_code = :dressCode,
+  owner_id = :ownerId,
+  attendance_open = :attendanceOpen,
+  notes = :notes,
+  version = :newVersion,
+  updated_at = :updatedAt
+WHERE id = :id
+  AND version = :expectedVersion;
+
+updateImageFileId:
+UPDATE events
+SET image_file_id = :imageFileId,
+    version = version + 1,
+    updated_at = :updatedAt
+WHERE id = :eventId;
+
+touchVersion:
+UPDATE events
+SET version = version + 1,
+    updated_at = :updatedAt
+WHERE id = :eventId;
+
+deleteEvent:
+DELETE FROM events
+WHERE id = :id;
+
+collectFileIds:
+SELECT image_file_id AS file_id
+FROM events
+WHERE id = :eventId
+  AND image_file_id IS NOT NULL
+UNION ALL
+SELECT file_id
+FROM event_gallery
+WHERE event_id = :eventId;

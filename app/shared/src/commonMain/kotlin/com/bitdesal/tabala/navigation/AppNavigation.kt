@@ -36,6 +36,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.bitdesal.tabala.api.MeResponse
+import com.bitdesal.tabala.feature.calendar.CalendarScreen
 import com.bitdesal.tabala.feature.members.MembersScreen
 import com.bitdesal.tabala.i18n.LocalLanguage
 import com.bitdesal.tabala.platform.GoogleSignInBridge
@@ -222,6 +223,7 @@ private fun AuthenticatedShellHost(
     val latestMe by rememberUpdatedState(me)
     // Detail is a drawer over the same directory entry. Keep filters and scroll position on Back.
     var memberId by remember(startDestination) { mutableStateOf(ShellNavigationPolicy.memberId(startDestination)) }
+    var calendarEventId by remember(startDestination) { mutableStateOf(ShellNavigationPolicy.eventId(startDestination)) }
 
     DisposableEffect(historyController, navController) {
         val dispose = historyController.addPopStateListener { poppedPath ->
@@ -231,6 +233,7 @@ private fun AuthenticatedShellHost(
                 historyController = historyController,
                 onNavigateAuthenticated = { targetRoute ->
                     memberId = ShellNavigationPolicy.memberId(targetRoute)
+                    calendarEventId = ShellNavigationPolicy.eventId(targetRoute)
                     val section = ShellNavigationPolicy.sectionPath(targetRoute)
                     if (navController.currentDestination?.route != section) {
                         navController.navigate(section) {
@@ -249,9 +252,11 @@ private fun AuthenticatedShellHost(
     fun navigateTo(route: String) {
         val resolved = ShellNavigationPolicy.resolvePostAuthRoute(route, me.permissions)
         val section = ShellNavigationPolicy.sectionPath(resolved)
-        val nextId = ShellNavigationPolicy.memberId(resolved)
-        if (navController.currentDestination?.route != section || memberId != nextId) {
-            memberId = nextId
+        val nextMemberId = ShellNavigationPolicy.memberId(resolved)
+        val nextEventId = ShellNavigationPolicy.eventId(resolved)
+        if (navController.currentDestination?.route != section || memberId != nextMemberId || calendarEventId != nextEventId) {
+            memberId = nextMemberId
+            calendarEventId = nextEventId
             historyController.pushPath(resolved)
         }
         if (navController.currentDestination?.route != section) {
@@ -288,6 +293,12 @@ private fun AuthenticatedShellHost(
                         if (ShellNavigationPolicy.canAccessRoute(section.route, latestMe.permissions)) {
                             MembersScreen(latestMe, memberId) { id ->
                                 navigateTo(if (id == null) ShellRoutes.MEMBERS else "${ShellRoutes.MEMBERS}/$id")
+                            }
+                        }
+                    } else if (section == ShellSection.CALENDAR) {
+                        if (ShellNavigationPolicy.canAccessRoute(section.route, latestMe.permissions)) {
+                            CalendarScreen(latestMe, calendarEventId) { id ->
+                                navigateTo(if (id == null) ShellRoutes.CALENDAR else "${ShellRoutes.CALENDAR}/$id")
                             }
                         }
                     } else {

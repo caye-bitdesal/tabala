@@ -116,6 +116,15 @@
         "T8": "done",
         "T9": "done"
       }
+    },
+    "spec-03-calendar": {
+      "note": "Full Calendari: events CRUD, media, ICS export, public feed, and web month/list UI.",
+      "tasks": {
+        "T1": "done",
+        "T2": "done",
+        "T3": "done",
+        "T4": "done"
+      }
     }
   }
 }

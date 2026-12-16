@@ -42,6 +42,37 @@ data class Event(
     val updatedAt: Instant,
 )
 
+/** Private API view for members: public + operational fields without staff/board columns. */
+@Serializable
+data class EventMember(
+    val id: String,
+    val name: String,
+    val date: Instant,
+    val endDate: Instant? = null,
+    val allDay: Boolean = false,
+    val type: EventType,
+    val category: EventCategory,
+    val status: EventStatus = EventStatus.PLANNED,
+    val description: String? = null,
+    val image: FileRef? = null,
+    val gallery: List<FileRef> = emptyList(),
+    val link: String? = null,
+    val location: GeoPoint? = null,
+    val locationName: String? = null,
+    val address: String? = null,
+    val figureIds: List<String> = emptyList(),
+    val groupIds: List<String> = emptyList(),
+    val meetingTime: Instant? = null,
+    val meetingPoint: String? = null,
+    val dressCode: DressCode? = null,
+    val ownerId: String? = null,
+    val attendanceOpen: Boolean = false,
+    val attendanceSummary: AttendanceSummary? = null,
+    val version: Int,
+    val createdAt: Instant,
+    val updatedAt: Instant,
+)
+
 @Serializable
 data class EventPublic(
     val id: String,

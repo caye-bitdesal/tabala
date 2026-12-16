@@ -1,6 +1,9 @@
 package com.bitdesal.tabala.di
 
 import com.bitdesal.tabala.api.client.MuixerangaApi
+import com.bitdesal.tabala.api.Permission
+import com.bitdesal.tabala.feature.calendar.CalendarViewModel
+import com.bitdesal.tabala.feature.calendar.DefaultCalendarRepository
 import com.bitdesal.tabala.feature.members.DefaultMembersRepository
 import com.bitdesal.tabala.feature.members.MembersRepository
 import com.bitdesal.tabala.feature.members.MembersViewModel
@@ -71,6 +74,14 @@ fun sharedModules(
         viewModel { ProfileViewModel(repository = get()) }
         single<MembersRepository> { DefaultMembersRepository(get()) }
         viewModel { params -> MembersViewModel(get(), params.get<Collection<String>>()) }
+        viewModel { params ->
+            val permissions = params.get<Collection<String>>()
+            CalendarViewModel(
+                repository = DefaultCalendarRepository(get(), staffView = Permission.EVENTS_WRITE in permissions),
+                apiConfig = get(),
+                permissions = permissions,
+            )
+        }
     },
 )
 

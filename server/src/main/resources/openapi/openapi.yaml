@@ -26,6 +26,8 @@ tags:
     description: Authenticated user self-profile, sessions, and avatar management.
   - name: Files
     description: Stored media and document downloads with dynamic RGPD visibility.
+  - name: Events
+    description: Colla calendar (private CRUD, exports, and public feeds).
 
 paths:
   /api/health:
@@ -578,6 +580,198 @@ paths:
           content:
             application/json:
               schema: {type: array, items: {$ref: '#/components/schemas/UserPublic'}}
+  /api/v1/public/events:
+    get:
+      tags: [Public, Events]
+      summary: Published events (public cache for 300 seconds)
+      security: []
+      parameters:
+        - {in: query, name: from, schema: {type: string, format: date}}
+        - {in: query, name: to, schema: {type: string, format: date}}
+        - {in: query, name: category, schema: {type: string}, description: CSV of EventCategory values}
+        - {in: query, name: type, schema: {$ref: '#/components/schemas/EventType'}}
+        - {in: query, name: sort, schema: {type: string, default: date, pattern: '^-?date$'}}
+      responses:
+        '200':
+          description: Public events
+          headers:
+            Cache-Control: {schema: {type: string}}
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/EventPublic'}}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/public/events/{id}:
+    get:
+      tags: [Public, Events]
+      summary: Published event detail
+      security: []
+      parameters: [{$ref: '#/components/parameters/EventId'}]
+      responses:
+        '200':
+          description: Public event
+          headers:
+            Cache-Control: {schema: {type: string}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EventPublic'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/public/events.ics:
+    get:
+      tags: [Public, Events]
+      summary: Public iCalendar subscription feed (-2 to +12 months)
+      security: []
+      responses:
+        '200':
+          description: RFC 5545 calendar
+          headers:
+            Cache-Control: {schema: {type: string}}
+          content:
+            text/calendar:
+              schema: {type: string}
+  /api/v1/events:
+    get:
+      tags: [Events]
+      summary: List events (audience-filtered)
+      security: [{bearerAuth: []}]
+      parameters:
+        - {in: query, name: from, schema: {type: string, format: date}}
+        - {in: query, name: to, schema: {type: string, format: date}}
+        - {in: query, name: category, schema: {type: string}}
+        - {in: query, name: status, schema: {$ref: '#/components/schemas/EventStatus'}}
+        - {in: query, name: published, schema: {type: boolean}, description: Staff+ only}
+        - {in: query, name: type, schema: {$ref: '#/components/schemas/EventType'}}
+        - {in: query, name: ownerId, schema: {type: string}}
+        - {in: query, name: sort, schema: {type: string, default: date, pattern: '^-?date$'}}
+      responses:
+        '200':
+          description: Events
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Event'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+    post:
+      tags: [Events]
+      summary: Create event (technical, board or admin)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/EventCreate'}
+      responses:
+        '201':
+          description: Created
+          headers: {Location: {schema: {type: string}}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Event'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/events/export:
+    get:
+      tags: [Events]
+      summary: Export events as JSON or ICS (members visibility)
+      security: [{bearerAuth: []}]
+      parameters:
+        - {in: query, name: from, schema: {type: string, format: date}}
+        - {in: query, name: to, schema: {type: string, format: date}}
+        - {in: query, name: format, schema: {type: string, enum: [json, ics], default: json}}
+      responses:
+        '200':
+          description: Export bytes
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/events/{id}:
+    parameters: [{$ref: '#/components/parameters/EventId'}]
+    get:
+      tags: [Events]
+      summary: Event detail (audience-filtered)
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Event
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Event'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      tags: [Events]
+      summary: Merge patch event (technical, board or admin)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/EventPatch'}
+      responses:
+        '200':
+          description: Updated event
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Event'}
+        '409': {description: Version conflict}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+    delete:
+      tags: [Events]
+      summary: Delete event (technical, board or admin)
+      security: [{bearerAuth: []}]
+      responses:
+        '204': {description: Deleted}
+        '409': {description: Linked documents (in_use)}
+  /api/v1/events/{id}/image:
+    parameters: [{$ref: '#/components/parameters/EventId'}]
+    put:
+      tags: [Events]
+      summary: Upload event image
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: {type: object, required: [file], properties: {file: {type: string, format: binary}}}
+      responses:
+        '200':
+          description: Image file ref
+          content: {application/json: {schema: {$ref: '#/components/schemas/FileRef'}}}
+        '429': {$ref: '#/components/responses/RateLimited'}
+    delete:
+      tags: [Events]
+      summary: Remove event image
+      security: [{bearerAuth: []}]
+      responses:
+        '204': {description: Removed}
+  /api/v1/events/{id}/gallery:
+    parameters: [{$ref: '#/components/parameters/EventId'}]
+    post:
+      tags: [Events]
+      summary: Upload gallery images (max 50 total)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file: {type: string, format: binary}
+      responses:
+        '201':
+          description: Uploaded files
+          content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/FileRef'}}}}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+  /api/v1/events/{id}/gallery/{fileId}:
+    parameters:
+      - {$ref: '#/components/parameters/EventId'}
+      - {in: path, name: fileId, required: true, schema: {type: string}}
+    delete:
+      tags: [Events]
+      summary: Remove a gallery image
+      security: [{bearerAuth: []}]
+      responses:
+        '204': {description: Removed}
   /api/v1/users:
     get:
       summary: Staff directory (technical) or full records (board and admin)
@@ -753,6 +947,7 @@ paths:
 components:
   parameters:
     MemberId: {in: path, name: id, required: true, schema: {type: string}}
+    EventId: {in: path, name: id, required: true, schema: {type: string}}
   securitySchemes:
     bearerAuth:
       type: http
@@ -943,6 +1138,86 @@ components:
         youtube:
           type: ["string", "null"]
 
+    EventType:
+      type: string
+      enum: [assaig, actuacio, altre]
+    EventCategory:
+      type: string
+      enum: [actuacio, taller, diada, trobada, assaig, reunio, termini, altre]
+    EventStatus:
+      type: string
+      enum: [planned, confirmed, done, cancelled]
+    DressCode:
+      type: string
+      enum: [full, shirt, casual, none]
+    EventPublic:
+      type: object
+      required: [id, name, date, type, category, status]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        date: {type: string, format: date-time}
+        endDate: {type: ["string", "null"], format: date-time}
+        allDay: {type: boolean, default: false}
+        type: {$ref: '#/components/schemas/EventType'}
+        category: {$ref: '#/components/schemas/EventCategory'}
+        status: {$ref: '#/components/schemas/EventStatus'}
+        description: {type: ["string", "null"]}
+        image: {$ref: '#/components/schemas/FileRef'}
+        gallery: {type: array, items: {$ref: '#/components/schemas/FileRef'}}
+        link: {type: ["string", "null"]}
+        location: {$ref: '#/components/schemas/GeoPoint'}
+        locationName: {type: ["string", "null"]}
+        address: {type: ["string", "null"]}
+        figureIds: {type: array, items: {type: string}}
+        groupIds: {type: array, items: {type: string}}
+    EventCreate:
+      type: object
+      required: [name, date, category]
+      properties:
+        name: {type: string}
+        date: {type: string, format: date-time}
+        endDate: {type: ["string", "null"], format: date-time}
+        allDay: {type: boolean, default: false}
+        category: {$ref: '#/components/schemas/EventCategory'}
+        status: {$ref: '#/components/schemas/EventStatus'}
+        published: {type: boolean, default: false}
+        description: {type: ["string", "null"]}
+        link: {type: ["string", "null"]}
+        location: {$ref: '#/components/schemas/GeoPoint'}
+        locationName: {type: ["string", "null"]}
+        address: {type: ["string", "null"]}
+        figureIds: {type: array, items: {type: string}}
+        groupIds: {type: array, items: {type: string}}
+        meetingTime: {type: ["string", "null"], format: date-time}
+        meetingPoint: {type: ["string", "null"]}
+        dressCode: {$ref: '#/components/schemas/DressCode'}
+        ownerId: {type: ["string", "null"]}
+        attendanceOpen: {type: boolean, default: false}
+        notes: {type: ["string", "null"]}
+    EventPatch:
+      allOf:
+        - type: object
+          required: [version]
+          properties:
+            version: {type: integer}
+        - $ref: '#/components/schemas/EventCreate'
+    Event:
+      allOf:
+        - $ref: '#/components/schemas/EventCreate'
+        - type: object
+          required: [id, type, version, createdAt, updatedAt]
+          properties:
+            id: {type: string}
+            type: {$ref: '#/components/schemas/EventType'}
+            image: {$ref: '#/components/schemas/FileRef'}
+            gallery: {type: array, items: {$ref: '#/components/schemas/FileRef'}}
+            contractId: {type: ["string", "null"]}
+            documentIds: {type: array, items: {type: string}}
+            attendanceSummary: {$ref: '#/components/schemas/AttendanceSummary'}
+            version: {type: integer}
+            createdAt: {type: string, format: date-time}
+            updatedAt: {type: string, format: date-time}
     AttendanceSummary:
       type: object
       properties:
