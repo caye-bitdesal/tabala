@@ -135,10 +135,20 @@ object ShellNavigationPolicy {
         visibleSections(permissions).map { it.toShellTab() }
 
     private val memberPath = Regex("${ShellRoutes.MEMBERS}/([A-Za-z0-9_-]+)")
+    private val eventPath = Regex("${ShellRoutes.CALENDAR}/([A-Za-z0-9_-]+)")
 
-    fun memberId(route: String): String? = memberPath.matchEntire(route)?.groupValues?.get(1)
+    fun memberId(route: String): String? = memberPath.matchEntire(normalizePath(route))?.groupValues?.get(1)
 
-    fun sectionPath(route: String): String = if (memberId(route) != null) ShellRoutes.MEMBERS else route
+    fun eventId(route: String): String? = eventPath.matchEntire(normalizePath(route))?.groupValues?.get(1)
+
+    fun sectionPath(route: String): String {
+        val normalized = normalizePath(route)
+        return when {
+            memberId(normalized) != null -> ShellRoutes.MEMBERS
+            eventId(normalized) != null -> ShellRoutes.CALENDAR
+            else -> normalized
+        }
+    }
 
     fun canAccessRoute(route: String, permissions: Collection<String>): Boolean {
         val normalized = normalizePath(route)
