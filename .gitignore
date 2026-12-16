@@ -52,6 +52,7 @@ local.properties
 *.iml
 *.iws
 /out/
+.idea/
 
 # User-specific configurations
 .idea/libraries/
@@ -82,3 +83,13 @@ local.properties
 
 ### Scratch
 .scratch
+
+### local environment values
+.env.local
+server/.env.local
+
+### local db
+data/*.db
+
+### AGENTS
+.agents/

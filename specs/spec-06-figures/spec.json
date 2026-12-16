@@ -132,7 +132,7 @@
     {
       "title": "Visual grid editor UX (§7.4)",
       "description": "Editor displays level tabs `Piso z` (`0 = Pinya/terra`, `1..levels`), a zoomable/pannable grid centered on `(0,0)` with coordinates `x,y ∈ -20..20`, and a side/bottom inspector.",
-      "behavior": "Supports both drag-and-drop and click/tap-to-place so it stays usable on mobile touch screens (≥360 px). Selecting a member who is already assigned to another cell in the same figure displays a clear Valencian warning and offers to move them from the previous cell."
+      "behavior": "Supports both drag-and-drop and click/tap-to-place so it stays usable on mobile touch screens (≥360 px). Selecting a member who is already assigned to another cell in the same figure displays a warning in the active language (§7.5) and offers to move them from the previous cell."
     }
   ],
   "endpoints": [

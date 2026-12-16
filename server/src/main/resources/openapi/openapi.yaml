@@ -1,0 +1,1237 @@
+openapi: 3.1.0
+info:
+  title: Tabala API (Muixeranga d'Elx)
+  version: 1.0.0
+  description: >-
+    REST API for Muixeranga d'Elx colla operations (Tabala backend).
+    Authentication uses Google Sign-In ID tokens exchanged for short-lived HS256
+    JWT access tokens (15 min) and rotating opaque refresh tokens (30 days).
+    Every subsequent feature slice expands this contract in the same PR,
+    enforced by `OpenApiRouteSyncTest`.
+
+servers:
+  - url: https://api.muixerangadelx.com
+    description: Production API
+  - url: http://localhost:8080
+    description: Local development server
+
+tags:
+  - name: Health
+    description: Service liveness and database readiness probe.
+  - name: Public
+    description: Unauthenticated public API namespace (open GET CORS).
+  - name: Auth
+    description: Google Sign-In exchange, token rotation, and session revocation.
+  - name: Me
+    description: Authenticated user self-profile, sessions, and avatar management.
+  - name: Files
+    description: Stored media and document downloads with dynamic RGPD visibility.
+
+paths:
+  /api/health:
+    get:
+      tags: [Health]
+      operationId: getHealth
+      summary: Service and database health check
+      description: >-
+        Public health probe outside `/api/v1`. Executes `SELECT 1` against
+        SQLite and returns `200` when healthy or `503` if the database is
+        unavailable.
+      responses:
+        "200":
+          description: Service and database are healthy.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+              example:
+                status: ok
+                version: 1.0.0
+                db: ok
+        "503":
+          description: Database connectivity check failed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+              example:
+                status: error
+                version: 1.0.0
+                db: error
+
+  /api/v1/public:
+    get:
+      tags: [Public]
+      operationId: getPublicRoot
+      summary: Public API namespace probe
+      description: >-
+        Unauthenticated public route root with open `GET` CORS
+        (`Access-Control-Allow-Origin: *`, no credentials).
+      responses:
+        "204":
+          description: Public namespace is available.
+
+  /api/v1/auth/config:
+    get:
+      tags: [Auth]
+      operationId: getAuthConfig
+      summary: Get public Google Sign-In client configuration
+      description: >-
+        Returns the public Google OAuth client ID so web and native clients can
+        initialize Google Sign-In without hardcoding build-time configuration.
+      responses:
+        "200":
+          description: Public authentication configuration.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthConfigResponse"
+
+  /api/v1/auth/google:
+    post:
+      tags: [Auth]
+      operationId: signInWithGoogle
+      summary: Exchange a Google ID token for a Tabala session
+      description: >-
+        Verifies a Google OpenID Connect ID token against Google's JWKS, links
+        or resolves an invited/active account, creates a refresh session, and
+        returns a 15-minute HS256 access token. For `client: "web"`, the refresh
+        token is set in an `HttpOnly; SameSite=Strict` cookie (`mux_refresh`)
+        and omitted from the JSON body. For `client: "native"`, the refresh
+        token is returned in the JSON body.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GoogleAuthRequest"
+      responses:
+        "200":
+          description: Authenticated session issued.
+          headers:
+            Set-Cookie:
+              description: >-
+                Present when `client` is `"web"`: sets `mux_refresh` (`HttpOnly`,
+                `SameSite=Strict`, `Path=/api/v1/auth`, `Secure` on HTTPS).
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthTokenResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          description: Google ID token is invalid, expired, has wrong audience/issuer, or unverified email (`invalid_google_token`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "403":
+          description: Origin not allowed (`forbidden`), email not invited (`not_invited`), or account disabled (`account_disabled`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
+  /api/v1/auth/refresh:
+    post:
+      tags: [Auth]
+      operationId: refreshSession
+      summary: Rotate refresh token and issue a new access token
+      description: >-
+        Rotates an active refresh token and issues a fresh 15-minute JWT.
+        Web clients authenticate via the `mux_refresh` cookie (cookie mode);
+        native clients pass `{ "refreshToken": "..." }` in the JSON body.
+        Reusing an already-rotated token revokes the entire session.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefreshRequest"
+      responses:
+        "200":
+          description: Session rotated and new access token issued.
+          headers:
+            Set-Cookie:
+              description: Present in web cookie mode with the newly rotated `mux_refresh` cookie.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthTokenResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          description: Missing, invalid, expired, or revoked refresh token (`unauthenticated` or `session_revoked`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "403":
+          description: Origin not allowed (`forbidden`) or account disabled (`account_disabled`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
+  /api/v1/auth/logout:
+    post:
+      tags: [Auth]
+      operationId: logoutSession
+      summary: Revoke the current session
+      description: >-
+        Idempotently revokes the caller's session using either the `Authorization`
+        Bearer JWT, the `mux_refresh` cookie, or an optional JSON `RefreshRequest`
+        body, and clears the `mux_refresh` cookie. Allowed even before
+        `consent.dataProcessing` is accepted.
+      security:
+        - {}
+        - bearerAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefreshRequest"
+      responses:
+        "204":
+          description: Session revoked (or already inactive) and refresh cookie cleared.
+          headers:
+            Set-Cookie:
+              description: Clears the `mux_refresh` cookie (`Max-Age=0`).
+              schema:
+                type: string
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/v1/auth/logout-all:
+    post:
+      tags: [Auth]
+      operationId: logoutAllSessions
+      summary: Revoke all active sessions for the signed-in user
+      description: >-
+        Revokes every active session belonging to the authenticated user and
+        clears the `mux_refresh` cookie. Allowed even before
+        `consent.dataProcessing` is accepted.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: All sessions revoked and refresh cookie cleared.
+          headers:
+            Set-Cookie:
+              description: Clears the `mux_refresh` cookie (`Max-Age=0`).
+              schema:
+                type: string
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/v1/me:
+    get:
+      tags: [Me]
+      operationId: getMe
+      summary: Get current user profile and effective permissions
+      description: >-
+        Returns the signed-in user's full self profile (`UserSelf`) together with
+        the server-computed list of effective permissions for their role. Allowed
+        before `consent.dataProcessing` is accepted so clients can complete
+        first-login onboarding.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Current user profile and permissions.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MeResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      tags: [Me]
+      operationId: patchMe
+      summary: Update editable self-profile fields and RGPD consents
+      description: >-
+        Applies a JSON Merge Patch (RFC 7386) to the signed-in user's
+        self-editable fields (`nickname`, `phoneNumber`, `aboutMe`, `address`,
+        `emergencyContact`, `sizes`, `preferredLocale`, `consent`). Requires the
+        current optimistic-concurrency `version`. Sending any staff/board-only
+        field returns `403 field_not_editable`. Once `consent.dataProcessing` is
+        `true`, it cannot be revoked via this endpoint (`422 validation_failed`).
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserPatchMe"
+      responses:
+        "200":
+          description: Updated self profile.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserSelf"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: One or more non-editable fields were included (`field_not_editable`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Optimistic concurrency conflict (`version_conflict`); `error.current` holds the latest `UserSelf`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+
+  /api/v1/me/export:
+    get:
+      tags: [Me]
+      operationId: exportMyData
+      summary: Export all personal data for the signed-in user (RGPD)
+      description: >-
+        Returns a structured JSON export (`formatVersion: 1`) containing the
+        signed-in user's self-visible profile (including `notes`,
+        `emergencyContact`, `isMinor`, and `guardians` when minor), `positions`,
+        own `attendance`, own `documents` metadata (`user_id = me`), and active
+        `sessions`. Never exposes `google_identities`, refresh token hashes, or
+        board-only fields. Allowed before `consent.dataProcessing` is accepted.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Personal data export JSON attachment.
+          headers:
+            Content-Disposition:
+              description: '`attachment; filename="muixeranga-dades-YYYY-MM-DD.json"`'
+              schema:
+                type: string
+            Cache-Control:
+              description: Always `private, no-store`.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MeExportResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/me/sessions:
+    get:
+      tags: [Me]
+      operationId: listMySessions
+      summary: List active sessions for the signed-in user
+      description: >-
+        Returns active non-expired sessions for the authenticated user, marking
+        the caller's current session with `current: true`. Allowed before
+        `consent.dataProcessing` is accepted.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Active sessions list.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SessionSummary"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/me/sessions/{id}:
+    delete:
+      tags: [Me]
+      operationId: revokeMySession
+      summary: Revoke one of the signed-in user's sessions
+      description: >-
+        Revokes the specified session owned by the authenticated user. Returns
+        `404` if the session does not exist or belongs to another user. Allowed
+        before `consent.dataProcessing` is accepted.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Session identifier.
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Session revoked.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/me/avatar:
+    put:
+      tags: [Me]
+      operationId: uploadMyAvatar
+      summary: Upload or replace the signed-in user's avatar
+      description: >-
+        Accepts a `multipart/form-data` upload containing a `file` part
+        (JPEG, PNG, or WebP verified by magic bytes; max 5 MB and 64 MP).
+        Resizes the main image to at most 2000 px and creates a 400 px
+        thumbnail. Requires `consent.dataProcessing = true`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: Avatar image file (JPEG, PNG, or WebP; max 5 MB).
+      responses:
+        "200":
+          description: Stored avatar reference.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FileRef"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Privacy consent not yet accepted (`consent_required`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "413":
+          description: File exceeds 5 MB or image dimensions exceed 64 MP (`file_too_large`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "415":
+          description: Unsupported media type after magic-byte inspection (`unsupported_media_type`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+    delete:
+      tags: [Me]
+      operationId: deleteMyAvatar
+      summary: Delete the signed-in user's avatar
+      description: >-
+        Clears the signed-in user's avatar and removes the underlying image and
+        thumbnail blobs from disk. Requires `consent.dataProcessing = true`.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Avatar deleted.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Privacy consent not yet accepted (`consent_required`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+
+  /api/v1/files/{id}/{filename}:
+    get:
+      tags: [Files]
+      operationId: downloadFile
+      summary: Download a stored file
+      description: >-
+        Serves a stored image or document after evaluating dynamic owner-based
+        RGPD visibility (`FileAccessPolicy`). Public files are served
+        anonymously with immutable caching (`Cache-Control: public,
+        max-age=31536000, immutable`). Protected files require a valid Bearer JWT
+        with appropriate role/ownership and respond with `Cache-Control:
+        private, no-store` (and `Content-Disposition: attachment` for
+        documents). Unauthorized or forbidden requests return `404` to avoid
+        leaking file existence.
+      security:
+        - {}
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Stored file identifier.
+          schema:
+            type: string
+        - name: filename
+          in: path
+          required: true
+          description: Display filename segment.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Raw file stream.
+          headers:
+            X-Content-Type-Options:
+              description: Always `nosniff`.
+              schema:
+                type: string
+            Cache-Control:
+              description: Immutable public cache for public files; `private, no-store` for protected files.
+              schema:
+                type: string
+            Content-Disposition:
+              description: "`inline` for images; `attachment` with sanitized filename for documents."
+              schema:
+                type: string
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/files/{id}/thumb/{filename}:
+    get:
+      tags: [Files]
+      operationId: downloadFileThumbnail
+      summary: Download a 400 px image thumbnail
+      description: >-
+        Serves the generated 400 px thumbnail for a stored image using the exact
+        same `FileAccessPolicy` visibility rules as `/api/v1/files/{id}/{filename}`.
+        Returns `404` for non-image files or when access is denied.
+      security:
+        - {}
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Stored file identifier.
+          schema:
+            type: string
+        - name: filename
+          in: path
+          required: true
+          description: Display filename segment.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Image thumbnail stream.
+          headers:
+            X-Content-Type-Options:
+              description: Always `nosniff`.
+              schema:
+                type: string
+            Cache-Control:
+              description: Immutable public cache for public files; `private, no-store` for protected files.
+              schema:
+                type: string
+            Content-Disposition:
+              description: Inline disposition with sanitized filename.
+              schema:
+                type: string
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: >-
+        Short-lived HS256 JWT access token (15 min TTL) issued by
+        `POST /api/v1/auth/google` or `POST /api/v1/auth/refresh`.
+
+  responses:
+    BadRequest:
+      description: Malformed request or invalid JSON (`bad_request`, `invalid_json`, `invalid_parameter`).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiErrorResponse"
+    Unauthorized:
+      description: Missing, invalid, expired, or revoked access token (`unauthenticated`, `session_revoked`).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiErrorResponse"
+    Forbidden:
+      description: Caller lacks permission or request origin is not allowed (`forbidden`).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiErrorResponse"
+    NotFound:
+      description: Resource does not exist or is not visible to the caller (`not_found`).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiErrorResponse"
+    ValidationFailed:
+      description: One or more request fields failed validation (`validation_failed`).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiErrorResponse"
+    RateLimited:
+      description: Too many requests (`rate_limited`).
+      headers:
+        Retry-After:
+          description: Number of seconds to wait before retrying.
+          schema:
+            type: integer
+            minimum: 1
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiErrorResponse"
+
+  schemas:
+    HealthResponse:
+      type: object
+      required: [status, version, db]
+      properties:
+        status:
+          type: string
+          enum: [ok, error]
+        version:
+          type: string
+        db:
+          type: string
+          enum: [ok, error]
+
+    ApiErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          $ref: "#/components/schemas/ApiErrorDetail"
+
+    ApiErrorDetail:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          description: Stable machine-readable error code.
+          enum:
+            - bad_request
+            - invalid_json
+            - invalid_parameter
+            - unauthenticated
+            - invalid_google_token
+            - session_revoked
+            - forbidden
+            - not_invited
+            - account_disabled
+            - field_not_editable
+            - consent_required
+            - not_found
+            - version_conflict
+            - duplicate
+            - in_use
+            - already_exists
+            - file_too_large
+            - unsupported_media_type
+            - validation_failed
+            - rate_limited
+            - internal_error
+        message:
+          type: string
+          description: Human-readable message suitable for display to end users.
+        fields:
+          type: ["object", "null"]
+          additionalProperties:
+            type: string
+          description: Optional map of field names to validation or editability error codes.
+        current:
+          description: Optional latest resource snapshot returned on `409 version_conflict`.
+
+    PagedResponse:
+      type: object
+      description: Standard pagination envelope returned by collection endpoints.
+      required: [items, page, perPage, totalItems, totalPages]
+      properties:
+        items:
+          type: array
+          items: {}
+        page:
+          type: integer
+          minimum: 1
+        perPage:
+          type: integer
+          minimum: 1
+          maximum: 200
+        totalItems:
+          type: integer
+          minimum: 0
+        totalPages:
+          type: integer
+          minimum: 0
+
+    FileRef:
+      type: object
+      required: [id, url, contentType, size]
+      properties:
+        id:
+          type: string
+        url:
+          type: string
+          format: uri
+        thumbUrl:
+          type: ["string", "null"]
+          format: uri
+        contentType:
+          type: string
+        size:
+          type: integer
+          format: int64
+          minimum: 0
+
+    GeoPoint:
+      type: object
+      required: [latitude, longitude]
+      properties:
+        latitude:
+          type: number
+          format: double
+        longitude:
+          type: number
+          format: double
+
+    PostalAddress:
+      type: object
+      properties:
+        street:
+          type: ["string", "null"]
+        postalCode:
+          type: ["string", "null"]
+        city:
+          type: ["string", "null"]
+        province:
+          type: ["string", "null"]
+
+    SocialLinks:
+      type: object
+      properties:
+        instagram:
+          type: ["string", "null"]
+        facebook:
+          type: ["string", "null"]
+        x:
+          type: ["string", "null"]
+        youtube:
+          type: ["string", "null"]
+
+    AttendanceSummary:
+      type: object
+      properties:
+        yes:
+          type: integer
+          default: 0
+        "no":
+          type: integer
+          default: 0
+        maybe:
+          type: integer
+          default: 0
+        attended:
+          type: integer
+          default: 0
+        absent:
+          type: integer
+          default: 0
+
+    AuthClientType:
+      type: string
+      enum: [web, native]
+
+    AuthConfigResponse:
+      type: object
+      required: [googleClientId]
+      properties:
+        googleClientId:
+          type: string
+
+    GoogleAuthRequest:
+      type: object
+      required: [idToken, client]
+      properties:
+        idToken:
+          type: string
+          description: Google OpenID Connect ID token.
+        client:
+          $ref: "#/components/schemas/AuthClientType"
+        nonce:
+          type: ["string", "null"]
+          description: Optional OIDC nonce expected in the ID token when using web GIS.
+        deviceName:
+          type: ["string", "null"]
+          description: Optional human-readable device label stored on the session.
+
+    RefreshRequest:
+      type: object
+      properties:
+        refreshToken:
+          type: ["string", "null"]
+          description: Opaque refresh token for native clients (web clients use the `mux_refresh` cookie).
+
+    AuthTokenResponse:
+      type: object
+      required: [accessToken, expiresIn, user]
+      properties:
+        accessToken:
+          type: string
+          description: Signed HS256 JWT access token.
+        expiresIn:
+          type: integer
+          format: int64
+          description: Access token lifetime in seconds (900).
+        user:
+          $ref: "#/components/schemas/UserSelf"
+        refreshToken:
+          type: ["string", "null"]
+          description: Present for `native` clients; omitted/null for `web` clients using cookies.
+
+    MeResponse:
+      type: object
+      required: [user, permissions]
+      properties:
+        user:
+          $ref: "#/components/schemas/UserSelf"
+        permissions:
+          type: array
+          items:
+            type: string
+          description: Sorted list of effective `resource:action` permission strings for the user's role.
+
+    SessionSummary:
+      type: object
+      required: [id, clientType, createdAt, lastUsedAt, expiresAt]
+      properties:
+        id:
+          type: string
+        clientType:
+          $ref: "#/components/schemas/AuthClientType"
+        userAgent:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+        lastUsedAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        current:
+          type: boolean
+          default: false
+
+    AccountRole:
+      type: string
+      enum: [member, technical, board, admin]
+
+    AccountStatus:
+      type: string
+      enum: [invited, active, disabled]
+
+    MemberStatus:
+      type: string
+      enum: [active, inactive, on_leave, deleted]
+
+    MembershipType:
+      type: string
+      enum: [member, collaborator, honorary]
+
+    Relationship:
+      type: string
+      enum: [mother, father, legal_guardian, partner, sibling, grandparent, friend, other]
+
+    ShirtSize:
+      type: string
+      enum: [xs, s, m, l, xl, xxl, xxxl, kids_4, kids_6, kids_8, kids_10, kids_12, kids_14]
+
+    PreferredLocale:
+      type: string
+      enum: [ca, es, en]
+
+    UserSizes:
+      type: object
+      properties:
+        shirt:
+          anyOf:
+            - $ref: "#/components/schemas/ShirtSize"
+            - type: "null"
+        trousers:
+          type: ["string", "null"]
+
+    EmergencyContact:
+      type: object
+      properties:
+        name:
+          type: ["string", "null"]
+        relationship:
+          anyOf:
+            - $ref: "#/components/schemas/Relationship"
+            - type: "null"
+        phone:
+          type: ["string", "null"]
+
+    UserConsent:
+      type: object
+      properties:
+        dataProcessing:
+          type: boolean
+          default: false
+        publicProfile:
+          type: boolean
+          default: false
+        imageRights:
+          type: boolean
+          default: false
+        whatsapp:
+          type: boolean
+          default: false
+        signedAt:
+          type: ["string", "null"]
+          format: date-time
+        signedBy:
+          type: ["string", "null"]
+
+    UserConsentPatch:
+      type: object
+      description: JSON Merge Patch object for user RGPD consents.
+      properties:
+        dataProcessing:
+          type: ["boolean", "null"]
+        publicProfile:
+          type: ["boolean", "null"]
+        imageRights:
+          type: ["boolean", "null"]
+        whatsapp:
+          type: ["boolean", "null"]
+        signedAt:
+          type: ["string", "null"]
+          format: date-time
+        signedBy:
+          type: ["string", "null"]
+
+    UserAccount:
+      type: object
+      required: [role, loginEmail, status]
+      properties:
+        role:
+          $ref: "#/components/schemas/AccountRole"
+        loginEmail:
+          type: string
+          format: email
+        status:
+          $ref: "#/components/schemas/AccountStatus"
+        invitedAt:
+          type: ["string", "null"]
+          format: date-time
+        lastLoginAt:
+          type: ["string", "null"]
+          format: date-time
+        googleLinked:
+          type: boolean
+          default: false
+
+    UserGuardian:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+        relationship:
+          anyOf:
+            - $ref: "#/components/schemas/Relationship"
+            - type: "null"
+        phone:
+          type: ["string", "null"]
+        email:
+          type: ["string", "null"]
+          format: email
+        userId:
+          type: ["string", "null"]
+
+    OrgRoleSummary:
+      type: object
+      required: [orgRoleId, name, areaId, areaName]
+      properties:
+        orgRoleId:
+          type: string
+        name:
+          type: string
+        areaId:
+          type: string
+        areaName:
+          type: string
+
+    UserPositionSummary:
+      type: object
+      required: [positionId, figureId, positionTypeId]
+      properties:
+        positionId:
+          type: string
+        figureId:
+          type: string
+        positionTypeId:
+          type: string
+
+    UserSelf:
+      type: object
+      required: [id, name, status, version, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        lastNames:
+          type: ["string", "null"]
+        nickname:
+          type: ["string", "null"]
+        isMinor:
+          type: boolean
+          default: false
+        email:
+          type: ["string", "null"]
+          format: email
+        phoneNumber:
+          type: ["string", "null"]
+        address:
+          anyOf:
+            - $ref: "#/components/schemas/PostalAddress"
+            - type: "null"
+        aboutMe:
+          type: ["string", "null"]
+        avatar:
+          anyOf:
+            - $ref: "#/components/schemas/FileRef"
+            - type: "null"
+        status:
+          $ref: "#/components/schemas/MemberStatus"
+        membershipType:
+          anyOf:
+            - $ref: "#/components/schemas/MembershipType"
+            - type: "null"
+        joinedAt:
+          type: ["string", "null"]
+          format: date
+        heightCm:
+          type: ["integer", "null"]
+        sizes:
+          anyOf:
+            - $ref: "#/components/schemas/UserSizes"
+            - type: "null"
+        preferredLocale:
+          $ref: "#/components/schemas/PreferredLocale"
+        emergencyContact:
+          anyOf:
+            - $ref: "#/components/schemas/EmergencyContact"
+            - type: "null"
+        guardians:
+          type: array
+          items:
+            $ref: "#/components/schemas/UserGuardian"
+        consent:
+          $ref: "#/components/schemas/UserConsent"
+        account:
+          anyOf:
+            - $ref: "#/components/schemas/UserAccount"
+            - type: "null"
+        notes:
+          type: ["string", "null"]
+        groupId:
+          type: ["string", "null"]
+        orgRoles:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrgRoleSummary"
+        positions:
+          type: array
+          items:
+            $ref: "#/components/schemas/UserPositionSummary"
+        version:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    UserPatchMe:
+      type: object
+      description: JSON Merge Patch payload for self-editable profile fields.
+      required: [version]
+      properties:
+        version:
+          type: integer
+          description: Current optimistic-concurrency version of the user record.
+        nickname:
+          type: ["string", "null"]
+        phoneNumber:
+          type: ["string", "null"]
+        aboutMe:
+          type: ["string", "null"]
+        address:
+          anyOf:
+            - $ref: "#/components/schemas/PostalAddress"
+            - type: "null"
+        emergencyContact:
+          anyOf:
+            - $ref: "#/components/schemas/EmergencyContact"
+            - type: "null"
+        sizes:
+          anyOf:
+            - $ref: "#/components/schemas/UserSizes"
+            - type: "null"
+        preferredLocale:
+          anyOf:
+            - $ref: "#/components/schemas/PreferredLocale"
+            - type: "null"
+        consent:
+          anyOf:
+            - $ref: "#/components/schemas/UserConsentPatch"
+            - type: "null"
+
+    DocumentKind:
+      type: string
+      enum: [minutes, invoice, contract, grant, statutes, insurance, consent, other]
+
+    AttendanceStatus:
+      type: string
+      enum: ["yes", "no", "maybe", "attended", "absent"]
+
+    OrgRoleHolder:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        lastNames:
+          type: ["string", "null"]
+        nickname:
+          type: ["string", "null"]
+        avatar:
+          anyOf:
+            - $ref: "#/components/schemas/FileRef"
+            - type: "null"
+
+    Attendance:
+      type: object
+      required: [id, eventId, userId, status, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+        eventId:
+          type: string
+        userId:
+          type: string
+        status:
+          $ref: "#/components/schemas/AttendanceStatus"
+        comment:
+          type: ["string", "null"]
+        answeredAt:
+          type: ["string", "null"]
+          format: date-time
+        user:
+          anyOf:
+            - $ref: "#/components/schemas/OrgRoleHolder"
+            - type: "null"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    DocumentSummary:
+      type: object
+      required: [id, title, kind, file, createdAt]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        kind:
+          $ref: "#/components/schemas/DocumentKind"
+        date:
+          type: ["string", "null"]
+          format: date
+        file:
+          $ref: "#/components/schemas/FileRef"
+        notes:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+
+    MeExportResponse:
+      type: object
+      required: [exportedAt, formatVersion, user, positions, attendance, documents, sessions]
+      properties:
+        exportedAt:
+          type: string
+          format: date-time
+        formatVersion:
+          type: integer
+          const: 1
+        user:
+          $ref: "#/components/schemas/UserSelf"
+        positions:
+          type: array
+          items:
+            $ref: "#/components/schemas/UserPositionSummary"
+        attendance:
+          type: array
+          items:
+            $ref: "#/components/schemas/Attendance"
+        documents:
+          type: array
+          items:
+            $ref: "#/components/schemas/DocumentSummary"
+        sessions:
+          type: array
+          items:
+            $ref: "#/components/schemas/SessionSummary"

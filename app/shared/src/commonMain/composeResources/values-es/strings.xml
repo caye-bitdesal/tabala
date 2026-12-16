@@ -1,0 +1,151 @@
+<resources>
+    <string name="app_name">Muixeranga d'Elx</string>
+    <string name="app_subtitle">Gestión</string>
+    <string name="section_kicker">GESTIÓN INTERNA</string>
+
+    <string name="nav_org_chart">Organigrama</string>
+    <string name="nav_calendar">Calendario</string>
+    <string name="nav_contracts">Contrataciones</string>
+    <string name="nav_inventory">Inventario</string>
+    <string name="nav_members">Miembros</string>
+    <string name="nav_figures">Figuras</string>
+    <string name="nav_documents">Documentos</string>
+    <string name="nav_config">Configuración</string>
+    <string name="nav_more">Más</string>
+
+    <string name="language">Idioma</string>
+    <string name="language_sync_failed">No se ha podido guardar el idioma en tu cuenta.</string>
+    <string name="error_generic">No se ha podido completar la acción. Inténtalo de nuevo.</string>
+    <string name="error_invalid_request">Revisa los datos introducidos.</string>
+    <string name="error_forbidden">No tienes permiso para realizar esta acción.</string>
+    <string name="error_session">La sesión ha caducado. Vuelve a iniciar sesión.</string>
+    <string name="error_not_found">No se ha encontrado el elemento.</string>
+    <string name="error_rate_limited">Demasiados intentos. Inténtalo más tarde.</string>
+    <string name="error_duplicate">Este elemento ya existe.</string>
+    <string name="error_in_use">Este elemento está en uso.</string>
+    <string name="error_file_size">El archivo es demasiado grande.</string>
+    <string name="error_file_type">Formato de archivo no admitido.</string>
+
+    <string name="user_menu_profile">Mi perfil</string>
+    <string name="user_menu_sessions">Sesiones abiertas</string>
+    <string name="user_menu_my_data">Mis datos</string>
+    <string name="user_menu_logout">Cerrar sesión</string>
+
+    <string name="login_title">Muixeranga d'Elx</string>
+    <string name="login_subtitle">Gestión interna de la Muixeranga d'Elx</string>
+    <string name="login_checking_session">Comprobando sesión…</string>
+    <string name="login_signing_in">Iniciando sesión…</string>
+    <string name="login_not_invited">Esta cuenta de Google (%1$s) no tiene acceso. Pide a la junta que te dé de alta con este correo.</string>
+    <string name="login_not_invited_no_email">Esta cuenta de Google no tiene acceso. Pide a la junta que te dé de alta con este correo.</string>
+    <string name="login_try_another_account">Prueba con otra cuenta</string>
+    <string name="login_account_disabled">Esta cuenta está desactivada. Habla con la junta.</string>
+    <string name="login_invalid_google_token">No se ha podido validar la cuenta de Google. Inténtalo de nuevo.</string>
+    <string name="login_network_error">No se ha podido conectar con el servidor. Comprueba tu conexión e inténtalo de nuevo.</string>
+    <string name="login_generic_error">No se ha podido iniciar sesión. Inténtalo de nuevo.</string>
+    <string name="login_config_error">No se ha podido cargar el acceso con Google. Inténtalo de nuevo.</string>
+    <string name="login_fallback_hint">Inicia sesión con tu cuenta de Google autorizada por la junta.</string>
+
+    <string name="action_cancel">Cancelar</string>
+    <string name="action_save">GUARDAR</string>
+    <string name="action_retry">Reintentar</string>
+    <string name="action_reload">Recargar</string>
+    <string name="action_close">Cerrar</string>
+    <string name="action_confirm">Confirmar</string>
+
+    <string name="version_conflict_title">Conflicto de versión</string>
+    <string name="version_conflict_message">Alguien ha modificado este elemento mientras lo editabas.</string>
+
+    <string name="placeholder_coming_soon">Esta sección estará disponible próximamente.</string>
+    <string name="placeholder_profile_subtitle">Aquí podrás revisar y editar tus datos personales y consentimientos.</string>
+    <string name="placeholder_consent_title">Configuración inicial y consentimiento RGPD</string>
+    <string name="placeholder_consent_subtitle">Debes aceptar el tratamiento de datos antes de acceder a la gestión interna.</string>
+
+    <string name="sessions_title">Sesiones abiertas</string>
+    <string name="sessions_subtitle">Consulta y cierra los dispositivos con sesión activa en tu cuenta.</string>
+    <string name="sessions_current_badge">Sesión actual</string>
+    <string name="sessions_revoke">Cerrar sesión</string>
+    <string name="sessions_logout_all">Cerrar todas las sesiones</string>
+    <string name="sessions_logout_all_confirm_title">¿Cerrar todas las sesiones?</string>
+    <string name="sessions_logout_all_confirm_message">Se cerrarán todas las sesiones abiertas en todos los dispositivos, incluida esta.</string>
+    <string name="sessions_empty">No hay sesiones activas.</string>
+    <string name="sessions_client_web">Web</string>
+    <string name="sessions_client_native">App</string>
+    <string name="sessions_last_used">Último uso: %1$s</string>
+    <string name="sessions_created_at">Iniciada: %1$s</string>
+    <string name="sessions_unknown_device">Navegador desconocido</string>
+    <string name="sessions_load_error">No se han podido cargar las sesiones abiertas.</string>
+    <string name="sessions_revoke_error">No se ha podido cerrar la sesión seleccionada.</string>
+    <string name="sessions_logout_all_error">No se han podido cerrar todas las sesiones.</string>
+
+    <string name="cd_crest">Escudo de la Muixeranga d'Elx</string>
+    <string name="cd_user_menu">Menú de usuario</string>
+    <string name="cd_primary_action">Acción principal</string>
+    <string name="cd_close">Cerrar</string>
+
+    <string name="consent_setup_title">Configuración inicial</string>
+    <string name="consent_setup_subtitle">Antes de acceder a la gestión interna, revisa y acepta el tratamiento de tus datos personales.</string>
+    <string name="consent_setup_privacy_link">Lee la política de privacidad</string>
+    <string name="consent_setup_accept_label">Acepto la política de privacidad y el tratamiento de mis datos personales por parte de la Muixeranga d'Elx.</string>
+    <string name="consent_setup_signed_by_label">Firmado por</string>
+    <string name="consent_setup_signed_by_hint">Nombre y apellidos de la persona que acepta el consentimiento.</string>
+    <string name="consent_setup_minor_hint">Al ser menor de edad, debe firmar un padre, madre o tutor/a legal indicando su nombre completo.</string>
+    <string name="consent_setup_optional_heading">Preferencias opcionales</string>
+    <string name="consent_setup_submit">Aceptar y continuar</string>
+    <string name="consent_setup_submitting">Guardando…</string>
+
+    <string name="profile_title">Mi perfil</string>
+    <string name="profile_subtitle">Gestiona tu información personal y las preferencias de privacidad.</string>
+    <string name="profile_change_photo">Cambiar foto</string>
+    <string name="profile_photo_coming_soon">El cambio de foto de perfil estará disponible próximamente.</string>
+    <string name="profile_section_personal">Información personal</string>
+    <string name="profile_section_emergency">Contacto y emergencia</string>
+    <string name="profile_section_privacy">Privacidad y datos</string>
+    <string name="profile_section_readonly">Información de solo lectura</string>
+    <string name="profile_readonly_hint">Para cambiarlo, habla con la junta.</string>
+
+    <string name="profile_field_nickname">Apodo</string>
+    <string name="profile_field_phone">Teléfono</string>
+    <string name="profile_field_street">Calle y número</string>
+    <string name="profile_field_postal_code">Código postal</string>
+    <string name="profile_field_city">Ciudad</string>
+    <string name="profile_field_province">Provincia</string>
+    <string name="profile_field_about_me">Sobre mí</string>
+    <string name="profile_field_shirt_size">Talla de camiseta</string>
+    <string name="profile_field_trousers_size">Talla de pantalón</string>
+    <string name="profile_field_locale">Idioma de la interfaz</string>
+    <string name="profile_field_emergency_name">Nombre del contacto</string>
+    <string name="profile_field_emergency_relationship">Relación</string>
+    <string name="profile_field_emergency_phone">Teléfono de emergencia</string>
+    <string name="profile_option_none">Sin indicar</string>
+
+    <string name="profile_consent_public_profile">Perfil público en la web</string>
+    <string name="profile_consent_image_rights">Derechos de imagen</string>
+    <string name="profile_consent_whatsapp">Grupo de WhatsApp</string>
+
+    <string name="profile_export_title">Descargar mis datos</string>
+    <string name="profile_export_description">Descarga una copia en formato JSON de la información que guarda la colla.</string>
+    <string name="profile_export_button">Descargar mis datos</string>
+    <string name="profile_export_downloading">Preparando descarga…</string>
+    <string name="profile_export_success">Se ha descargado la copia de tus datos.</string>
+
+    <string name="profile_readonly_name">NOMBRE</string>
+    <string name="profile_readonly_last_names">APELLIDOS</string>
+    <string name="profile_readonly_joined_at">FECHA DE ALTA</string>
+    <string name="profile_readonly_minor">MENOR DE EDAD</string>
+    <string name="profile_readonly_minor_yes">Sí</string>
+    <string name="profile_readonly_status">ESTADO</string>
+    <string name="profile_readonly_membership_type">TIPO DE MIEMBRO</string>
+    <string name="profile_readonly_roles">CARGOS ACTUALES</string>
+    <string name="profile_readonly_no_roles">Sin cargos asignados</string>
+    <string name="profile_readonly_notes">NOTAS</string>
+    <string name="profile_readonly_guardians">TUTORES LEGALES</string>
+
+    <string name="profile_save_success">Los cambios se han guardado correctamente.</string>
+    <string name="profile_load_error">No se ha podido cargar tu perfil.</string>
+    <string name="profile_save_error">No se han podido guardar los cambios. Inténtalo de nuevo.</string>
+    <string name="profile_export_error">No se han podido descargar tus datos.</string>
+    <string name="profile_error_required">Este campo es obligatorio.</string>
+    <string name="profile_error_max_length">Este campo supera la longitud máxima permitida.</string>
+    <string name="profile_error_invalid_phone">Introduce un teléfono válido (ej. 600 234 567 o +34600234567).</string>
+    <string name="profile_error_invalid_value">Valor no válido.</string>
+</resources>

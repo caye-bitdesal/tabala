@@ -25,31 +25,87 @@
   ],
   "specs": {
     "platform-server-infra": {
-      "note": "Existe openDatabase() con WAL, foreign_keys y busy_timeout, pero con un único driver (sin pool lector/escritor) y sin plugins Ktor.",
+      "note": "Ktor foundation: EnvConfig, DatabaseAccess pool, plugins, GET /api/health, ApiErrorResponse en :core.",
       "tasks": {
-        "T4": "wip"
+        "T1": "done",
+        "T2": "done",
+        "T3": "done",
+        "T4": "done",
+        "T5": "done",
+        "T6": "done",
+        "T7": "done"
       }
     },
     "platform-schema-v02": {
-      "note": "V1__initial_schema.sqm existe con el modelo 0.1 (19 tablas). Falta pasarlo a v0.2: org_roles, sesiones Google, stored_files, version, seeds.",
+      "note": "SQLite schema v0.2 complete: V1__initial_schema.sqm (24 tables), V2__seed.sqm (§12.1-12.2), DatabaseTest v0.2 suite, and synced docs.",
       "tasks": {
-        "T2": "wip",
-        "T4": "wip"
+        "T1": "done",
+        "T2": "done",
+        "T3": "done",
+        "T4": "done",
+        "T5": "done"
       }
     },
     "platform-openapi-deploy": {
-      "note": "ci.yml compila y lanza tests de :server y :app:shared. Faltan los workflows de deploy, el fat JAR y la medición del bundle wasm.",
+      "note": "OpenAPI 3.1 baseline, vendored read-only Swagger UI (/api/v1/docs), OpenApiRouteSyncTest, server-all.jar fat JAR, executable deploy scripts, v1 CI + deploy workflows, and docs/api.md.",
       "tasks": {
-        "T6": "wip"
+        "T1": "done",
+        "T2": "done",
+        "T3": "done",
+        "T4": "done",
+        "T5": "done",
+        "T6": "done",
+        "T7": "done"
       }
     },
     "platform-core-contract": {
-      "note": ":core tiene targets jvm/js/wasmJs/android pero sin dependencias ni DTOs."
+      "note": "Shared v0.2 KMP contract complete in :core: DTOs, MoneyCents, PatchField, Permissions, §5.3 enums + ca/es/en labels, validation, MuixerangaApi skeleton, and GreetingUtil cleanup.",
+      "tasks": {
+        "T1": "done",
+        "T2": "done",
+        "T3": "done",
+        "T4": "done",
+        "T5": "done",
+        "T6": "done",
+        "T7": "done",
+        "T8": "done",
+        "T9": "done",
+        "T10": "done",
+        "T11": "done"
+      }
+    },
+    "platform-files": {
+      "note": "Server file storage & media pipeline (§6.9): TwelveMonkeys WebP ImageIO, MagicByteSniffer, ImagePipeline (64 MP guard, <=2000 px main, <=400 px thumb), Files.sq + FileStorageService, FileAccessPolicy, FileRoutes (/files/*, /me/avatar), and MuixerangaApi avatar methods.",
+      "tasks": {
+        "T1": "done",
+        "T2": "done",
+        "T3": "done",
+        "T4": "done"
+      }
+    },
+    "platform-rate-limits": {
+      "note": "Unified in-memory rate-limiting plugin on :server covering all 5 §6.10 scopes (public, private, auth-google, auth-refresh, upload), bounded 10k-key TokenBucketStore with periodic eviction, right-most untrusted X-Forwarded-For proxy handling, and RATE_LIMITING_ENABLED switch.",
+      "tasks": {
+        "T1": "done",
+        "T2": "done"
+      }
     },
     "platform-web-shell": {
+      "note": "Webapp shell (:app:shared + :app:webApp wasmJs): Koin + Navigation 2 + Ktor wasmJs, TabalaTheme + bundled Roboto + MainScaffold, live ca/es/en switching with browser cache and account sync (§7.5), index.html WasmGC fallback + GIS overlay, GoogleSignInBridge with cryptographic nonce, RAM-only SessionManager with Mutex refresh & 401 retry, AuthViewModel + LoginScreen, AppNavigation + History API URL sync + logout guard, and SessionsScreen.",
       "ignore_deps": [
         "platform-me-rgpd"
-      ]
+      ],
+      "tasks": {
+        "T1": "done",
+        "T2": "done",
+        "T3": "done",
+        "T4": "done",
+        "T5": "done",
+        "T6": "done",
+        "T7": "done",
+        "T8": "done",
+        "T9": "done"
+      }
     }
   }
 }

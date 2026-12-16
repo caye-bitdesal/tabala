@@ -1,0 +1,278 @@
+-- Queries for authentication, sessions, refresh token rotation, bootstrap admin,
+-- and /me self profile reads/updates.
+
+-- Account & Google identity lookup / linking
+
+findAccountByGoogleSub:
+SELECT
+    ua.user_id,
+    ua.role,
+    ua.login_email,
+    ua.status,
+    ua.invited_at,
+    ua.last_login_at,
+    gi.google_sub,
+    gi.linked_at
+FROM google_identities gi
+INNER JOIN user_accounts ua ON ua.user_id = gi.user_id
+WHERE gi.google_sub = :googleSub;
+
+findAccountByLoginEmail:
+SELECT
+    ua.user_id,
+    ua.role,
+    ua.login_email,
+    ua.status,
+    ua.invited_at,
+    ua.last_login_at,
+    gi.google_sub
+FROM user_accounts ua
+LEFT JOIN google_identities gi ON gi.user_id = ua.user_id
+WHERE ua.login_email = :loginEmail;
+
+findAccountByUserId:
+SELECT
+    ua.user_id,
+    ua.role,
+    ua.login_email,
+    ua.status,
+    ua.invited_at,
+    ua.last_login_at,
+    gi.google_sub
+FROM user_accounts ua
+LEFT JOIN google_identities gi ON gi.user_id = ua.user_id
+WHERE ua.user_id = :userId;
+
+insertGoogleIdentity:
+INSERT INTO google_identities (user_id, google_sub, linked_at)
+VALUES (:userId, :googleSub, :linkedAt);
+
+activateAccountAndTouchLogin:
+UPDATE user_accounts
+SET status = 'active', last_login_at = :lastLoginAt
+WHERE user_id = :userId;
+
+updateLastLoginAt:
+UPDATE user_accounts
+SET last_login_at = :lastLoginAt
+WHERE user_id = :userId;
+
+countAdminAccounts:
+SELECT COUNT(*)
+FROM user_accounts
+WHERE role = 'admin';
+
+findOwnGroupId:
+SELECT id
+FROM groups
+WHERE is_own = 1
+LIMIT 1;
+
+insertMinimalUser:
+INSERT INTO users (
+    id,
+    name,
+    email,
+    status,
+    group_id,
+    preferred_locale,
+    version,
+    created_at,
+    updated_at
+) VALUES (
+    :id,
+    :name,
+    :email,
+    'active',
+    :groupId,
+    'ca',
+    1,
+    :createdAt,
+    :updatedAt
+);
+
+insertUserAccount:
+INSERT INTO user_accounts (
+    user_id,
+    role,
+    login_email,
+    status,
+    invited_at,
+    last_login_at
+) VALUES (
+    :userId,
+    :role,
+    :loginEmail,
+    :status,
+    :invitedAt,
+    :lastLoginAt
+);
+
+-- Sessions & refresh tokens
+
+insertSession:
+INSERT INTO sessions (
+    id,
+    user_id,
+    created_at,
+    last_used_at,
+    expires_at,
+    revoked_at,
+    client_type,
+    user_agent
+) VALUES (
+    :id,
+    :userId,
+    :createdAt,
+    :lastUsedAt,
+    :expiresAt,
+    NULL,
+    :clientType,
+    :userAgent
+);
+
+findSessionById:
+SELECT *
+FROM sessions
+WHERE id = :id;
+
+findSessionByIdAndUserId:
+SELECT *
+FROM sessions
+WHERE id = :id AND user_id = :userId;
+
+findSessionAndAccountStatus:
+SELECT
+    s.id AS session_id,
+    s.user_id,
+    s.expires_at,
+    s.revoked_at,
+    ua.status AS account_status,
+    ua.role AS account_role
+FROM sessions s
+INNER JOIN user_accounts ua ON ua.user_id = s.user_id
+WHERE s.id = :sessionId;
+
+listActiveSessionsForUser:
+SELECT *
+FROM sessions
+WHERE user_id = :userId
+  AND revoked_at IS NULL
+  AND expires_at > :now
+ORDER BY last_used_at DESC, created_at DESC;
+
+touchSession:
+UPDATE sessions
+SET last_used_at = :lastUsedAt, expires_at = :expiresAt
+WHERE id = :id;
+
+revokeSession:
+UPDATE sessions
+SET revoked_at = :revokedAt
+WHERE id = :id AND revoked_at IS NULL;
+
+revokeAllSessionsForUser:
+UPDATE sessions
+SET revoked_at = :revokedAt
+WHERE user_id = :userId AND revoked_at IS NULL;
+
+insertRefreshToken:
+INSERT INTO refresh_tokens (
+    id,
+    session_id,
+    token_hash,
+    created_at,
+    used_at
+) VALUES (
+    :id,
+    :sessionId,
+    :tokenHash,
+    :createdAt,
+    NULL
+);
+
+findRefreshTokenByHash:
+SELECT *
+FROM refresh_tokens
+WHERE token_hash = :tokenHash;
+
+markRefreshTokenUsed:
+UPDATE refresh_tokens
+SET used_at = :usedAt
+WHERE id = :id AND used_at IS NULL;
+
+purgeExpiredAndOldRevokedSessions:
+DELETE FROM sessions
+WHERE expires_at < :now
+   OR (revoked_at IS NOT NULL AND revoked_at < :revokedBefore);
+
+-- User self profile (/me) reads and optimistic-locked updates
+
+findUserById:
+SELECT *
+FROM users
+WHERE id = :id;
+
+findStoredFileById:
+SELECT *
+FROM stored_files
+WHERE id = :id;
+
+findGuardiansByUserId:
+SELECT *
+FROM user_guardians
+WHERE user_id = :userId
+ORDER BY id ASC;
+
+findOrgRolesByUserId:
+SELECT
+    r.id AS org_role_id,
+    r.name AS org_role_name,
+    a.id AS area_id,
+    a.name AS area_name
+FROM org_role_holders h
+INNER JOIN org_roles r ON r.id = h.org_role_id
+INNER JOIN areas a ON a.id = r.area_id
+WHERE h.user_id = :userId
+ORDER BY a.sort_order ASC, r.sort_order ASC, r.name ASC;
+
+findPositionsByUserId:
+SELECT
+    p.id AS position_id,
+    p.figure_id,
+    p.position_type_id
+FROM positions p
+WHERE p.user_id = :userId
+ORDER BY p.figure_id ASC, p.z ASC, p.y ASC, p.x ASC;
+
+findConsentDataProcessingByUserId:
+SELECT consent_data_processing
+FROM users
+WHERE id = :userId;
+
+updateUserSelf:
+UPDATE users
+SET
+    nickname = :nickname,
+    phone_number = :phoneNumber,
+    about_me = :aboutMe,
+    address_street = :addressStreet,
+    address_postal_code = :addressPostalCode,
+    address_city = :addressCity,
+    address_province = :addressProvince,
+    emergency_contact_name = :emergencyContactName,
+    emergency_contact_relationship = :emergencyContactRelationship,
+    emergency_contact_phone = :emergencyContactPhone,
+    size_shirt = :sizeShirt,
+    size_trousers = :sizeTrousers,
+    preferred_locale = :preferredLocale,
+    consent_data_processing = :consentDataProcessing,
+    consent_public_profile = :consentPublicProfile,
+    consent_image_rights = :consentImageRights,
+    consent_whatsapp = :consentWhatsapp,
+    consent_signed_at = :consentSignedAt,
+    consent_signed_by = :consentSignedBy,
+    version = version + 1,
+    updated_at = :updatedAt
+WHERE id = :id AND version = :expectedVersion;
+

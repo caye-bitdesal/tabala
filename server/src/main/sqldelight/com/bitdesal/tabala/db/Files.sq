@@ -1,0 +1,132 @@
+-- Queries for stored_files CRUD, owner avatar updates, and live owner visibility checks (§6.9).
+
+insertStoredFile:
+INSERT INTO stored_files (
+    id,
+    owner_type,
+    owner_id,
+    field,
+    original_name,
+    storage_key,
+    thumb_storage_key,
+    content_type,
+    size,
+    protected,
+    created_at
+) VALUES (
+    :id,
+    :ownerType,
+    :ownerId,
+    :field,
+    :originalName,
+    :storageKey,
+    :thumbStorageKey,
+    :contentType,
+    :size,
+    :protectedFlag,
+    :createdAt
+);
+
+findStoredFileById:
+SELECT *
+FROM stored_files
+WHERE id = :id;
+
+findStoredFilesByOwner:
+SELECT *
+FROM stored_files
+WHERE owner_type = :ownerType
+  AND owner_id = :ownerId;
+
+findStoredFilesByOwnerField:
+SELECT *
+FROM stored_files
+WHERE owner_type = :ownerType
+  AND owner_id = :ownerId
+  AND field = :field;
+
+deleteStoredFileById:
+DELETE FROM stored_files
+WHERE id = :id;
+
+-- User avatar mutations (/me/avatar and /users/{id}/avatar)
+
+findUserAvatarFileId:
+SELECT avatar_file_id
+FROM users
+WHERE id = :userId;
+
+updateUserAvatarFileId:
+UPDATE users
+SET avatar_file_id = :avatarFileId,
+    version = version + 1,
+    updated_at = :updatedAt
+WHERE id = :userId;
+
+-- Lightweight live visibility lookups for FileAccessPolicy
+
+findUserAvatarVisibility:
+SELECT
+    id,
+    status,
+    birth_date,
+    consent_public_profile,
+    avatar_file_id
+FROM users
+WHERE id = :userId;
+
+countUserOrgRoles:
+SELECT COUNT(*)
+FROM org_role_holders
+WHERE user_id = :userId;
+
+findEventVisibility:
+SELECT
+    id,
+    published,
+    image_file_id
+FROM events
+WHERE id = :eventId;
+
+existsEventGalleryFile:
+SELECT COUNT(*)
+FROM event_gallery
+WHERE event_id = :eventId
+  AND file_id = :fileId;
+
+findGroupFileRefs:
+SELECT
+    id,
+    image_file_id,
+    logo_file_id
+FROM groups
+WHERE id = :groupId;
+
+findAchievementFileRef:
+SELECT
+    id,
+    logo_file_id
+FROM achievements
+WHERE id = :achievementId;
+
+findFigureVisibility:
+SELECT
+    id,
+    status,
+    image_file_id
+FROM figures
+WHERE id = :figureId;
+
+findInventoryItemFileRef:
+SELECT
+    id,
+    image_file_id
+FROM inventory_items
+WHERE id = :itemId;
+
+findDocumentFileRef:
+SELECT
+    id,
+    file_id
+FROM documents
+WHERE id = :documentId;

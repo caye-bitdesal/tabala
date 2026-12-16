@@ -1,0 +1,81 @@
+package com.bitdesal.tabala.di
+
+import com.bitdesal.tabala.api.client.MuixerangaApi
+import com.bitdesal.tabala.feature.profile.DefaultProfileRepository
+import com.bitdesal.tabala.feature.profile.ProfileRepository
+import com.bitdesal.tabala.feature.profile.ProfileViewModel
+import com.bitdesal.tabala.i18n.LanguageManager
+import com.bitdesal.tabala.i18n.LanguagePlatform
+import com.bitdesal.tabala.platform.GoogleSignInBridge
+import com.bitdesal.tabala.platform.WebHistoryController
+import com.bitdesal.tabala.platform.createGoogleSignInBridge
+import com.bitdesal.tabala.platform.createPlatformHttpClientEngine
+import com.bitdesal.tabala.platform.createWebHistoryController
+import com.bitdesal.tabala.session.AuthViewModel
+import com.bitdesal.tabala.session.SessionManager
+import com.bitdesal.tabala.shell.SessionsViewModel
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.HttpClientEngine
+import org.koin.core.context.GlobalContext
+import org.koin.core.context.startKoin
+import org.koin.core.module.Module
+import org.koin.core.module.dsl.viewModel
+import org.koin.dsl.module
+
+const val DEFAULT_API_BASE_URL = "http://localhost:8080/api/v1"
+const val DEFAULT_PRIVACY_POLICY_URL = "https://muixerangadelx.com/privacitat"
+private const val API_V1_SUFFIX = "/api/v1"
+
+data class ApiConfig(
+    val apiBaseUrl: String = DEFAULT_API_BASE_URL,
+    val privacyPolicyUrl: String = DEFAULT_PRIVACY_POLICY_URL,
+) {
+    /**
+     * Origin passed to [MuixerangaApi], whose endpoint paths already start with
+     * `/api/v1/...` or `/api/health`.
+     */
+    val serverOrigin: String = normalizeServerOrigin(apiBaseUrl)
+
+    companion object {
+        fun normalizeServerOrigin(rawUrl: String): String {
+            val trimmed = rawUrl.trim().trimEnd('/')
+            return if (trimmed.endsWith(API_V1_SUFFIX, ignoreCase = true)) {
+                trimmed.dropLast(API_V1_SUFFIX.length)
+            } else {
+                trimmed
+            }
+        }
+    }
+}
+
+fun sharedModules(
+    apiConfig: ApiConfig = ApiConfig(),
+    httpClientEngine: HttpClientEngine? = null,
+    languagePlatform: LanguagePlatform = LanguagePlatform.InMemory,
+): List<Module> = listOf(
+    module {
+        single { apiConfig }
+        single<HttpClientEngine> { httpClientEngine ?: createPlatformHttpClientEngine() }
+        single { SessionManager(apiConfig = get(), engine = get()) }
+        single<HttpClient> { get<SessionManager>().httpClient }
+        single<MuixerangaApi> { get<SessionManager>().api }
+        single { LanguageManager(api = get(), platform = languagePlatform) }
+        single<GoogleSignInBridge> { createGoogleSignInBridge() }
+        single<WebHistoryController> { createWebHistoryController() }
+        single<ProfileRepository> { DefaultProfileRepository(api = get(), sessionManager = get()) }
+        viewModel { AuthViewModel(sessionManager = get(), googleSignInBridge = get(), languages = get()) }
+        viewModel { SessionsViewModel(api = get()) }
+        viewModel { ProfileViewModel(repository = get()) }
+    },
+)
+
+/**
+ * Starts Koin idempotently for application entry points (`webApp`, and non-web stubs).
+ */
+fun initTabalaKoin(apiConfig: ApiConfig = ApiConfig()) {
+    if (GlobalContext.getOrNull() == null) {
+        startKoin {
+            modules(sharedModules(apiConfig = apiConfig))
+        }
+    }
+}

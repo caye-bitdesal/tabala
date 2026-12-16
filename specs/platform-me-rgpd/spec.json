@@ -5,7 +5,7 @@
   "parent_package": "com.bitdesal.tabala.feature.profile",
   "scaffold": "MainScaffold",
   "summary": "Complete **self-service RGPD** flow: server `GET /me/export` (incl. own documents metadata, notes, guardians if minor), hardened `PATCH /me` consent rules, setup gate after login; webapp screens setup inicial, perfil y descàrrega «Les meues dades». **Server + web (wasmJs)**.",
-  "overview": "Completes what `platform-server-auth` leaves open (RGPD export, consent hardening, full self-profile editing) and connects it to the web management shell.\n\n**Source of truth:** `docs/especificacion-tecnica.md` v1.3 §5.4, §6.7 (`/me/export`), §7.3 · `docs/decisiones.md` (RGPD).\n\n**Prerequisites**\n- `platform-server-infra`, `platform-schema-v02`, `platform-core-contract`\n- `platform-server-auth`: Bearer session, `GET/PATCH /me`, `ConsentRequiredPlugin` (allowlist already includes `/me/export`)\n- `platform-web-shell`: GIS login, `SessionManager`, `AuthViewModel`, `AppNavigation`\n\n**Behaviour summary (`decisiones.md`)**\n1. After login, if `consent.dataProcessing == false`, webapp navigates to **setup** (`/configuracio-inicial`) until the user (or tutor text in `signedBy` for minors) accepts privacy policy via `PATCH /me`.\n2. Any API call returning `403 consent_required` redirects the webapp to `/configuracio-inicial`.\n3. `GET /me` and `GET /me/export` return self-visible data including `emergencyContact`, `isMinor`, `notes`, and (when minor) `guardians`. `GET /me/export` additionally bundles `orgRoles`, `positions`, own `attendance`, active `sessions` (no hashes), and metadata of `documents` linked to `userId = me` (e.g., signed consent PDFs).\n4. Profile screen edits only §5.4 self fields (using `PatchField<T>` + `version`) and provides a download button saving `muixeranga-dades-YYYY-MM-DD.json` via browser `Blob` download.\n\n**Acceptance (slice)**\n- `./gradlew :server:test :app:shared:jvmTest :app:webApp:compileKotlinWasmJs` green.\n- Integration: `GET /api/v1/me/export` → `200 application/json` containing `user` (with `notes`, `emergencyContact`, `isMinor`, `guardians` if minor), `orgRoles`, `positions`, `attendance`, `documents` (own `userId` only), `sessions`; never `googleSub` or refresh hashes; accessible even before `dataProcessing=true`.\n- `PATCH /me` enforces monotonic `dataProcessing` (`false -> true` only; `true -> false` returns `422 validation_failed`), server fills `signedAt = now()` if omitted when enabling `dataProcessing` or changing consents, and requires non-blank `signedBy` when enabling `dataProcessing`.\n- Web: login without consent → forced setup → after accept `AuthViewModel` refreshes `Me` and enters app; menu «Les meues dades» downloads JSON file.",
+  "overview": "Completes what `platform-server-auth` leaves open (RGPD export, consent hardening, full self-profile editing) and connects it to the web management shell.\n\n**Source of truth:** `docs/especificacion-tecnica.md` v1.3 §5.4, §6.7 (`/me/export`), §7.3, §7.5 · `docs/decisiones.md` (RGPD).\n\n**Prerequisites**\n- `platform-server-infra`, `platform-schema-v02`, `platform-core-contract`\n- `platform-server-auth`: Bearer session, `GET/PATCH /me`, `ConsentRequiredPlugin` (allowlist already includes `/me/export`)\n- `platform-web-shell`: GIS login, `SessionManager`, `AuthViewModel`, `AppNavigation`\n\n**Behaviour summary (`decisiones.md`)**\n1. After login, if `consent.dataProcessing == false`, webapp navigates to **setup** (`/consent-setup`) until the user (or tutor text in `signedBy` for minors) accepts privacy policy via `PATCH /me`.\n2. Any API call returning `403 consent_required` redirects the webapp to `/consent-setup`.\n3. `GET /me` and `GET /me/export` return self-visible data including `emergencyContact`, `isMinor`, `notes`, and (when minor) `guardians`. `GET /me/export` additionally bundles `orgRoles`, `positions`, own `attendance`, active `sessions` (no hashes), and metadata of `documents` linked to `userId = me` (e.g., signed consent PDFs).\n4. Profile screen edits only §5.4 self fields (using `PatchField<T>` + `version`) and provides a download button saving `muixeranga-dades-YYYY-MM-DD.json` via browser `Blob` download.\n\n**Acceptance (slice)**\n- `./gradlew :server:test :app:shared:jvmTest :app:webApp:compileKotlinWasmJs` green.\n- Integration: `GET /api/v1/me/export` → `200 application/json` containing `user` (with `notes`, `emergencyContact`, `isMinor`, `guardians` if minor), `orgRoles`, `positions`, `attendance`, `documents` (own `userId` only), `sessions`; never `googleSub` or refresh hashes; accessible even before `dataProcessing=true`.\n- `PATCH /me` enforces monotonic `dataProcessing` (`false -> true` only; `true -> false` returns `422 validation_failed`), server fills `signedAt = now()` if omitted when enabling `dataProcessing` or changing consents, and requires non-blank `signedBy` when enabling `dataProcessing`.\n- Web: login without consent → forced setup → after accept `AuthViewModel` refreshes `Me` and enters app; menu «Les meues dades» downloads JSON file.",
   "client_scope": {
     "preset": "server_web",
     "server": true,
@@ -35,7 +35,8 @@
     "docs/especificacion-tecnica.md §5.4",
     "docs/especificacion-tecnica.md §6.7 (/me/export)",
     "docs/especificacion-tecnica.md §7.3",
-    "docs/decisiones.md (RGPD)"
+    "docs/decisiones.md (RGPD)",
+    "docs/especificacion-tecnica.md §7.3.1 (web routes)"
   ],
   "images": [
     {
@@ -54,7 +55,10 @@
       "layer": "core",
       "module": ":core",
       "sourceSet": "commonMain",
-      "clients": ["server", "web"]
+      "clients": [
+        "server",
+        "web"
+      ]
     },
     {
       "name": "MeExportService",
@@ -65,7 +69,9 @@
       "layer": "server",
       "module": ":server",
       "sourceSet": "main",
-      "clients": ["server"]
+      "clients": [
+        "server"
+      ]
     },
     {
       "name": "MeExportRoutes",
@@ -76,7 +82,9 @@
       "layer": "server",
       "module": ":server",
       "sourceSet": "main",
-      "clients": ["server"]
+      "clients": [
+        "server"
+      ]
     },
     {
       "name": "ConsentRules",
@@ -87,7 +95,9 @@
       "layer": "server",
       "module": ":server",
       "sourceSet": "main",
-      "clients": ["server"]
+      "clients": [
+        "server"
+      ]
     },
     {
       "name": "BrowserFileDownload (expect/actual)",
@@ -98,7 +108,9 @@
       "layer": "platform",
       "module": ":app:shared",
       "sourceSet": "commonMain",
-      "clients": ["web"]
+      "clients": [
+        "web"
+      ]
     },
     {
       "name": "ProfileRepository",
@@ -109,7 +121,9 @@
       "layer": "repository",
       "module": ":app:shared",
       "sourceSet": "commonMain",
-      "clients": ["web"]
+      "clients": [
+        "web"
+      ]
     },
     {
       "name": "ProfileViewModel",
@@ -120,43 +134,51 @@
       "layer": "viewmodel",
       "module": ":app:shared",
       "sourceSet": "commonMain",
-      "clients": ["web"]
+      "clients": [
+        "web"
+      ]
     },
     {
       "name": "ConsentSetupScreen",
       "location": "app/shared/src/commonMain/kotlin/com/bitdesal/tabala/feature/profile/ConsentSetupScreen.kt",
       "decision": "create",
-      "usage": "Blocking first-run screen at `/configuracio-inicial`: privacy policy link (`https://muixerangadelx.com/privacitat`, configurable via `PRIVACY_POLICY_URL`), mandatory `dataProcessing` checkbox, `signedBy` text field (prefilled with full name, tutor guidance if `isMinor`), optional toggles for `publicProfile`/`imageRights`/`whatsapp`.",
-      "notes": "All copy in Valencian.",
+      "usage": "Blocking first-run screen at `/consent-setup`: privacy policy link (`https://muixerangadelx.com/privacitat`, configurable via `PRIVACY_POLICY_URL`), mandatory `dataProcessing` checkbox, `signedBy` text field (prefilled with full name, tutor guidance if `isMinor`), optional toggles for `publicProfile`/`imageRights`/`whatsapp`.",
+      "notes": "Use the active language (§7.5), including the explicit login choice. A locale update never grants consent.",
       "layer": "ui",
       "module": ":app:shared",
       "sourceSet": "commonMain",
-      "clients": ["web"]
+      "clients": [
+        "web"
+      ]
     },
     {
       "name": "ProfileScreen",
       "location": "app/shared/src/commonMain/kotlin/com/bitdesal/tabala/feature/profile/ProfileScreen.kt",
       "decision": "create",
-      "usage": "Route `/el-meu-perfil` matching mockup: navy `#14005E` hero banner (red avatar circle, full name, `«nickname»`, role/area badges, outlined `Canvia la foto` hook for `platform-files`), 2-column layout with left editable cards (`Informació personal` incl. `preferredLocale` «Idioma de la interfície», `Contacte i emergència`, `Privacitat i dades` switches + «Descarrega les meues dades» JSON callout + `DESA` CTA) and right warm-grey card with yellow `#FFC432` top stripe (`Informació de només lectura`: Nom, Cognoms, Data de naixement/edat, Estat, Tipus de membre, Càrrecs actuals, plus `notes` and `guardians` when present/minor).",
+      "usage": "Route `/my-profile` matching mockup: navy `#14005E` hero banner (red avatar circle, full name, `«nickname»`, role/area badges, outlined `Canvia la foto` hook for `platform-files`), 2-column layout with left editable cards (`Informació personal` incl. `preferredLocale` «Idioma de la interfície», `Contacte i emergència`, `Privacitat i dades` switches + «Descarrega les meues dades» JSON callout + `DESA` CTA) and right warm-grey card with yellow `#FFC432` top stripe (`Informació de només lectura`: Nom, Cognoms, Data de naixement/edat, Estat, Tipus de membre, Càrrecs actuals, plus `notes` and `guardians` when present/minor).",
       "notes": "",
       "layer": "ui",
       "module": ":app:shared",
       "sourceSet": "commonMain",
-      "clients": ["web"]
+      "clients": [
+        "web"
+      ]
     },
     {
       "name": "AppNavigation consent gate",
       "location": "app/shared/src/commonMain/kotlin/com/bitdesal/tabala/navigation/AppNavigation.kt",
       "decision": "modify",
-      "usage": "Connect `/configuracio-inicial` and `/el-meu-perfil` to real screens, redirect automatically when `!me.consent.dataProcessing` or on global `403 consent_required` event from `SessionManager`.",
+      "usage": "Connect `/consent-setup` and `/my-profile` to real screens, redirect automatically when `!me.consent.dataProcessing` or on global `403 consent_required` event from `SessionManager`.",
       "notes": "",
       "layer": "navigation",
       "module": ":app:shared",
       "sourceSet": "commonMain",
-      "clients": ["web"]
+      "clients": [
+        "web"
+      ]
     }
   ],
-  "structure": "End-to-end RGPD flow:\n\n```text\nLogin (platform-web-shell)\n  → AuthViewModel loads GET /api/v1/me\n  → if !me.consent.dataProcessing → redirect /configuracio-inicial (ConsentSetupScreen)\n  → user accepts → PATCH /api/v1/me → AuthViewModel refreshes Me → navigate home\n\nProfileScreen (/el-meu-perfil)\n  → Save → validate (:core) → PATCH /api/v1/me (with version & PatchField)\n  → Export → GET /api/v1/me/export → BrowserFileDownload.downloadBytes(...)\n```\n\n`MeExportResponse` JSON structure (`formatVersion = 1`):\n- `exportedAt`: UTC `Instant`\n- `formatVersion`: `1`\n- `user`: `UserSelf` (includes `consent`, `account` self-safe, `emergencyContact`, `isMinor`, `guardians` if minor, `notes`, `orgRoles`)\n- `positions`: list of `UserPositionSummary` for this user\n- `attendance`: list of own `Attendance` rows\n- `documents`: list of own `Document` metadata (`id`, `title`, `kind`, `date`, `file`, `notes`, `createdAt`) where `user_id = me`\n- `sessions`: list of `SessionSummary` (no token hashes)",
+  "structure": "End-to-end RGPD flow:\n\n```text\nLogin (platform-web-shell)\n  → AuthViewModel loads GET /api/v1/me\n  → if !me.consent.dataProcessing → redirect /consent-setup (ConsentSetupScreen)\n  → user accepts → PATCH /api/v1/me → AuthViewModel refreshes Me → navigate home\n\nProfileScreen (/my-profile)\n  → Save → validate (:core) → PATCH /api/v1/me (with version & PatchField)\n  → Export → GET /api/v1/me/export → BrowserFileDownload.downloadBytes(...)\n```\n\n`MeExportResponse` JSON structure (`formatVersion = 1`):\n- `exportedAt`: UTC `Instant`\n- `formatVersion`: `1`\n- `user`: `UserSelf` (includes `consent`, `account` self-safe, `emergencyContact`, `isMinor`, `guardians` if minor, `notes`, `orgRoles`)\n- `positions`: list of `UserPositionSummary` for this user\n- `attendance`: list of own `Attendance` rows\n- `documents`: list of own `Document` metadata (`id`, `title`, `kind`, `date`, `file`, `notes`, `createdAt`) where `user_id = me`\n- `sessions`: list of `SessionSummary` (no token hashes)",
   "sections": [
     {
       "title": "Consent setup rules (server + web)",
@@ -171,7 +193,7 @@
     {
       "title": "Profile editing and download (`ProfileScreen`)",
       "description": "«El meu perfil» renders the navy hero banner (avatar, name, nickname, badges, «Canvia la foto» wired once `platform-files` lands) above a 2-column layout (stacked on mobile): left column has 3 bordered white cards — `Informació personal` (malnom, telèfon, carrer i número, codi postal, ciutat, sobre mi, talla de camiseta, talla de pantaló, **idioma de la interfície** `preferredLocale`), `Contacte i emergència`, and `Privacitat i dades` (switches `Perfil públic a la web`, `Drets d'imatge`, `Grup de WhatsApp` + callout box «Descarrega les meues dades») with red `DESA` button; right column shows the yellow-top-bordered `Informació de només lectura` card («Per a canviar-ho, parla amb la junta»: Nom, Cognoms, Data de naixement, Estat, Tipus de membre, Càrrecs actuals, plus `notes` and `guardians` if minor).",
-      "behavior": "Sends only changed fields (including `preferredLocale`) via `PatchField<T>` + `version`. On `409 version_conflict`, shows «Algú ha modificat aquest element mentre l'editaves» with a «Recarrega» action. Clicking «Descarrega les meues dades» calls `GET /api/v1/me/export` and downloads `muixeranga-dades-YYYY-MM-DD.json` via `BrowserFileDownload`."
+      "behavior": "The profile selector shares `LanguageManager` with the menu. Changing language immediately sends only `preferredLocale` and `version` via `PATCH /me`. Keep unsaved edits and update the version for the next save. `DESA` sends only other changed fields via `PatchField<T>` + `version`. On `409 version_conflict`, shows «Algú ha modificat aquest element mentre l'editaves» with a «Recarrega» action. Clicking «Descarrega les meues dades» calls `GET /api/v1/me/export` and downloads `muixeranga-dades-YYYY-MM-DD.json` via `BrowserFileDownload`."
     }
   ],
   "endpoints": [
@@ -181,7 +203,9 @@
       "path": "/api/v1/me/export",
       "notes": "Returns `MeExportResponse` JSON (incl. own documents metadata, notes, guardians if minor). Allowed before `dataProcessing`.",
       "implemented_on": "server",
-      "consumed_by": ["web"],
+      "consumed_by": [
+        "web"
+      ],
       "auth": "bearer"
     },
     {
@@ -190,7 +214,9 @@
       "path": "/api/v1/me",
       "notes": "Hardened consent rules (`ConsentRules`) + `PatchField` + `version`.",
       "implemented_on": "server",
-      "consumed_by": ["web"],
+      "consumed_by": [
+        "web"
+      ],
       "auth": "bearer"
     },
     {
@@ -199,7 +225,9 @@
       "path": "/api/v1/me",
       "notes": "Client checks `consent.dataProcessing` for setup gate.",
       "implemented_on": "server",
-      "consumed_by": ["web"],
+      "consumed_by": [
+        "web"
+      ],
       "auth": "bearer"
     }
   ],
@@ -213,10 +241,15 @@
         "`commonTest` round-trip serialization passes with `formatVersion = 1`"
       ],
       "dependencies": [],
-      "components": ["MeExportResponse"],
+      "components": [
+        "MeExportResponse"
+      ],
       "target": "core",
       "module": ":core",
-      "clients_affected": ["server", "web"]
+      "clients_affected": [
+        "server",
+        "web"
+      ]
     },
     {
       "id": "T2",
@@ -227,11 +260,18 @@
         "`:server:test` verifies `googleSub` and refresh hashes never appear in output",
         "Export works when `consent.dataProcessing == false`"
       ],
-      "dependencies": ["T1"],
-      "components": ["MeExportService", "MeExportRoutes"],
+      "dependencies": [
+        "T1"
+      ],
+      "components": [
+        "MeExportService",
+        "MeExportRoutes"
+      ],
       "target": "server",
       "module": ":server",
-      "clients_affected": ["server"]
+      "clients_affected": [
+        "server"
+      ]
     },
     {
       "id": "T3",
@@ -243,10 +283,14 @@
         "Idempotent `dataProcessing=true` succeeds"
       ],
       "dependencies": [],
-      "components": ["ConsentRules"],
+      "components": [
+        "ConsentRules"
+      ],
       "target": "server",
       "module": ":server",
-      "clients_affected": ["server"]
+      "clients_affected": [
+        "server"
+      ]
     },
     {
       "id": "T4",
@@ -256,39 +300,59 @@
         "`./gradlew :app:shared:compileKotlinWasmJs :app:shared:jvmTest` succeeds"
       ],
       "dependencies": [],
-      "components": ["BrowserFileDownload (expect/actual)"],
+      "components": [
+        "BrowserFileDownload (expect/actual)"
+      ],
       "target": "shared",
       "module": ":app:shared",
-      "clients_affected": ["web"]
+      "clients_affected": [
+        "web"
+      ]
     },
     {
       "id": "T5",
       "title": "ProfileRepository + ProfileViewModel",
       "spec": "Create `ProfileRepository` (wired in Koin) and `ProfileViewModel` with `StateFlow<ProfileUiState>`, client validation, `409 version_conflict` reload handling, consent accept flow updating `AuthViewModel` Me state, and JSON export trigger.",
       "acceptance_criteria": [
-        "`jvmTest` verifies consent acceptance refreshes shared Me state",
+        "`jvmTest` verifies consent acceptance refreshes shared Me state and that a language change preserves pending edits, updates the menu and advances the version without submitting consent",
         "`jvmTest` verifies `409 version_conflict` sets conflict UI flag"
       ],
-      "dependencies": ["T1", "T4"],
-      "components": ["ProfileRepository", "ProfileViewModel"],
+      "dependencies": [
+        "T1",
+        "T4"
+      ],
+      "components": [
+        "ProfileRepository",
+        "ProfileViewModel"
+      ],
       "target": "shared",
       "module": ":app:shared",
-      "clients_affected": ["web"]
+      "clients_affected": [
+        "web"
+      ]
     },
     {
       "id": "T6",
       "title": "ConsentSetupScreen + ProfileScreen + Navigation gate",
-      "spec": "Implement `ConsentSetupScreen` (`/configuracio-inicial`) and `ProfileScreen` (`/el-meu-perfil`) in Valencian Material 3, and wire global `consent_required` redirect + post-login consent check in `AppNavigation`.",
+      "spec": "Implement `ConsentSetupScreen` (`/consent-setup`) and `ProfileScreen` (`/my-profile`) in Material 3 for all three languages (§7.5), and wire global `consent_required` redirect + post-login consent check in `AppNavigation`.",
       "acceptance_criteria": [
         "Submit disabled until privacy checkbox ticked and `signedBy` filled",
-        "User without consent is redirected to `/configuracio-inicial` on any protected route",
+        "User without consent is redirected to `/consent-setup` on any protected route",
         "Export downloads `muixeranga-dades-YYYY-MM-DD.json` on `wasmJs`"
       ],
-      "dependencies": ["T5"],
-      "components": ["ConsentSetupScreen", "ProfileScreen", "AppNavigation consent gate"],
+      "dependencies": [
+        "T5"
+      ],
+      "components": [
+        "ConsentSetupScreen",
+        "ProfileScreen",
+        "AppNavigation consent gate"
+      ],
       "target": "shared",
       "module": ":app:shared",
-      "clients_affected": ["web"]
+      "clients_affected": [
+        "web"
+      ]
     },
     {
       "id": "T7",
@@ -297,11 +361,18 @@
       "acceptance_criteria": [
         "`./gradlew :server:test :app:shared:jvmTest :app:webApp:compileKotlinWasmJs` passes"
       ],
-      "dependencies": ["T2", "T3", "T6"],
+      "dependencies": [
+        "T2",
+        "T3",
+        "T6"
+      ],
       "components": [],
       "target": "server",
       "module": ":server",
-      "clients_affected": ["server", "web"]
+      "clients_affected": [
+        "server",
+        "web"
+      ]
     }
   ]
 }

@@ -1,27 +1,171 @@
 package com.bitdesal.tabala
 
-import com.bitdesal.tabala.database.openDatabase
-import io.ktor.server.application.*
-import io.ktor.server.engine.*
-import io.ktor.server.netty.*
-import io.ktor.server.response.*
-import io.ktor.server.routing.*
+import com.bitdesal.tabala.auth.AccountLinkingService
+import com.bitdesal.tabala.auth.BootstrapAdmin
+import com.bitdesal.tabala.auth.GoogleIdTokenService
+import com.bitdesal.tabala.auth.JwtService
+import com.bitdesal.tabala.auth.SessionService
+import com.bitdesal.tabala.auth.installConsentRequired
+import com.bitdesal.tabala.auth.installJwtAuthentication
+import com.bitdesal.tabala.config.EnvConfig
+import com.bitdesal.tabala.database.DatabaseAccess
+import com.bitdesal.tabala.database.openDatabaseAccess
+import com.bitdesal.tabala.di.serverModules
+import com.bitdesal.tabala.error.installErrorHandling
+import com.bitdesal.tabala.files.FileAccessPolicy
+import com.bitdesal.tabala.files.FileStorageService
+import com.bitdesal.tabala.http.JsonBodyLimitPlugin
+import com.bitdesal.tabala.http.RateLimitScope
+import com.bitdesal.tabala.http.TokenBucketStore
+import com.bitdesal.tabala.http.TrustedProxyPlugin
+import com.bitdesal.tabala.http.configureCredentialedCors
+import com.bitdesal.tabala.http.configurePublicGetCors
+import com.bitdesal.tabala.http.configureRequestLogging
+import com.bitdesal.tabala.http.installRateLimit
+import com.bitdesal.tabala.http.withRateLimit
+import com.bitdesal.tabala.mapping.UserSelfMapper
+import com.bitdesal.tabala.me.MeExportService
+import com.bitdesal.tabala.routes.registerAuthRoutes
+import com.bitdesal.tabala.routes.registerFileRoutes
+import com.bitdesal.tabala.routes.registerHealthRoutes
+import com.bitdesal.tabala.routes.registerMeExportRoutes
+import com.bitdesal.tabala.routes.registerMeRoutes
+import com.bitdesal.tabala.routes.registerOpenApiRoutes
+import io.ktor.http.HttpStatusCode
+import io.ktor.serialization.kotlinx.json.json
+import io.ktor.server.application.Application
+import io.ktor.server.application.ApplicationStopped
+import io.ktor.server.application.install
+import io.ktor.server.engine.embeddedServer
+import io.ktor.server.netty.Netty
+import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.server.response.respond
+import io.ktor.server.routing.get
+import io.ktor.server.routing.route
+import io.ktor.server.routing.routing
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import org.koin.ktor.ext.inject
+import org.koin.ktor.plugin.Koin
+import org.koin.logger.slf4jLogger
+import java.time.Clock
 
-private const val DB_PATH_ENV = "DB_PATH"
-private const val DEFAULT_DB_PATH = "data/muixeranga.db"
+private const val SERVER_VERSION = "1.0.0"
 
 fun main() {
-    embeddedServer(Netty, port = 8080, host = "0.0.0.0", module = Application::module)
-        .start(wait = true)
+    val config = EnvConfig.fromEnv()
+    val server = embeddedServer(Netty, host = config.host, port = config.port) {
+        module(config)
+    }
+    Runtime.getRuntime().addShutdownHook(
+        Thread {
+            server.stop(gracePeriodMillis = 1_000, timeoutMillis = 5_000)
+        },
+    )
+    server.start(wait = true)
 }
 
-fun Application.module(databasePath: String = System.getenv(DB_PATH_ENV) ?: DEFAULT_DB_PATH) {
-    val driver = openDatabase(databasePath)
-    monitor.subscribe(ApplicationStopped) { driver.close() }
+fun Application.module(
+    config: EnvConfig,
+    databaseAccess: DatabaseAccess = openDatabaseAccess(config.dbPath),
+    clock: Clock = Clock.systemUTC(),
+) {
+    install(Koin) {
+        slf4jLogger()
+        modules(serverModules(config, databaseAccess, clock))
+    }
+
+    val json by inject<Json>()
+    val googleIdTokenService by inject<GoogleIdTokenService>()
+    val jwtService by inject<JwtService>()
+    val sessionService by inject<SessionService>()
+    val accountLinkingService by inject<AccountLinkingService>()
+    val bootstrapAdmin by inject<BootstrapAdmin>()
+    val userSelfMapper by inject<UserSelfMapper>()
+    val meExportService by inject<MeExportService>()
+    val tokenBucketStore by inject<TokenBucketStore>()
+    val fileStorageService by inject<FileStorageService>()
+    val fileAccessPolicy by inject<FileAccessPolicy>()
+
+    runBlocking {
+        bootstrapAdmin.runIfNeeded(config.bootstrapAdminEmail)
+    }
+    val purgeJob = sessionService.startPurgeJob(this)
+    val rateLimitEvictionJob = tokenBucketStore.startEvictionJob(this)
+
+    monitor.subscribe(ApplicationStopped) {
+        purgeJob.cancel()
+        rateLimitEvictionJob.cancel()
+        databaseAccess.close()
+    }
+
+    install(TrustedProxyPlugin)
+    configureRequestLogging(config.logLevel)
+    install(ContentNegotiation) {
+        json(json)
+    }
+    install(JsonBodyLimitPlugin)
+    installErrorHandling()
+    installJwtAuthentication(jwtService, sessionService)
 
     routing {
-        get("/") {
-            call.respondText(sayHello("Ktor"))
+        route("/api/v1/public") {
+            configurePublicGetCors()
+            installRateLimit(
+                scope = RateLimitScope.PUBLIC,
+                store = tokenBucketStore,
+                enabled = config.rateLimitingEnabled,
+            )
+            get {
+                call.respond(HttpStatusCode.NoContent)
+            }
+        }
+
+        route("/api") {
+            configureCredentialedCors(config)
+            registerHealthRoutes(databaseAccess, SERVER_VERSION)
+            route("/v1") {
+                installRateLimit(
+                    scope = RateLimitScope.PRIVATE,
+                    store = tokenBucketStore,
+                    enabled = config.rateLimitingEnabled,
+                )
+                installConsentRequired(databaseAccess)
+                registerAuthRoutes(
+                    config = config,
+                    googleIdTokenService = googleIdTokenService,
+                    accountLinkingService = accountLinkingService,
+                    sessionService = sessionService,
+                    jwtService = jwtService,
+                    userSelfLoader = userSelfMapper,
+                    rateLimitStore = tokenBucketStore,
+                )
+                registerMeRoutes(
+                    databaseAccess = databaseAccess,
+                    userSelfMapper = userSelfMapper,
+                    sessionService = sessionService,
+                    clock = clock,
+                )
+                registerMeExportRoutes(
+                    meExportService = meExportService,
+                    clock = clock,
+                )
+                registerFileRoutes(
+                    fileStorageService = fileStorageService,
+                    fileAccessPolicy = fileAccessPolicy,
+                    jwtService = jwtService,
+                    activeSessionValidator = sessionService,
+                    rateLimitStore = tokenBucketStore,
+                    rateLimitingEnabled = config.rateLimitingEnabled,
+                )
+                withRateLimit(
+                    scope = RateLimitScope.PUBLIC,
+                    store = tokenBucketStore,
+                    enabled = config.rateLimitingEnabled,
+                ) {
+                    registerOpenApiRoutes(enableApiDocs = config.enableApiDocs)
+                }
+            }
         }
     }
 }

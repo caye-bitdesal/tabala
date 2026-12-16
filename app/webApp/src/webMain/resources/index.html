@@ -1,20 +1,136 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ca">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tabala</title>
-    <link type="text/css" rel="stylesheet" href="styles.css">
+    <meta name="tabala-api-base-url" content="@API_BASE_URL@">
+    <meta name="tabala-privacy-policy-url" content="@PRIVACY_POLICY_URL@">
+    <title>Muixeranga d'Elx — Gestió</title>
+    <link rel="icon" href="/favicon.ico" sizes="32x32">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <link type="text/css" rel="stylesheet" href="/styles.css">
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
-<body style="text-align: center; align-content: center">
-    <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 50 50" role="presentation">
-        <circle cx="25" cy="25" r="20" stroke="#ccc" stroke-width="4" fill="none"/>
-        <circle cx="25" cy="25" r="20" stroke="#333" stroke-width="4" fill="none" stroke-linecap="round"
-                stroke-dasharray="90 125">
-            <animateTransform attributeName="transform" type="rotate" from="0 25 25" to="360 25 25" dur="1s"
-                              repeatCount="indefinite"/>
-        </circle>
-    </svg>
-    <script type="application/javascript" src="webApp.js"></script>
+<body>
+    <div id="tabala-boot-loader" class="tabala-boot-loader" role="status" aria-live="polite" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 50 50" role="presentation">
+            <circle cx="25" cy="25" r="20" stroke="#E3E5E8" stroke-width="4" fill="none"/>
+            <circle cx="25" cy="25" r="20" stroke="#BB2029" stroke-width="4" fill="none" stroke-linecap="round"
+                    stroke-dasharray="90 125">
+                <animateTransform attributeName="transform" type="rotate" from="0 25 25" to="360 25 25" dur="0.9s"
+                                  repeatCount="indefinite"/>
+            </circle>
+        </svg>
+        <p class="tabala-boot-text" lang="ca">Carregant la gestió de la Muixeranga d'Elx…</p>
+        <p class="tabala-boot-text" lang="es">Cargando la gestión de la Muixeranga d'Elx…</p>
+        <p class="tabala-boot-text" lang="en">Loading Muixeranga d'Elx management…</p>
+    </div>
+
+    <div id="wasm-unsupported-fallback" class="tabala-fallback" hidden>
+        <div class="tabala-fallback-card" lang="ca">
+            <p class="tabala-fallback-kicker">MUIXERANGA D'ELX · GESTIÓ</p>
+            <h1>El teu navegador no és compatible</h1>
+            <p>
+                Aquesta aplicació de gestió necessita un navegador modern amb suport per a
+                <strong>WebAssembly GC (WasmGC)</strong>.
+            </p>
+            <p>
+                Actualitza el navegador a una versió recent de
+                <strong>Google Chrome</strong>, <strong>Microsoft Edge</strong>,
+                <strong>Mozilla Firefox</strong> o <strong>Safari</strong> i torna a obrir aquesta pàgina.
+            </p>
+        </div>
+        <div class="tabala-fallback-card" lang="es">
+            <p class="tabala-fallback-kicker">MUIXERANGA D'ELX · GESTIÓN</p>
+            <h1>Tu navegador no es compatible</h1>
+            <p>Esta aplicación necesita un navegador con <strong>WebAssembly GC (WasmGC)</strong>.</p>
+            <p>Actualiza Chrome, Edge, Firefox o Safari y vuelve a abrir esta página.</p>
+        </div>
+        <div class="tabala-fallback-card" lang="en">
+            <p class="tabala-fallback-kicker">MUIXERANGA D'ELX · MANAGEMENT</p>
+            <h1>Your browser is not supported</h1>
+            <p>This application needs a browser that supports <strong>WebAssembly GC (WasmGC)</strong>.</p>
+            <p>Update Chrome, Edge, Firefox or Safari and reopen this page.</p>
+        </div>
+    </div>
+
+    <noscript>
+        <div class="tabala-fallback">
+            <div class="tabala-fallback-card">
+                <p class="tabala-fallback-kicker">MUIXERANGA D'ELX · GESTIÓ</p>
+                <h1>Cal activar JavaScript</h1>
+                <p>
+                    Per a entrar a la gestió interna de la Muixeranga d'Elx has de tindre JavaScript activat al
+                    navegador.
+                </p>
+                <p lang="es">Activa JavaScript en tu navegador para acceder a la gestión interna de la Muixeranga d'Elx.</p>
+                <p lang="en">Enable JavaScript in your browser to access Muixeranga d'Elx management.</p>
+            </div>
+        </div>
+    </noscript>
+
+    <div id="google-signin-overlay" class="gis-overlay" hidden aria-hidden="true">
+        <div id="google-signin-button" class="gis-button-host"></div>
+    </div>
+
+    <script>
+        (function () {
+            var language = "ca";
+            try {
+                var cached = localStorage.getItem("tabala.locale");
+                if (cached === "es" || cached === "en") language = cached;
+            } catch (_) { /* Storage may be blocked. */ }
+            document.documentElement.lang = language;
+            document.title = "Muixeranga d'Elx — " + {ca: "Gestió", es: "Gestión", en: "Management"}[language];
+            document.querySelectorAll("#tabala-boot-loader [lang], #wasm-unsupported-fallback [lang]")
+                .forEach(function (element) { element.hidden = element.lang !== language; });
+            document.getElementById("tabala-boot-loader").hidden = false;
+
+            function supportsWasmGc() {
+                try {
+                    if (typeof WebAssembly !== "object" || typeof WebAssembly.validate !== "function") {
+                        return false;
+                    }
+                    // Minimal WasmGC module declaring a single struct type (standard wasm-feature-detect probe).
+                    var bytes = new Uint8Array([
+                        0x00, 0x61, 0x73, 0x6d,
+                        0x01, 0x00, 0x00, 0x00,
+                        0x01, 0x05, 0x01, 0x5f, 0x01, 0x78, 0x00
+                    ]);
+                    return WebAssembly.validate(bytes);
+                } catch (_err) {
+                    return false;
+                }
+            }
+
+            if (!supportsWasmGc()) {
+                var loader = document.getElementById("tabala-boot-loader");
+                if (loader) {
+                    loader.hidden = true;
+                }
+                var fallback = document.getElementById("wasm-unsupported-fallback");
+                if (fallback) {
+                    fallback.hidden = false;
+                }
+                return;
+            }
+
+            var script = document.createElement("script");
+            script.type = "application/javascript";
+            script.src = "/webApp.js";
+            script.onerror = function () {
+                var loader = document.getElementById("tabala-boot-loader");
+                if (loader) {
+                    loader.hidden = true;
+                }
+                var fallback = document.getElementById("wasm-unsupported-fallback");
+                if (fallback) {
+                    fallback.hidden = false;
+                }
+            };
+            document.body.appendChild(script);
+        })();
+    </script>
 </body>
 </html>
