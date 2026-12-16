@@ -6,6 +6,9 @@ import com.bitdesal.tabala.model.enums.MemberStatus
 import com.bitdesal.tabala.model.enums.PreferredLocale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.test.*
 import kotlinx.datetime.LocalDate
 import kotlin.test.*
@@ -44,6 +47,17 @@ class MemberFormsTest {
         vm.clearAvatars()
         vm.avatar(file, thumbnail = true)
         assertEquals(5, repo.avatarRequests)
+    }
+
+    @Test
+    fun `parallel avatar loads keep a consistent cache`() = runTest {
+        val repo = RecordingMembers { byteArrayOf(1) }
+        val vm = MembersViewModel(repo, listOf(Permission.USERS_READ))
+        val files = List(30) { i -> FileRef("f$i", "/$i", "/$i/t", "image/png", 10) }
+        coroutineScope { files.map { file -> async { vm.avatar(file, thumbnail = true) } }.awaitAll() }
+        assertEquals(30, repo.avatarRequests)
+        coroutineScope { files.map { file -> async { vm.avatar(file, thumbnail = true) } }.awaitAll() }
+        assertEquals(30, repo.avatarRequests)
     }
 
     @Test

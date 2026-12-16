@@ -17,33 +17,39 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 private const val MAX_AVATAR_CACHE_BYTES = 4 * 1024 * 1024
 private const val MAX_AVATAR_ENTRIES = 200
 
-// Accessed from the directory's UI coroutines. Retain encoded bytes, not decoded bitmaps.
+// LRU of encoded bytes (not decoded bitmaps); Mutex guards map access across repository suspends.
 private class AvatarCache {
+    private val mutex = Mutex()
     private val entries = linkedMapOf<Pair<FileRef, Boolean>, ByteArray>()
     private var size = 0
 
     suspend fun load(file: FileRef, thumbnail: Boolean, repository: MembersRepository): ByteArray {
         val key = file to (thumbnail && file.thumbUrl != null)
-        entries.remove(key)?.let { cached ->
-            entries[key] = cached
-            return cached
+        mutex.withLock {
+            entries.remove(key)?.let { cached ->
+                entries[key] = cached
+                return cached
+            }
         }
         val bytes = repository.avatar(file, thumbnail)
         if (bytes.isEmpty() || bytes.size > MAX_AVATAR_CACHE_BYTES) return bytes
-        // A second request can finish while this one is suspended.
-        entries[key]?.let { return it }
-        while (entries.size >= MAX_AVATAR_ENTRIES || size + bytes.size > MAX_AVATAR_CACHE_BYTES) {
-            val oldest = entries.entries.first()
-            size -= oldest.value.size
-            entries.remove(oldest.key)
+        return mutex.withLock {
+            entries[key]?.let { return@withLock it }
+            while (entries.size >= MAX_AVATAR_ENTRIES || size + bytes.size > MAX_AVATAR_CACHE_BYTES) {
+                val oldest = entries.entries.first()
+                size -= oldest.value.size
+                entries.remove(oldest.key)
+            }
+            entries[key] = bytes
+            size += bytes.size
+            bytes
         }
-        entries[key] = bytes
-        size += bytes.size
-        return bytes
     }
 }
 
