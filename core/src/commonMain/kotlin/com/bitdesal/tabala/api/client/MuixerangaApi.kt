@@ -7,6 +7,7 @@ import com.bitdesal.tabala.api.AuthTokenResponse
 import com.bitdesal.tabala.api.ErrorCodes
 import com.bitdesal.tabala.api.GoogleAuthRequest
 import com.bitdesal.tabala.api.HealthResponse
+import com.bitdesal.tabala.api.MeExportResponse
 import com.bitdesal.tabala.api.MeResponse
 import com.bitdesal.tabala.api.RefreshRequest
 import com.bitdesal.tabala.api.SessionSummary
@@ -132,6 +133,13 @@ class MuixerangaApi(
             applyBearerAuth()
             contentType(ContentType.Application.Json)
             setBody(patch)
+        }
+        return decodeOrThrow(response)
+    }
+
+    suspend fun exportMe(): MeExportResponse {
+        val response = httpClient.get(endpointUrl("/api/v1/me/export")) {
+            applyBearerAuth()
         }
         return decodeOrThrow(response)
     }

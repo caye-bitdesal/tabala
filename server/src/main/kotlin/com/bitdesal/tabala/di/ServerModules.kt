@@ -14,6 +14,7 @@ import com.bitdesal.tabala.files.FileStorageService
 import com.bitdesal.tabala.files.ImagePipeline
 import com.bitdesal.tabala.http.TokenBucketStore
 import com.bitdesal.tabala.mapping.UserSelfMapper
+import com.bitdesal.tabala.me.MeExportService
 import com.bitdesal.tabala.routes.UserSelfLoader
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
@@ -61,5 +62,13 @@ fun serverModules(
         )
     }
     single<UserSelfLoader> { get<UserSelfMapper>() }
+    single {
+        MeExportService(
+            databaseAccess = get(),
+            userSelfMapper = get(),
+            clock = get(),
+            publicBaseUrl = get<EnvConfig>().publicBaseUrl,
+        )
+    }
     single { TokenBucketStore(clock = get()) }
 }

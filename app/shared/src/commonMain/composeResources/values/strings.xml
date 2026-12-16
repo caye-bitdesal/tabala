@@ -68,4 +68,71 @@
     <string name="cd_user_menu">Menú d\'usuari</string>
     <string name="cd_primary_action">Acció principal</string>
     <string name="cd_close">Tanca</string>
+
+    <string name="consent_setup_title">Configuració inicial</string>
+    <string name="consent_setup_subtitle">Abans d\'accedir a la gestió interna, revisa i accepta el tractament de les teues dades personals.</string>
+    <string name="consent_setup_privacy_link">Llig la política de privacitat</string>
+    <string name="consent_setup_accept_label">Accepte la política de privacitat i el tractament de les meues dades personals per part de la Muixeranga d\'Elx.</string>
+    <string name="consent_setup_signed_by_label">Signat per</string>
+    <string name="consent_setup_signed_by_hint">Nom i cognoms de la persona que accepta el consentiment.</string>
+    <string name="consent_setup_minor_hint">Com que ets menor d\'edat, ha de signar un pare, mare o tutor/a legal indicant el seu nom complet.</string>
+    <string name="consent_setup_optional_heading">Preferències opcionals</string>
+    <string name="consent_setup_submit">Accepta i continua</string>
+    <string name="consent_setup_submitting">Desant…</string>
+
+    <string name="profile_title">El meu perfil</string>
+    <string name="profile_subtitle">Gestiona la teua informació personal i les preferències de privacitat.</string>
+    <string name="profile_change_photo">Canvia la foto</string>
+    <string name="profile_photo_coming_soon">El canvi de foto de perfil estarà disponible pròximament.</string>
+    <string name="profile_section_personal">Informació personal</string>
+    <string name="profile_section_emergency">Contacte i emergència</string>
+    <string name="profile_section_privacy">Privacitat i dades</string>
+    <string name="profile_section_readonly">Informació de només lectura</string>
+    <string name="profile_readonly_hint">Per a canviar-ho, parla amb la junta.</string>
+
+    <string name="profile_field_nickname">Malnom</string>
+    <string name="profile_field_phone">Telèfon</string>
+    <string name="profile_field_street">Carrer i número</string>
+    <string name="profile_field_postal_code">Codi postal</string>
+    <string name="profile_field_city">Ciutat</string>
+    <string name="profile_field_province">Província</string>
+    <string name="profile_field_about_me">Sobre mi</string>
+    <string name="profile_field_shirt_size">Talla de camiseta</string>
+    <string name="profile_field_trousers_size">Talla de pantaló</string>
+    <string name="profile_field_locale">Idioma de la interfície</string>
+    <string name="profile_field_emergency_name">Nom del contacte</string>
+    <string name="profile_field_emergency_relationship">Relació</string>
+    <string name="profile_field_emergency_phone">Telèfon d\'emergència</string>
+    <string name="profile_option_none">Sense indicar</string>
+
+    <string name="profile_consent_public_profile">Perfil públic a la web</string>
+    <string name="profile_consent_image_rights">Drets d\'imatge</string>
+    <string name="profile_consent_whatsapp">Grup de WhatsApp</string>
+
+    <string name="profile_export_title">Descarrega les meues dades</string>
+    <string name="profile_export_description">Descarrega una còpia en format JSON de la informació que guarda la colla.</string>
+    <string name="profile_export_button">Descarrega les meues dades</string>
+    <string name="profile_export_downloading">Preparant descàrrega…</string>
+    <string name="profile_export_success">S\'ha descarregat la còpia de les teues dades.</string>
+
+    <string name="profile_readonly_name">NOM</string>
+    <string name="profile_readonly_last_names">COGNOMS</string>
+    <string name="profile_readonly_joined_at">DATA D\'ALTA</string>
+    <string name="profile_readonly_minor">MENOR D\'EDAT</string>
+    <string name="profile_readonly_minor_yes">Sí</string>
+    <string name="profile_readonly_status">ESTAT</string>
+    <string name="profile_readonly_membership_type">TIPUS DE MEMBRE</string>
+    <string name="profile_readonly_roles">CÀRRECS ACTUALS</string>
+    <string name="profile_readonly_no_roles">Sense càrrecs assignats</string>
+    <string name="profile_readonly_notes">NOTES</string>
+    <string name="profile_readonly_guardians">TUTORS LEGALS</string>
+
+    <string name="profile_save_success">Els canvis s\'han desat correctament.</string>
+    <string name="profile_load_error">No s\'ha pogut carregar el teu perfil.</string>
+    <string name="profile_save_error">No s\'han pogut desar els canvis. Torna-ho a provar.</string>
+    <string name="profile_export_error">No s\'han pogut descarregar les teues dades.</string>
+    <string name="profile_error_required">Aquest camp és obligatori.</string>
+    <string name="profile_error_max_length">Aquest camp supera la longitud màxima permesa.</string>
+    <string name="profile_error_invalid_phone">Introdueix un telèfon vàlid (ex. 600 234 567 o +34600234567).</string>
+    <string name="profile_error_invalid_value">Valor no vàlid.</string>
 </resources>

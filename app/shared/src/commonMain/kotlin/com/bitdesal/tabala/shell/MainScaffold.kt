@@ -69,6 +69,7 @@ import tabala.app.shared.generated.resources.nav_more
 import tabala.app.shared.generated.resources.nav_org_chart
 import tabala.app.shared.generated.resources.tabala_crest
 import tabala.app.shared.generated.resources.user_menu_logout
+import tabala.app.shared.generated.resources.user_menu_my_data
 import tabala.app.shared.generated.resources.user_menu_profile
 import tabala.app.shared.generated.resources.user_menu_sessions
 
@@ -122,6 +123,7 @@ fun MainScaffold(
     onOpenSessions: () -> Unit,
     onLogout: () -> Unit,
     modifier: Modifier = Modifier,
+    onExportMyData: (() -> Unit)? = null,
     mobileTitleRes: StringResource? = null,
     mobileTitleIcon: ImageVector? = null,
     onPrimaryAction: (() -> Unit)? = null,
@@ -154,6 +156,12 @@ fun MainScaffold(
                     showMoreSheet = false
                     onOpenSessions()
                 },
+                onExportMyData = onExportMyData?.let { action ->
+                    {
+                        showMoreSheet = false
+                        action()
+                    }
+                },
                 onLogout = {
                     showMoreSheet = false
                     onLogout()
@@ -174,6 +182,7 @@ fun MainScaffold(
                         user = user,
                         onOpenProfile = onOpenProfile,
                         onOpenSessions = onOpenSessions,
+                        onExportMyData = onExportMyData,
                         onLogout = onLogout,
                     )
                 } else {
@@ -184,6 +193,7 @@ fun MainScaffold(
                         onSelectTab = onSelectTab,
                         onOpenProfile = onOpenProfile,
                         onOpenSessions = onOpenSessions,
+                        onExportMyData = onExportMyData,
                         onLogout = onLogout,
                     )
                 }
@@ -258,6 +268,7 @@ private fun DesktopTopBar(
     onSelectTab: (String) -> Unit,
     onOpenProfile: () -> Unit,
     onOpenSessions: () -> Unit,
+    onExportMyData: (() -> Unit)?,
     onLogout: () -> Unit,
 ) {
     var showUserMenu by remember { mutableStateOf(false) }
@@ -397,6 +408,12 @@ private fun DesktopTopBar(
                             showUserMenu = false
                             onOpenSessions()
                         },
+                        onExportMyData = onExportMyData?.let { action ->
+                            {
+                                showUserMenu = false
+                                action()
+                            }
+                        },
                         onLogout = {
                             showUserMenu = false
                             onLogout()
@@ -460,6 +477,7 @@ private fun MobileTopBar(
     user: ShellUserSummary,
     onOpenProfile: () -> Unit,
     onOpenSessions: () -> Unit,
+    onExportMyData: (() -> Unit)?,
     onLogout: () -> Unit,
 ) {
     var showUserMenu by remember { mutableStateOf(false) }
@@ -514,6 +532,12 @@ private fun MobileTopBar(
                         onOpenSessions = {
                             showUserMenu = false
                             onOpenSessions()
+                        },
+                        onExportMyData = onExportMyData?.let { action ->
+                            {
+                                showUserMenu = false
+                                action()
+                            }
                         },
                         onLogout = {
                             showUserMenu = false
@@ -640,6 +664,7 @@ private fun UserDropdownMenu(
     onDismiss: () -> Unit,
     onOpenProfile: () -> Unit,
     onOpenSessions: () -> Unit,
+    onExportMyData: (() -> Unit)?,
     onLogout: () -> Unit,
 ) {
     DropdownMenu(
@@ -693,6 +718,20 @@ private fun UserDropdownMenu(
             },
             onClick = onOpenSessions,
         )
+        if (onExportMyData != null) {
+            DropdownMenuItem(
+                text = { Text(stringResource(Res.string.user_menu_my_data), color = TabalaColors.Black) },
+                leadingIcon = {
+                    Icon(
+                        imageVector = TabalaIcons.Download,
+                        contentDescription = null,
+                        tint = TabalaColors.InkSecondary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                },
+                onClick = onExportMyData,
+            )
+        }
         HorizontalDivider(color = TabalaColors.BorderLight)
         DropdownMenuItem(
             text = {
@@ -723,6 +762,7 @@ private fun MobileMoreSheet(
     onSelectTab: (String) -> Unit,
     onOpenProfile: () -> Unit,
     onOpenSessions: () -> Unit,
+    onExportMyData: (() -> Unit)?,
     onLogout: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -764,6 +804,14 @@ private fun MobileMoreSheet(
                 tint = TabalaColors.Black,
                 onClick = onOpenSessions,
             )
+            if (onExportMyData != null) {
+                MobileSheetRow(
+                    label = stringResource(Res.string.user_menu_my_data),
+                    icon = TabalaIcons.Download,
+                    tint = TabalaColors.Black,
+                    onClick = onExportMyData,
+                )
+            }
             MobileSheetRow(
                 label = stringResource(Res.string.user_menu_logout),
                 icon = TabalaIcons.Logout,

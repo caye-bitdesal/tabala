@@ -24,9 +24,11 @@ import com.bitdesal.tabala.http.configureRequestLogging
 import com.bitdesal.tabala.http.installRateLimit
 import com.bitdesal.tabala.http.withRateLimit
 import com.bitdesal.tabala.mapping.UserSelfMapper
+import com.bitdesal.tabala.me.MeExportService
 import com.bitdesal.tabala.routes.registerAuthRoutes
 import com.bitdesal.tabala.routes.registerFileRoutes
 import com.bitdesal.tabala.routes.registerHealthRoutes
+import com.bitdesal.tabala.routes.registerMeExportRoutes
 import com.bitdesal.tabala.routes.registerMeRoutes
 import com.bitdesal.tabala.routes.registerOpenApiRoutes
 import io.ktor.http.HttpStatusCode
@@ -80,6 +82,7 @@ fun Application.module(
     val accountLinkingService by inject<AccountLinkingService>()
     val bootstrapAdmin by inject<BootstrapAdmin>()
     val userSelfMapper by inject<UserSelfMapper>()
+    val meExportService by inject<MeExportService>()
     val tokenBucketStore by inject<TokenBucketStore>()
     val fileStorageService by inject<FileStorageService>()
     val fileAccessPolicy by inject<FileAccessPolicy>()
@@ -141,6 +144,10 @@ fun Application.module(
                     databaseAccess = databaseAccess,
                     userSelfMapper = userSelfMapper,
                     sessionService = sessionService,
+                    clock = clock,
+                )
+                registerMeExportRoutes(
+                    meExportService = meExportService,
                     clock = clock,
                 )
                 registerFileRoutes(

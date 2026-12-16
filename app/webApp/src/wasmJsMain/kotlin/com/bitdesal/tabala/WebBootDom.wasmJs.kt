@@ -9,6 +9,13 @@ private fun jsReadApiBaseUrlMeta(): String = js(
     })()""",
 )
 
+private fun jsReadPrivacyPolicyUrlMeta(): String = js(
+    """(() => {
+        const meta = document.querySelector('meta[name="tabala-privacy-policy-url"]');
+        return meta ? (meta.getAttribute('content') || '') : '';
+    })()""",
+)
+
 private fun jsHideBootLoader(): Unit = js(
     """(() => {
         const loader = document.getElementById('tabala-boot-loader');
@@ -19,6 +26,8 @@ private fun jsHideBootLoader(): Unit = js(
 )
 
 actual fun readConfiguredApiBaseUrl(): String? = jsReadApiBaseUrlMeta().takeIf { it.isNotBlank() }
+
+actual fun readConfiguredPrivacyPolicyUrl(): String? = jsReadPrivacyPolicyUrlMeta().takeIf { it.isNotBlank() }
 
 actual fun hideBootLoader() {
     jsHideBootLoader()

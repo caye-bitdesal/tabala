@@ -8,6 +8,7 @@ import com.bitdesal.tabala.api.AuthTokenResponse
 import com.bitdesal.tabala.api.ErrorCodes
 import com.bitdesal.tabala.api.GoogleAuthRequest
 import com.bitdesal.tabala.api.HealthResponse
+import com.bitdesal.tabala.api.MeExportResponse
 import com.bitdesal.tabala.api.MeResponse
 import com.bitdesal.tabala.api.PatchField
 import com.bitdesal.tabala.api.Permission
@@ -260,5 +261,42 @@ class MuixerangaApiTest {
         assertEquals(expectedRef, uploaded)
         api.deleteMyAvatar()
         assertEquals(listOf(HttpMethod.Put, HttpMethod.Delete), seenMethods)
+    }
+
+    @Test
+    fun `exportMe calls GET me export with Bearer auth and decodes MeExportResponse`() = runTest {
+        val expected = MeExportResponse(
+            exportedAt = now,
+            user = sampleUser,
+            sessions = listOf(
+                SessionSummary(
+                    id = "sid-1",
+                    clientType = AuthClientType.WEB,
+                    createdAt = now,
+                    lastUsedAt = now,
+                    expiresAt = now,
+                    current = true,
+                ),
+            ),
+        )
+        val engine = MockEngine { request ->
+            assertEquals(HttpMethod.Get, request.method)
+            assertEquals("/api/v1/me/export", request.url.encodedPath)
+            assertEquals("Bearer token-xyz", request.headers[HttpHeaders.Authorization])
+            respond(
+                TabalaJson.encodeToString(expected),
+                HttpStatusCode.OK,
+                jsonHeaders,
+            )
+        }
+        val api = MuixerangaApi(
+            baseUrl = "https://api.muixerangadelx.com",
+            httpClient = createTabalaHttpClient(engine),
+            accessTokenProvider = { "token-xyz" },
+        )
+
+        val actual = api.exportMe()
+        assertEquals(1, actual.formatVersion)
+        assertEquals(expected, actual)
     }
 }

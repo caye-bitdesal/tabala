@@ -4,6 +4,7 @@ import com.bitdesal.tabala.api.ApiErrorDetail
 import com.bitdesal.tabala.api.ApiErrorResponse
 import com.bitdesal.tabala.api.AuthTokenResponse
 import com.bitdesal.tabala.api.ErrorCodes
+import com.bitdesal.tabala.api.MeResponse
 import com.bitdesal.tabala.api.TabalaJson
 import com.bitdesal.tabala.api.client.ApiClientException
 import com.bitdesal.tabala.api.client.MuixerangaApi
@@ -57,6 +58,7 @@ data class AccessTokenState(
 sealed interface SessionEvent {
     data object SessionExpired : SessionEvent
     data object ConsentRequired : SessionEvent
+    data class MeUpdated(val me: MeResponse) : SessionEvent
 }
 
 /**
@@ -79,6 +81,7 @@ class SessionManager(
     val events: SharedFlow<SessionEvent> = _events.asSharedFlow()
 
     private var lastRefreshResponse: AuthTokenResponse? = null
+    private var lastKnownMe: MeResponse? = null
 
     private val rawHttpClient: HttpClient = createTabalaHttpClient(engine)
 
@@ -103,6 +106,14 @@ class SessionManager(
     fun clearSession() {
         _accessToken.value = null
         lastRefreshResponse = null
+        lastKnownMe = null
+    }
+
+    fun lastKnownPermissions(): List<String> = lastKnownMe?.permissions.orEmpty()
+
+    fun notifyMeUpdated(me: MeResponse) {
+        lastKnownMe = me
+        _events.tryEmit(SessionEvent.MeUpdated(me))
     }
 
     suspend fun getValidAccessToken(): String? {

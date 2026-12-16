@@ -307,6 +307,41 @@ paths:
         "422":
           $ref: "#/components/responses/ValidationFailed"
 
+  /api/v1/me/export:
+    get:
+      tags: [Me]
+      operationId: exportMyData
+      summary: Export all personal data for the signed-in user (RGPD)
+      description: >-
+        Returns a structured JSON export (`formatVersion: 1`) containing the
+        signed-in user's self-visible profile (including `notes`,
+        `emergencyContact`, `isMinor`, and `guardians` when minor), `positions`,
+        own `attendance`, own `documents` metadata (`user_id = me`), and active
+        `sessions`. Never exposes `google_identities`, refresh token hashes, or
+        board-only fields. Allowed before `consent.dataProcessing` is accepted.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Personal data export JSON attachment.
+          headers:
+            Content-Disposition:
+              description: '`attachment; filename="muixeranga-dades-YYYY-MM-DD.json"`'
+              schema:
+                type: string
+            Cache-Control:
+              description: Always `private, no-store`.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MeExportResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
   /api/v1/me/sessions:
     get:
       tags: [Me]
@@ -1097,3 +1132,106 @@ components:
           anyOf:
             - $ref: "#/components/schemas/UserConsentPatch"
             - type: "null"
+
+    DocumentKind:
+      type: string
+      enum: [minutes, invoice, contract, grant, statutes, insurance, consent, other]
+
+    AttendanceStatus:
+      type: string
+      enum: ["yes", "no", "maybe", "attended", "absent"]
+
+    OrgRoleHolder:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        lastNames:
+          type: ["string", "null"]
+        nickname:
+          type: ["string", "null"]
+        avatar:
+          anyOf:
+            - $ref: "#/components/schemas/FileRef"
+            - type: "null"
+
+    Attendance:
+      type: object
+      required: [id, eventId, userId, status, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+        eventId:
+          type: string
+        userId:
+          type: string
+        status:
+          $ref: "#/components/schemas/AttendanceStatus"
+        comment:
+          type: ["string", "null"]
+        answeredAt:
+          type: ["string", "null"]
+          format: date-time
+        user:
+          anyOf:
+            - $ref: "#/components/schemas/OrgRoleHolder"
+            - type: "null"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    DocumentSummary:
+      type: object
+      required: [id, title, kind, file, createdAt]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        kind:
+          $ref: "#/components/schemas/DocumentKind"
+        date:
+          type: ["string", "null"]
+          format: date
+        file:
+          $ref: "#/components/schemas/FileRef"
+        notes:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+
+    MeExportResponse:
+      type: object
+      required: [exportedAt, formatVersion, user, positions, attendance, documents, sessions]
+      properties:
+        exportedAt:
+          type: string
+          format: date-time
+        formatVersion:
+          type: integer
+          const: 1
+        user:
+          $ref: "#/components/schemas/UserSelf"
+        positions:
+          type: array
+          items:
+            $ref: "#/components/schemas/UserPositionSummary"
+        attendance:
+          type: array
+          items:
+            $ref: "#/components/schemas/Attendance"
+        documents:
+          type: array
+          items:
+            $ref: "#/components/schemas/DocumentSummary"
+        sessions:
+          type: array
+          items:
+            $ref: "#/components/schemas/SessionSummary"

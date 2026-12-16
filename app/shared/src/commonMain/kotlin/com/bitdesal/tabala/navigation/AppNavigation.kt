@@ -74,6 +74,16 @@ fun AppNavigation(
             subtitle = stringResource(Res.string.placeholder_coming_soon),
         )
     },
+    profileContent: @Composable (
+        me: MeResponse,
+        onMeUpdated: (MeResponse) -> Unit,
+    ) -> Unit = { _, _ ->
+        PlaceholderScreen(
+            title = stringResource(Res.string.user_menu_profile),
+            subtitle = stringResource(Res.string.placeholder_profile_subtitle),
+        )
+    },
+    onExportMyData: (() -> Unit)? = null,
     consentSetupContent: @Composable (
         me: MeResponse,
         onMeUpdated: (MeResponse) -> Unit,
@@ -161,9 +171,12 @@ fun AppNavigation(
                 initialRequestedPath = pendingDeepLink,
                 historyController = historyController,
                 onDeepLinkConsumed = { pendingDeepLink = null },
+                onMeUpdated = authViewModel::onMeUpdated,
                 onLogout = authViewModel::logout,
                 onSessionRevoked = authViewModel::onSessionRevokedLocally,
+                onExportMyData = onExportMyData,
                 sessionsContent = sessionsContent,
+                profileContent = profileContent,
                 modifier = modifier,
             )
         }
@@ -176,9 +189,12 @@ private fun AuthenticatedShellHost(
     initialRequestedPath: String?,
     historyController: WebHistoryController,
     onDeepLinkConsumed: () -> Unit,
+    onMeUpdated: (MeResponse) -> Unit,
     onLogout: () -> Unit,
     onSessionRevoked: () -> Unit,
+    onExportMyData: (() -> Unit)?,
     sessionsContent: @Composable (onSessionRevoked: () -> Unit) -> Unit,
+    profileContent: @Composable (me: MeResponse, onMeUpdated: (MeResponse) -> Unit) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val navController = rememberNavController()
@@ -243,6 +259,7 @@ private fun AuthenticatedShellHost(
         onSelectTab = ::navigateTo,
         onOpenProfile = { navigateTo(ShellRoutes.MY_PROFILE) },
         onOpenSessions = { navigateTo(ShellRoutes.SESSIONS) },
+        onExportMyData = onExportMyData,
         onLogout = onLogout,
         mobileTitleRes = mobileTitleMeta?.first,
         mobileTitleIcon = mobileTitleMeta?.second,
@@ -262,10 +279,7 @@ private fun AuthenticatedShellHost(
                 }
             }
             composable(route = ShellRoutes.MY_PROFILE) {
-                PlaceholderScreen(
-                    title = stringResource(Res.string.user_menu_profile),
-                    subtitle = stringResource(Res.string.placeholder_profile_subtitle),
-                )
+                profileContent(me, onMeUpdated)
             }
             composable(route = ShellRoutes.SESSIONS) {
                 sessionsContent(onSessionRevoked)
