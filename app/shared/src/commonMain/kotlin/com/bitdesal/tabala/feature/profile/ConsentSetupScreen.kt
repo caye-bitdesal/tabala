@@ -40,6 +40,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
@@ -90,6 +91,7 @@ fun ConsentSetupScreen(
     privacyPolicyUrl: String = DEFAULT_PRIVACY_POLICY_URL,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val currentOnMeUpdated by rememberUpdatedState(onMeUpdated)
 
     LaunchedEffect(me.user.id, me.user.version) {
         viewModel.bindMe(me)
@@ -98,7 +100,7 @@ fun ConsentSetupScreen(
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             if (event is ProfileEvent.MeUpdated) {
-                onMeUpdated(event.me)
+                currentOnMeUpdated(event.me)
             }
         }
     }
