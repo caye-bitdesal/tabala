@@ -86,6 +86,7 @@ local.properties
 
 ### local environment values
 .env.local
+server/.env.local
 
 ### local db
 data/*.db

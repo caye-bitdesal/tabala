@@ -1,4 +1,3 @@
-import org.apache.tools.ant.filters.ReplaceTokens
 import org.gradle.language.jvm.tasks.ProcessResources
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 
@@ -37,20 +36,20 @@ kotlin {
     }
 }
 
+private fun resolvedApiBaseUrl(): String =
+    apiBaseUrlProvider.orNull?.trim().orEmpty().ifEmpty { "http://localhost:8080/api/v1" }
+
+private fun resolvedPrivacyPolicyUrl(): String =
+    privacyPolicyUrlProvider.orNull?.trim().orEmpty().ifEmpty { "https://muixerangadelx.com/privacitat" }
+
 tasks.withType<ProcessResources>().configureEach {
-    val resolvedUrl = apiBaseUrlProvider.get().ifEmpty { "http://localhost:8080/api/v1" }
-    val resolvedPrivacyPolicyUrl = privacyPolicyUrlProvider.get().ifEmpty { "https://muixerangadelx.com/privacitat" }
-    inputs.property("apiBaseUrl", resolvedUrl)
-    inputs.property("privacyPolicyUrl", resolvedPrivacyPolicyUrl)
+    inputs.property("apiBaseUrl", apiBaseUrlProvider)
+    inputs.property("privacyPolicyUrl", privacyPolicyUrlProvider)
     filesMatching("index.html") {
-        filter(
-            mapOf(
-                "tokens" to mapOf(
-                    "API_BASE_URL" to resolvedUrl,
-                    "PRIVACY_POLICY_URL" to resolvedPrivacyPolicyUrl,
-                ),
-            ),
-            ReplaceTokens::class.java,
-        )
+        filter { line ->
+            line
+                .replace("@API_BASE_URL@", resolvedApiBaseUrl())
+                .replace("@PRIVACY_POLICY_URL@", resolvedPrivacyPolicyUrl())
+        }
     }
 }
