@@ -1,6 +1,9 @@
 package com.bitdesal.tabala.di
 
 import com.bitdesal.tabala.api.client.MuixerangaApi
+import com.bitdesal.tabala.feature.profile.DefaultProfileRepository
+import com.bitdesal.tabala.feature.profile.ProfileRepository
+import com.bitdesal.tabala.feature.profile.ProfileViewModel
 import com.bitdesal.tabala.platform.GoogleSignInBridge
 import com.bitdesal.tabala.platform.WebHistoryController
 import com.bitdesal.tabala.platform.createGoogleSignInBridge
@@ -53,8 +56,10 @@ fun sharedModules(
         single<MuixerangaApi> { get<SessionManager>().api }
         single<GoogleSignInBridge> { createGoogleSignInBridge() }
         single<WebHistoryController> { createWebHistoryController() }
+        single<ProfileRepository> { DefaultProfileRepository(api = get(), sessionManager = get()) }
         viewModel { AuthViewModel(sessionManager = get(), googleSignInBridge = get()) }
         viewModel { SessionsViewModel(api = get()) }
+        viewModel { ProfileViewModel(repository = get()) }
     },
 )
 

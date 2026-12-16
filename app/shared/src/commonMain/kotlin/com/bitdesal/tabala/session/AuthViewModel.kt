@@ -184,6 +184,7 @@ class AuthViewModel(
                             _uiState.value = AuthUiState.ConsentRequired(current.me)
                         }
                     }
+                    is SessionEvent.MeUpdated -> applyMeResponse(event.me)
                 }
             }
         }

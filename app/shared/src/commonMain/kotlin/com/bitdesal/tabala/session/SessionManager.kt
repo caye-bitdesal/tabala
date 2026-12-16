@@ -4,6 +4,7 @@ import com.bitdesal.tabala.api.ApiErrorDetail
 import com.bitdesal.tabala.api.ApiErrorResponse
 import com.bitdesal.tabala.api.AuthTokenResponse
 import com.bitdesal.tabala.api.ErrorCodes
+import com.bitdesal.tabala.api.MeResponse
 import com.bitdesal.tabala.api.TabalaJson
 import com.bitdesal.tabala.api.client.ApiClientException
 import com.bitdesal.tabala.api.client.MuixerangaApi
@@ -57,6 +58,7 @@ data class AccessTokenState(
 sealed interface SessionEvent {
     data object SessionExpired : SessionEvent
     data object ConsentRequired : SessionEvent
+    data class MeUpdated(val me: MeResponse) : SessionEvent
 }
 
 /**
@@ -103,6 +105,10 @@ class SessionManager(
     fun clearSession() {
         _accessToken.value = null
         lastRefreshResponse = null
+    }
+
+    fun notifyMeUpdated(me: MeResponse) {
+        _events.tryEmit(SessionEvent.MeUpdated(me))
     }
 
     suspend fun getValidAccessToken(): String? {
