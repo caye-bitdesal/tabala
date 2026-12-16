@@ -51,7 +51,6 @@ fun CalendarScreen(me: MeResponse, eventId: String?, navigate: (String?) -> Unit
     val today = remember { DateTimeFormat.toMadridLocalDateTime(now).date }
 
     LaunchedEffect(vm, eventId) { vm.open(eventId) }
-    LaunchedEffect(vm, state.month, state.filters.category, state.filters.status) { vm.reload() }
     LaunchedEffect(state.closeRequested) { if (state.closeRequested) navigate(null) }
 
     val filtered = remember(state.events, state.filters) { state.events.filter(state.filters::matches) }

@@ -89,10 +89,21 @@ class CalendarViewModel(
     }
 
     fun setViewMode(mode: CalendarViewMode) = mutable.update { it.copy(viewMode = mode) }
-    fun filter(filters: CalendarFilters) = mutable.update { it.copy(filters = filters) }
-    fun setMonth(month: LocalDate) = mutable.update { it.copy(month = month.atMonthStart()) }
-    fun shiftMonth(delta: Int) = mutable.update {
-        it.copy(month = it.month.plus(DatePeriod(months = delta)).atMonthStart())
+    fun filter(filters: CalendarFilters) {
+        mutable.update { it.copy(filters = filters) }
+        reloadEvents()
+    }
+
+    fun setMonth(month: LocalDate) {
+        mutable.update { it.copy(month = month.atMonthStart()) }
+        reloadEvents()
+    }
+
+    fun shiftMonth(delta: Int) {
+        mutable.update {
+            it.copy(month = it.month.plus(DatePeriod(months = delta)).atMonthStart())
+        }
+        reloadEvents()
     }
 
     fun showCreate(open: Boolean) = mutable.update {
@@ -101,7 +112,11 @@ class CalendarViewModel(
 
     fun upcoming(open: Boolean) = mutable.update { it.copy(upcomingOpen = open) }
 
-    fun reload() = open(selectedId)
+    private fun reloadEvents() {
+        loading?.cancel()
+        val id = selectedId
+        runOperation(replaceInFlight = true) { refresh(id) }
+    }
 
     private suspend fun refresh(id: String?) {
         val current = mutable.value
@@ -111,8 +126,9 @@ class CalendarViewModel(
         if (selectedId == id) mutable.update { it.copy(events = events, detail = detail) }
     }
 
-    private fun runOperation(action: suspend () -> Unit) {
-        if (mutable.value.busy) return
+    private fun runOperation(action: suspend () -> Unit, replaceInFlight: Boolean = false) {
+        if (mutable.value.busy && !replaceInFlight) return
+        if (replaceInFlight) loading?.cancel()
         mutable.update { it.copy(busy = true, error = null) }
         loading = viewModelScope.launch {
             try {
