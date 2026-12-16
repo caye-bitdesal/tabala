@@ -36,6 +36,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.bitdesal.tabala.api.MeResponse
+import com.bitdesal.tabala.i18n.LocalLanguage
 import com.bitdesal.tabala.platform.GoogleSignInBridge
 import com.bitdesal.tabala.platform.WebHistoryController
 import com.bitdesal.tabala.session.AuthUiState
@@ -201,8 +202,9 @@ private fun AuthenticatedShellHost(
     val visibleTabs = remember(me.permissions) {
         ShellNavigationPolicy.visibleTabs(me.permissions)
     }
-    val userSummary = remember(me.user) {
-        me.user.toShellUserSummary()
+    val locale = LocalLanguage.current
+    val userSummary = remember(me.user, locale) {
+        me.user.toShellUserSummary(locale)
     }
     val startDestination = remember(me.user.id, me.permissions) {
         ShellNavigationPolicy.resolvePostAuthRoute(
@@ -279,7 +281,7 @@ private fun AuthenticatedShellHost(
                 }
             }
             composable(route = ShellRoutes.MY_PROFILE) {
-                profileContent(me, onMeUpdated)
+                profileContent(latestMe, onMeUpdated)
             }
             composable(route = ShellRoutes.SESSIONS) {
                 sessionsContent(onSessionRevoked)

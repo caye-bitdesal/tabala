@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Muixeranga d\'Elx</string>
+    <string name="app_name">Muixeranga d'Elx</string>
     <string name="app_subtitle">Gestión</string>
     <string name="section_kicker">GESTIÓN INTERNA</string>
 
@@ -13,13 +13,26 @@
     <string name="nav_config">Configuración</string>
     <string name="nav_more">Más</string>
 
+    <string name="language">Idioma</string>
+    <string name="language_sync_failed">No se ha podido guardar el idioma en tu cuenta.</string>
+    <string name="error_generic">No se ha podido completar la acción. Inténtalo de nuevo.</string>
+    <string name="error_invalid_request">Revisa los datos introducidos.</string>
+    <string name="error_forbidden">No tienes permiso para realizar esta acción.</string>
+    <string name="error_session">La sesión ha caducado. Vuelve a iniciar sesión.</string>
+    <string name="error_not_found">No se ha encontrado el elemento.</string>
+    <string name="error_rate_limited">Demasiados intentos. Inténtalo más tarde.</string>
+    <string name="error_duplicate">Este elemento ya existe.</string>
+    <string name="error_in_use">Este elemento está en uso.</string>
+    <string name="error_file_size">El archivo es demasiado grande.</string>
+    <string name="error_file_type">Formato de archivo no admitido.</string>
+
     <string name="user_menu_profile">Mi perfil</string>
     <string name="user_menu_sessions">Sesiones abiertas</string>
     <string name="user_menu_my_data">Mis datos</string>
     <string name="user_menu_logout">Cerrar sesión</string>
 
-    <string name="login_title">Muixeranga d\'Elx</string>
-    <string name="login_subtitle">Gestión interna de la Muixeranga d\'Elx</string>
+    <string name="login_title">Muixeranga d'Elx</string>
+    <string name="login_subtitle">Gestión interna de la Muixeranga d'Elx</string>
     <string name="login_checking_session">Comprobando sesión…</string>
     <string name="login_signing_in">Iniciando sesión…</string>
     <string name="login_not_invited">Esta cuenta de Google (%1$s) no tiene acceso. Pide a la junta que te dé de alta con este correo.</string>
@@ -64,7 +77,7 @@
     <string name="sessions_revoke_error">No se ha podido cerrar la sesión seleccionada.</string>
     <string name="sessions_logout_all_error">No se han podido cerrar todas las sesiones.</string>
 
-    <string name="cd_crest">Escudo de la Muixeranga d\'Elx</string>
+    <string name="cd_crest">Escudo de la Muixeranga d'Elx</string>
     <string name="cd_user_menu">Menú de usuario</string>
     <string name="cd_primary_action">Acción principal</string>
     <string name="cd_close">Cerrar</string>
@@ -72,7 +85,7 @@
     <string name="consent_setup_title">Configuración inicial</string>
     <string name="consent_setup_subtitle">Antes de acceder a la gestión interna, revisa y acepta el tratamiento de tus datos personales.</string>
     <string name="consent_setup_privacy_link">Lee la política de privacidad</string>
-    <string name="consent_setup_accept_label">Acepto la política de privacidad y el tratamiento de mis datos personales por parte de la Muixeranga d\'Elx.</string>
+    <string name="consent_setup_accept_label">Acepto la política de privacidad y el tratamiento de mis datos personales por parte de la Muixeranga d'Elx.</string>
     <string name="consent_setup_signed_by_label">Firmado por</string>
     <string name="consent_setup_signed_by_hint">Nombre y apellidos de la persona que acepta el consentimiento.</string>
     <string name="consent_setup_minor_hint">Al ser menor de edad, debe firmar un padre, madre o tutor/a legal indicando su nombre completo.</string>

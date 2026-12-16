@@ -17,20 +17,21 @@ import tabala.app.shared.generated.resources.nav_inventory
 import tabala.app.shared.generated.resources.nav_members
 import tabala.app.shared.generated.resources.nav_org_chart
 
+/** Canonical webapp paths — must match `docs/especificacion-tecnica.md` §7.3.1. */
 object ShellRoutes {
-    const val LOGIN = "/entra"
-    const val CONSENT_SETUP = "/configuracio-inicial"
+    const val LOGIN = "/login"
+    const val CONSENT_SETUP = "/consent-setup"
 
-    const val CALENDAR = "/calendari"
-    const val CONTRACTS = "/contractacions"
-    const val MEMBERS = "/membres"
-    const val ORG_CHART = "/organigrama"
-    const val INVENTORY = "/inventari"
+    const val CALENDAR = "/calendar"
+    const val CONTRACTS = "/contracts"
+    const val MEMBERS = "/members"
+    const val ORG_CHART = "/org-chart"
+    const val INVENTORY = "/inventory"
     const val FIGURES = "/figures"
     const val DOCUMENTS = "/documents"
-    const val CONFIG = "/configuracio"
+    const val CONFIG = "/settings"
 
-    const val MY_PROFILE = "/el-meu-perfil"
+    const val MY_PROFILE = "/my-profile"
     const val SESSIONS = "/sessions"
 }
 
@@ -162,7 +163,7 @@ object ShellNavigationPolicy {
 
     /**
      * Enforces auth/consent/permission invariants on browser `popstate` events (§10.2).
-     * When logged out, pressing browser Back immediately replaces history back to `/entra`
+     * When logged out, pressing browser Back immediately replaces history back to `/login`
      * so protected screens can never reappear.
      */
     fun handleBrowserPopState(

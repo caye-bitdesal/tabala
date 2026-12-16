@@ -13,11 +13,10 @@ import com.bitdesal.tabala.model.UserConsentPatch
 import com.bitdesal.tabala.model.UserPatchMe
 import com.bitdesal.tabala.model.UserSelf
 import com.bitdesal.tabala.model.UserSizes
-import com.bitdesal.tabala.model.enums.PreferredLocale
 import com.bitdesal.tabala.model.enums.Relationship
 import com.bitdesal.tabala.model.enums.ShirtSize
 import com.bitdesal.tabala.platform.downloadBytes
-import com.bitdesal.tabala.util.DateTimeFormatCa
+import com.bitdesal.tabala.util.DateTimeFormat
 import com.bitdesal.tabala.validation.FieldValidators
 import com.bitdesal.tabala.validation.UserValidator
 import io.ktor.http.HttpStatusCode
@@ -46,7 +45,7 @@ sealed interface ProfileError {
     data object LoadFailed : ProfileError
     data object SaveFailed : ProfileError
     data object ExportFailed : ProfileError
-    data class ApiMessage(val message: String) : ProfileError
+    data class ApiMessage(val code: String) : ProfileError
 }
 
 sealed interface ProfileEvent {
@@ -70,14 +69,13 @@ data class ProfileUiState(
     val aboutMe: String = "",
     val shirtSize: ShirtSize? = null,
     val trousersSize: String = "",
-    val preferredLocale: PreferredLocale = PreferredLocale.CA,
     val emergencyContactName: String = "",
     val emergencyContactRelationship: Relationship? = null,
     val emergencyContactPhone: String = "",
     val publicProfile: Boolean = false,
     val imageRights: Boolean = false,
     val whatsapp: Boolean = false,
-    // Initial consent setup fields (/configuracio-inicial)
+    // Initial consent setup fields (/consent-setup)
     val setupDataProcessingAccepted: Boolean = false,
     val setupSignedBy: String = "",
     val setupPublicProfile: Boolean = false,
@@ -105,16 +103,24 @@ class ProfileViewModel(
     private val _events = MutableSharedFlow<ProfileEvent>(extraBufferCapacity = 8)
     val events: SharedFlow<ProfileEvent> = _events.asSharedFlow()
 
-    /**
-     * Seeds the form from an already-loaded [MeResponse] (for example from `AuthViewModel`)
-     * without wiping unsaved edits if the same user and version are already loaded.
-     */
+    /** A language-only write advances the baseline without touching the profile or consent draft. */
     fun bindMe(me: MeResponse, forceReset: Boolean = false) {
-        val currentMe = _uiState.value.me
-        if (!forceReset && currentMe?.user?.id == me.user.id && currentMe.user.version == me.user.version) {
-            return
+        _uiState.update { state ->
+            val previous = state.me?.user
+            val user = me.user
+            when {
+                forceReset || previous == null || previous.id != user.id -> ProfileUiState().withLoadedMe(me)
+                user.version <= previous.version -> state
+                previous.copy(
+                    preferredLocale = user.preferredLocale,
+                    updatedAt = user.updatedAt,
+                    version = user.version,
+                ) == user -> state.copy(me = me)
+                // An external edit surfaced during a sync retry. Never silently rebase dirty fields.
+                state.hasDraft(previous) -> state.copy(hasVersionConflict = true)
+                else -> state.withLoadedMe(me)
+            }
         }
-        _uiState.update { it.withLoadedMe(me) }
     }
 
     fun loadProfile() {
@@ -130,7 +136,7 @@ class ProfileViewModel(
                 _uiState.update {
                     it.copy(
                         isLoading = false,
-                        error = ProfileError.ApiMessage(apiEx.errorResponse.message),
+                        error = ProfileError.ApiMessage(apiEx.errorResponse.code),
                     )
                 }
             } catch (_: Exception) {
@@ -148,7 +154,6 @@ class ProfileViewModel(
     fun onAboutMeChanged(value: String) = updateField("aboutMe") { copy(aboutMe = value) }
     fun onShirtSizeChanged(value: ShirtSize?) = updateField("sizes.shirt") { copy(shirtSize = value) }
     fun onTrousersSizeChanged(value: String) = updateField("sizes.trousers") { copy(trousersSize = value) }
-    fun onPreferredLocaleChanged(value: PreferredLocale) = updateField("preferredLocale") { copy(preferredLocale = value) }
     fun onEmergencyContactNameChanged(value: String) = updateField("emergencyContact.name") { copy(emergencyContactName = value) }
     fun onEmergencyContactRelationshipChanged(value: Relationship?) =
         updateField("emergencyContact.relationship") { copy(emergencyContactRelationship = value) }
@@ -252,7 +257,7 @@ class ProfileViewModel(
                 _uiState.update {
                     it.copy(
                         isExporting = false,
-                        error = ProfileError.ApiMessage(apiEx.errorResponse.message),
+                        error = ProfileError.ApiMessage(apiEx.errorResponse.code),
                     )
                 }
             } catch (_: Exception) {
@@ -319,7 +324,7 @@ class ProfileViewModel(
         _uiState.update {
             it.copy(
                 isSaving = false,
-                error = ProfileError.ApiMessage(apiEx.errorResponse.message),
+                error = ProfileError.ApiMessage(apiEx.errorResponse.code),
             )
         }
     }
@@ -336,7 +341,7 @@ class ProfileViewModel(
 
     companion object {
         internal fun buildExportFilename(export: MeExportResponse): String {
-            val localDate = DateTimeFormatCa.toMadridLocalDateTime(export.exportedAt).date
+            val localDate = DateTimeFormat.toMadridLocalDateTime(export.exportedAt).date
             val month = (localDate.month.ordinal + 1).toString().padStart(2, '0')
             val day = localDate.day.toString().padStart(2, '0')
             return "muixeranga-dades-${localDate.year}-$month-$day.json"
@@ -411,11 +416,6 @@ class ProfileViewModel(
                 address = diffNullable(nextAddress, current.address),
                 emergencyContact = diffNullable(nextEmergency, current.emergencyContact),
                 sizes = diffNullable(nextSizes, current.sizes),
-                preferredLocale = if (state.preferredLocale != current.preferredLocale) {
-                    PatchField.Value(state.preferredLocale)
-                } else {
-                    PatchField.Absent
-                },
                 consent = consentPatch,
             )
         }
@@ -426,6 +426,14 @@ class ProfileViewModel(
             else -> PatchField.Value(next)
         }
     }
+}
+
+private fun ProfileUiState.hasDraft(user: UserSelf): Boolean {
+    val baseline = ProfileUiState().withLoadedMe(requireNotNull(me))
+    return ProfileViewModel.buildProfilePatch(user, this) != ProfileViewModel.buildProfilePatch(user, baseline) ||
+        setupDataProcessingAccepted != baseline.setupDataProcessingAccepted || setupSignedBy != baseline.setupSignedBy ||
+        setupPublicProfile != baseline.setupPublicProfile || setupImageRights != baseline.setupImageRights ||
+        setupWhatsapp != baseline.setupWhatsapp
 }
 
 private fun ProfileUiState.withLoadedMe(me: MeResponse): ProfileUiState {
@@ -452,7 +460,6 @@ private fun ProfileUiState.withLoadedMe(me: MeResponse): ProfileUiState {
         aboutMe = user.aboutMe.orEmpty(),
         shirtSize = user.sizes?.shirt,
         trousersSize = user.sizes?.trousers.orEmpty(),
-        preferredLocale = user.preferredLocale,
         emergencyContactName = user.emergencyContact?.name.orEmpty(),
         emergencyContactRelationship = user.emergencyContact?.relationship,
         emergencyContactPhone = user.emergencyContact?.phone.orEmpty(),

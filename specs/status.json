@@ -59,7 +59,7 @@
       }
     },
     "platform-core-contract": {
-      "note": "Shared v0.2 KMP contract complete in :core: DTOs, MoneyCents, PatchField, Permissions, §5.3 enums + Valencian labels, validation, MuixerangaApi skeleton, and GreetingUtil cleanup.",
+      "note": "Shared v0.2 KMP contract complete in :core: DTOs, MoneyCents, PatchField, Permissions, §5.3 enums + ca/es/en labels, validation, MuixerangaApi skeleton, and GreetingUtil cleanup.",
       "tasks": {
         "T1": "done",
         "T2": "done",
@@ -70,7 +70,8 @@
         "T7": "done",
         "T8": "done",
         "T9": "done",
-        "T10": "done"
+        "T10": "done",
+        "T11": "done"
       }
     },
     "platform-files": {
@@ -90,7 +91,7 @@
       }
     },
     "platform-web-shell": {
-      "note": "Webapp shell (:app:shared + :app:webApp wasmJs): Koin + Navigation 2 + Ktor wasmJs, TabalaTheme + bundled Roboto + trilingual strings + MainScaffold, index.html WasmGC fallback + GIS overlay, GoogleSignInBridge with cryptographic nonce, RAM-only SessionManager with Mutex refresh & 401 retry, AuthViewModel + LoginScreen, AppNavigation + History API URL sync + logout guard, and SessionsScreen.",
+      "note": "Webapp shell (:app:shared + :app:webApp wasmJs): Koin + Navigation 2 + Ktor wasmJs, TabalaTheme + bundled Roboto + MainScaffold, live ca/es/en switching with browser cache and account sync (§7.5), index.html WasmGC fallback + GIS overlay, GoogleSignInBridge with cryptographic nonce, RAM-only SessionManager with Mutex refresh & 401 retry, AuthViewModel + LoginScreen, AppNavigation + History API URL sync + logout guard, and SessionsScreen.",
       "ignore_deps": [
         "platform-me-rgpd"
       ],
@@ -102,7 +103,8 @@
         "T5": "done",
         "T6": "done",
         "T7": "done",
-        "T8": "done"
+        "T8": "done",
+        "T9": "done"
       }
     }
   }

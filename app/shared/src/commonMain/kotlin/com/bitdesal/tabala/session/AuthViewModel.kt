@@ -8,6 +8,8 @@ import com.bitdesal.tabala.api.GoogleAuthRequest
 import com.bitdesal.tabala.api.MeResponse
 import com.bitdesal.tabala.api.TabalaJson
 import com.bitdesal.tabala.api.client.ApiClientException
+import com.bitdesal.tabala.i18n.LanguageManager
+import com.bitdesal.tabala.model.enums.PreferredLocale
 import com.bitdesal.tabala.platform.GoogleCredentialPayload
 import com.bitdesal.tabala.platform.GoogleSignInBridge
 import kotlinx.coroutines.CancellationException
@@ -31,7 +33,7 @@ sealed interface AuthError {
     data object InvalidGoogleToken : AuthError
     data object ConfigLoadFailed : AuthError
     data object NetworkError : AuthError
-    data class ApiError(val message: String) : AuthError
+    data class ApiError(val code: String) : AuthError
 }
 
 sealed interface AuthUiState {
@@ -50,6 +52,7 @@ sealed interface AuthUiState {
 class AuthViewModel(
     private val sessionManager: SessionManager,
     private val googleSignInBridge: GoogleSignInBridge,
+    val languages: LanguageManager = LanguageManager(sessionManager.api),
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<AuthUiState>(AuthUiState.Checking)
@@ -97,7 +100,7 @@ class AuthViewModel(
                 )
                 sessionManager.setAccessToken(tokens.accessToken, tokens.expiresIn)
                 val me = sessionManager.api.getMe()
-                applyMeResponse(me)
+                startSession(me, interactive = true)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (apiEx: ApiClientException) {
@@ -122,7 +125,29 @@ class AuthViewModel(
      * so `ConsentRequired` transitions directly to `Authenticated` (and vice versa).
      */
     fun onMeUpdated(me: MeResponse) {
+        val current = currentMe() ?: return
+        if (current.user.id != me.user.id || current.user.version > me.user.version) return
         applyMeResponse(me)
+    }
+
+    private fun currentMe(): MeResponse? = when (val state = _uiState.value) {
+        is AuthUiState.Authenticated -> state.me
+        is AuthUiState.ConsentRequired -> state.me
+        else -> null
+    }
+
+    fun selectLanguage(locale: PreferredLocale) {
+        val signedIn = currentMe() != null
+        languages.select(locale, signedIn)
+        if (signedIn) syncLanguage()
+    }
+
+    fun syncLanguage() = languages.sync(viewModelScope, ::currentMe, ::onMeUpdated)
+
+    private fun startSession(me: MeResponse, interactive: Boolean) {
+        val needsSync = languages.startSession(me, interactive)
+        applyMeResponse(me)
+        if (needsSync) syncLanguage()
     }
 
     fun tryAnotherAccount() {
@@ -154,6 +179,7 @@ class AuthViewModel(
     }
 
     fun logout() {
+        languages.endSession()
         viewModelScope.launch {
             try {
                 sessionManager.api.authLogout()
@@ -184,7 +210,7 @@ class AuthViewModel(
                             _uiState.value = AuthUiState.ConsentRequired(current.me)
                         }
                     }
-                    is SessionEvent.MeUpdated -> applyMeResponse(event.me)
+                    is SessionEvent.MeUpdated -> onMeUpdated(event.me)
                 }
             }
         }
@@ -193,7 +219,7 @@ class AuthViewModel(
     private suspend fun loadMeOrLogout() {
         try {
             val me = sessionManager.api.getMe()
-            applyMeResponse(me)
+            startSession(me, interactive = false)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -212,6 +238,7 @@ class AuthViewModel(
     }
 
     private suspend fun completeLocalLogout() {
+        languages.endSession()
         sessionManager.clearSession()
         googleSignInBridge.disableAutoSelect()
         googleSignInBridge.setOverlayVisible(false)
@@ -252,7 +279,7 @@ class AuthViewModel(
             ErrorCodes.NOT_INVITED -> AuthError.NotInvited(extractEmailFromJwt(idToken))
             ErrorCodes.ACCOUNT_DISABLED -> AuthError.AccountDisabled
             ErrorCodes.INVALID_GOOGLE_TOKEN -> AuthError.InvalidGoogleToken
-            else -> AuthError.ApiError(ex.errorResponse.message)
+            else -> AuthError.ApiError(ex.errorResponse.code)
         }
     }
 

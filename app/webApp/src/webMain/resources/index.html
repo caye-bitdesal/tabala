@@ -13,7 +13,7 @@
     <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
-    <div id="tabala-boot-loader" class="tabala-boot-loader" role="status" aria-live="polite">
+    <div id="tabala-boot-loader" class="tabala-boot-loader" role="status" aria-live="polite" hidden>
         <svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 50 50" role="presentation">
             <circle cx="25" cy="25" r="20" stroke="#E3E5E8" stroke-width="4" fill="none"/>
             <circle cx="25" cy="25" r="20" stroke="#BB2029" stroke-width="4" fill="none" stroke-linecap="round"
@@ -22,11 +22,13 @@
                                   repeatCount="indefinite"/>
             </circle>
         </svg>
-        <p class="tabala-boot-text">Carregant la gestió de la Muixeranga d'Elx…</p>
+        <p class="tabala-boot-text" lang="ca">Carregant la gestió de la Muixeranga d'Elx…</p>
+        <p class="tabala-boot-text" lang="es">Cargando la gestión de la Muixeranga d'Elx…</p>
+        <p class="tabala-boot-text" lang="en">Loading Muixeranga d'Elx management…</p>
     </div>
 
     <div id="wasm-unsupported-fallback" class="tabala-fallback" hidden>
-        <div class="tabala-fallback-card">
+        <div class="tabala-fallback-card" lang="ca">
             <p class="tabala-fallback-kicker">MUIXERANGA D'ELX · GESTIÓ</p>
             <h1>El teu navegador no és compatible</h1>
             <p>
@@ -39,6 +41,18 @@
                 <strong>Mozilla Firefox</strong> o <strong>Safari</strong> i torna a obrir aquesta pàgina.
             </p>
         </div>
+        <div class="tabala-fallback-card" lang="es">
+            <p class="tabala-fallback-kicker">MUIXERANGA D'ELX · GESTIÓN</p>
+            <h1>Tu navegador no es compatible</h1>
+            <p>Esta aplicación necesita un navegador con <strong>WebAssembly GC (WasmGC)</strong>.</p>
+            <p>Actualiza Chrome, Edge, Firefox o Safari y vuelve a abrir esta página.</p>
+        </div>
+        <div class="tabala-fallback-card" lang="en">
+            <p class="tabala-fallback-kicker">MUIXERANGA D'ELX · MANAGEMENT</p>
+            <h1>Your browser is not supported</h1>
+            <p>This application needs a browser that supports <strong>WebAssembly GC (WasmGC)</strong>.</p>
+            <p>Update Chrome, Edge, Firefox or Safari and reopen this page.</p>
+        </div>
     </div>
 
     <noscript>
@@ -50,6 +64,8 @@
                     Per a entrar a la gestió interna de la Muixeranga d'Elx has de tindre JavaScript activat al
                     navegador.
                 </p>
+                <p lang="es">Activa JavaScript en tu navegador para acceder a la gestión interna de la Muixeranga d'Elx.</p>
+                <p lang="en">Enable JavaScript in your browser to access Muixeranga d'Elx management.</p>
             </div>
         </div>
     </noscript>
@@ -60,6 +76,17 @@
 
     <script>
         (function () {
+            var language = "ca";
+            try {
+                var cached = localStorage.getItem("tabala.locale");
+                if (cached === "es" || cached === "en") language = cached;
+            } catch (_) { /* Storage may be blocked. */ }
+            document.documentElement.lang = language;
+            document.title = "Muixeranga d'Elx — " + {ca: "Gestió", es: "Gestión", en: "Management"}[language];
+            document.querySelectorAll("#tabala-boot-loader [lang], #wasm-unsupported-fallback [lang]")
+                .forEach(function (element) { element.hidden = element.lang !== language; });
+            document.getElementById("tabala-boot-loader").hidden = false;
+
             function supportsWasmGc() {
                 try {
                     if (typeof WebAssembly !== "object" || typeof WebAssembly.validate !== "function") {

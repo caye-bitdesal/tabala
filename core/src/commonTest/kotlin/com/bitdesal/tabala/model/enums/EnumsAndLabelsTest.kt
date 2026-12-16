@@ -1,8 +1,11 @@
 package com.bitdesal.tabala.model.enums
 
+import com.bitdesal.tabala.i18n.code
+import com.bitdesal.tabala.i18n.label
 import com.bitdesal.tabala.i18n.labelCa
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
+import kotlin.enums.enumEntries
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -258,36 +261,74 @@ class EnumsAndLabelsTest {
     }
 
     @Test
-    fun `every enum value has a non-blank Valencian labelCa`() {
-        AccountRole.entries.forEach { assertTrue(it.labelCa().isNotBlank()) }
-        AccountStatus.entries.forEach { assertTrue(it.labelCa().isNotBlank()) }
-        MemberStatus.entries.forEach { assertTrue(it.labelCa().isNotBlank()) }
-        MembershipType.entries.forEach { assertTrue(it.labelCa().isNotBlank()) }
-        Relationship.entries.forEach { assertTrue(it.labelCa().isNotBlank()) }
-        ShirtSize.entries.forEach { assertTrue(it.labelCa().isNotBlank()) }
-        PreferredLocale.entries.forEach { assertTrue(it.labelCa().isNotBlank()) }
-        AreaKind.entries.forEach { assertTrue(it.labelCa().isNotBlank()) }
-        AreaStatus.entries.forEach { assertTrue(it.labelCa().isNotBlank()) }
-        MeetingFrequency.entries.forEach { assertTrue(it.labelCa().isNotBlank()) }
-        EventType.entries.forEach { assertTrue(it.labelCa().isNotBlank()) }
-        EventCategory.entries.forEach { assertTrue(it.labelCa().isNotBlank()) }
-        EventStatus.entries.forEach { assertTrue(it.labelCa().isNotBlank()) }
-        DressCode.entries.forEach { assertTrue(it.labelCa().isNotBlank()) }
-        ContractType.entries.forEach { assertTrue(it.labelCa().isNotBlank()) }
-        ContractStatus.entries.forEach { assertTrue(it.labelCa().isNotBlank()) }
-        PaymentMethod.entries.forEach { assertTrue(it.labelCa().isNotBlank()) }
-        InventoryCategory.entries.forEach { assertTrue(it.labelCa().isNotBlank()) }
-        ItemCondition.entries.forEach { assertTrue(it.labelCa().isNotBlank()) }
-        FigureStatus.entries.forEach { assertTrue(it.labelCa().isNotBlank()) }
-        DocumentKind.entries.forEach { assertTrue(it.labelCa().isNotBlank()) }
-        AttendanceStatus.entries.forEach { assertTrue(it.labelCa().isNotBlank()) }
+    fun `every enum value has labels in all locales without changing its wire value`() {
+        assertLabels(AccountRole::labelCa, AccountRole::label)
+        assertLabels(AccountStatus::labelCa, AccountStatus::label)
+        assertLabels(MemberStatus::labelCa, MemberStatus::label)
+        assertLabels(MembershipType::labelCa, MembershipType::label)
+        assertLabels(Relationship::labelCa, Relationship::label)
+        assertLabels(ShirtSize::labelCa, ShirtSize::label)
+        assertLabels(PreferredLocale::labelCa, PreferredLocale::label)
+        assertLabels(AreaKind::labelCa, AreaKind::label)
+        assertLabels(AreaStatus::labelCa, AreaStatus::label)
+        assertLabels(MeetingFrequency::labelCa, MeetingFrequency::label)
+        assertLabels(EventType::labelCa, EventType::label)
+        assertLabels(EventCategory::labelCa, EventCategory::label)
+        assertLabels(EventStatus::labelCa, EventStatus::label)
+        assertLabels(DressCode::labelCa, DressCode::label)
+        assertLabels(ContractType::labelCa, ContractType::label)
+        assertLabels(ContractStatus::labelCa, ContractStatus::label)
+        assertLabels(PaymentMethod::labelCa, PaymentMethod::label)
+        assertLabels(InventoryCategory::labelCa, InventoryCategory::label)
+        assertLabels(ItemCondition::labelCa, ItemCondition::label)
+        assertLabels(FigureStatus::labelCa, FigureStatus::label)
+        assertLabels(DocumentKind::labelCa, DocumentKind::label)
+        assertLabels(AttendanceStatus::labelCa, AttendanceStatus::label)
+    }
 
+    @Test
+    fun `labels keep Valencian defaults and use the requested display language`() {
         assertEquals("Eliminat", MemberStatus.DELETED.labelCa())
         assertEquals("Junta directiva", AreaKind.BOARD.labelCa())
         assertEquals("Àrea", AreaKind.AREA.labelCa())
         assertEquals("Infantil 14", ShirtSize.KIDS_14.labelCa())
-        assertEquals("Valencià", PreferredLocale.CA.labelCa())
         assertEquals("Segons necessitat", MeetingFrequency.AS_NEEDED.labelCa())
+        assertEquals("Eliminado", MemberStatus.DELETED.label(PreferredLocale.ES))
+        assertEquals("Deleted", MemberStatus.DELETED.label(PreferredLocale.EN))
+        assertEquals("Ensayo", EventCategory.ASSAIG.label(PreferredLocale.ES))
+        assertEquals("Rehearsal", EventCategory.ASSAIG.label(PreferredLocale.EN))
+        assertEquals("Área", AreaKind.AREA.label(PreferredLocale.ES))
+        assertEquals("Kids 14", ShirtSize.KIDS_14.label(PreferredLocale.EN))
+        assertEquals("As needed", MeetingFrequency.AS_NEEDED.label(PreferredLocale.EN))
+    }
+
+    @Test
+    fun `locale codes round trip and selector names never change`() {
+        assertEquals("ca", PreferredLocale.CA.code)
+        assertEquals("es", PreferredLocale.ES.code)
+        assertEquals("en", PreferredLocale.EN.code)
+        for (locale in PreferredLocale.entries) {
+            val encoded = json.encodeToString(locale)
+            assertEquals("\"${locale.code}\"", encoded)
+            assertEquals(locale, json.decodeFromString<PreferredLocale>(encoded))
+            assertEquals("Valencià", PreferredLocale.CA.label(locale))
+            assertEquals("Castellano", PreferredLocale.ES.label(locale))
+            assertEquals("English", PreferredLocale.EN.label(locale))
+        }
+    }
+
+    private inline fun <reified T : Enum<T>> assertLabels(
+        labelCa: (T) -> String,
+        label: (T, PreferredLocale) -> String,
+    ) {
+        for (value in enumEntries<T>()) {
+            val encoded = json.encodeToString(value)
+            assertEquals(labelCa(value), label(value, PreferredLocale.CA))
+            for (locale in PreferredLocale.entries) {
+                assertTrue(label(value, locale).isNotBlank(), "Missing $locale label for $value")
+                assertEquals(encoded, json.encodeToString(value))
+            }
+        }
     }
 
     private fun <T> assertWireValues(

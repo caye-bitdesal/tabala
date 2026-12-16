@@ -31,8 +31,12 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.bitdesal.tabala.i18n.LocalLanguage
+import com.bitdesal.tabala.i18n.code
+import com.bitdesal.tabala.i18n.localizedError
 import com.bitdesal.tabala.platform.GoogleCredentialPayload
 import com.bitdesal.tabala.platform.GoogleSignInBridge
+import com.bitdesal.tabala.platform.ensureGoogleSignInOverlayDom
 import com.bitdesal.tabala.session.AuthError
 import com.bitdesal.tabala.session.AuthUiState
 import com.bitdesal.tabala.ui.components.ErrorRetryBanner
@@ -58,7 +62,6 @@ import tabala.app.shared.generated.resources.tabala_logo_color
 
 private val LOGIN_CARD_MAX_WIDTH = 440.dp
 private val GIS_SLOT_HEIGHT = 56.dp
-private const val GIS_DEFAULT_LOCALE = "ca"
 
 @Composable
 fun SessionCheckingScreen(modifier: Modifier = Modifier) {
@@ -96,20 +99,33 @@ fun LoginScreen(
     onRetryConfig: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val language = LocalLanguage.current
     val shouldShowGisOverlay = !state.isSubmitting &&
-        state.error == null &&
-        !state.googleClientId.isNullOrBlank()
+        !state.googleClientId.isNullOrBlank() &&
+        when (state.error) {
+            null -> true
+            is AuthError.ConfigLoadFailed -> true
+            else -> false
+        }
+    val pushGisBelowErrorBanner = state.error is AuthError.ConfigLoadFailed
 
-    LaunchedEffect(state.googleClientId, state.gisRenderNonce, shouldShowGisOverlay) {
+    LaunchedEffect(
+        language,
+        state.googleClientId,
+        state.gisRenderNonce,
+        shouldShowGisOverlay,
+        pushGisBelowErrorBanner,
+    ) {
+        ensureGoogleSignInOverlayDom()
         val clientId = state.googleClientId
         if (shouldShowGisOverlay && !clientId.isNullOrBlank()) {
             googleSignInBridge.renderButton(
                 clientId = clientId,
-                locale = GIS_DEFAULT_LOCALE,
+                locale = language.code,
                 onCredential = onGoogleCredential,
                 onError = onGisError,
             )
-            googleSignInBridge.setOverlayVisible(true)
+            googleSignInBridge.setOverlayVisible(true, pushGisBelowErrorBanner)
         } else {
             googleSignInBridge.setOverlayVisible(false)
         }
@@ -139,8 +155,7 @@ internal fun LoginScreenContent(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(TabalaColors.SurfaceMuted)
-            .padding(24.dp),
+            .background(TabalaColors.SurfaceMuted),
         contentAlignment = Alignment.Center,
     ) {
         Surface(
@@ -149,6 +164,7 @@ internal fun LoginScreenContent(
             shadowElevation = 4.dp,
             border = BorderStroke(1.dp, TabalaColors.BorderLight),
             modifier = Modifier
+                .padding(24.dp)
                 .fillMaxWidth()
                 .widthIn(max = LOGIN_CARD_MAX_WIDTH),
         ) {
@@ -208,15 +224,25 @@ internal fun LoginScreenContent(
                             }
                         }
 
-                        state.error != null -> {
+                        state.error != null && state.error !is AuthError.ConfigLoadFailed -> {
                             LoginErrorPanel(
                                 error = state.error,
                                 onTryAnotherAccount = onTryAnotherAccount,
                                 onRetryConfig = onRetryConfig,
                             )
+                            // Reserve space so the card height matches the GIS layout (button hidden).
+                            Spacer(Modifier.height(GIS_SLOT_HEIGHT + 12.dp))
                         }
 
                         else -> {
+                            if (state.error is AuthError.ConfigLoadFailed) {
+                                LoginErrorPanel(
+                                    error = state.error,
+                                    onTryAnotherAccount = onTryAnotherAccount,
+                                    onRetryConfig = onRetryConfig,
+                                )
+                                Spacer(Modifier.height(16.dp))
+                            }
                             // Reserved visual slot aligned with centered #google-signin-overlay.
                             Box(
                                 modifier = Modifier
@@ -244,6 +270,7 @@ internal fun LoginScreenContent(
                 }
             }
         }
+        LoginLanguageSelector(Modifier.align(Alignment.TopEnd).padding(8.dp))
     }
 }
 
@@ -326,7 +353,7 @@ private fun LoginErrorPanel(
 
         is AuthError.ApiError -> {
             ErrorRetryBanner(
-                message = error.message,
+                message = localizedError(error.code),
                 onRetry = onTryAnotherAccount,
             )
         }

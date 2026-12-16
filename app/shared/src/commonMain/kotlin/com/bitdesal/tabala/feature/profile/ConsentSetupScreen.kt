@@ -50,6 +50,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitdesal.tabala.api.MeResponse
 import com.bitdesal.tabala.di.DEFAULT_PRIVACY_POLICY_URL
+import com.bitdesal.tabala.i18n.LocalLanguageSyncing
+import com.bitdesal.tabala.i18n.localizedError
 import com.bitdesal.tabala.ui.components.ErrorRetryBanner
 import com.bitdesal.tabala.ui.components.VersionConflictDialog
 import com.bitdesal.tabala.ui.theme.TabalaColors
@@ -377,7 +379,7 @@ internal fun ConsentSetupContent(
 
                         Button(
                             onClick = onSubmit,
-                            enabled = state.canSubmitConsentSetup,
+                            enabled = state.canSubmitConsentSetup && !LocalLanguageSyncing.current,
                             shape = RoundedCornerShape(4.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = TabalaColors.Red,
@@ -469,7 +471,7 @@ internal fun resolveProfileErrorMessage(error: ProfileError): String = when (err
     ProfileError.LoadFailed -> stringResource(Res.string.profile_load_error)
     ProfileError.SaveFailed -> stringResource(Res.string.profile_save_error)
     ProfileError.ExportFailed -> stringResource(Res.string.profile_export_error)
-    is ProfileError.ApiMessage -> error.message
+    is ProfileError.ApiMessage -> localizedError(error.code)
 }
 
 @Composable

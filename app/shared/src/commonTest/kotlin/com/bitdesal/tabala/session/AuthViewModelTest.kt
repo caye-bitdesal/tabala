@@ -9,6 +9,8 @@ import com.bitdesal.tabala.api.MeResponse
 import com.bitdesal.tabala.api.Permission
 import com.bitdesal.tabala.api.TabalaJson
 import com.bitdesal.tabala.di.ApiConfig
+import com.bitdesal.tabala.i18n.LanguageManager
+import com.bitdesal.tabala.i18n.LanguagePlatform
 import com.bitdesal.tabala.model.UserConsent
 import com.bitdesal.tabala.model.UserSelf
 import com.bitdesal.tabala.model.enums.MemberStatus
@@ -19,13 +21,16 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockEngineConfig
 import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.engine.mock.respond
+import io.ktor.client.engine.mock.toByteArray
 import io.ktor.client.request.HttpRequestData
 import io.ktor.client.request.HttpResponseData
 import io.ktor.client.request.get
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -33,14 +38,17 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.serialization.json.jsonObject
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -49,6 +57,13 @@ class AuthViewModelTest {
     private val testDispatcher = StandardTestDispatcher()
     private val jsonHeaders = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString())
     private val now = Instant.parse("2026-08-15T18:00:00Z")
+
+    private class Storage(var cached: String?) : LanguagePlatform {
+        override fun readCode(): String? = cached
+        override fun saveCode(code: String) {
+            cached = code
+        }
+    }
 
     private class FakeGoogleSignInBridge : GoogleSignInBridge {
         var disableAutoSelectCalls = 0
@@ -61,7 +76,7 @@ class AuthViewModelTest {
             onError: (String) -> Unit,
         ) = Unit
 
-        override fun setOverlayVisible(visible: Boolean) {
+        override fun setOverlayVisible(visible: Boolean, pushBelowErrorBanner: Boolean) {
             lastOverlayVisible = visible
         }
 
@@ -109,6 +124,138 @@ class AuthViewModelTest {
             addHandler(handler)
         },
     )
+
+    @Test
+    fun `explicit login choice beats account once, but cached code never overrides next account`() =
+        runTest(testDispatcher) {
+            val storage = Storage("es")
+            var user = sampleUser(consentAccepted = false).copy(preferredLocale = PreferredLocale.EN)
+            val writes = mutableListOf<String>()
+            val engine = testMockEngine { request ->
+                val json = when (request.url.encodedPath) {
+                    "/api/v1/auth/refresh" -> return@testMockEngine respond("", HttpStatusCode.Unauthorized)
+                    "/api/v1/auth/config" -> TabalaJson.encodeToString(AuthConfigResponse("client"))
+                    "/api/v1/auth/google" -> TabalaJson.encodeToString(AuthTokenResponse("access", 900L, user))
+                    "/api/v1/auth/logout" -> return@testMockEngine respond("", HttpStatusCode.NoContent)
+                    "/api/v1/me" -> if (request.method == HttpMethod.Patch) {
+                        writes += request.body.toByteArray().decodeToString()
+                        user = user.copy(preferredLocale = PreferredLocale.ES, version = 2)
+                        TabalaJson.encodeToString(user)
+                    } else {
+                        TabalaJson.encodeToString(MeResponse(user, emptyList()))
+                    }
+                    else -> error("Unexpected request")
+                }
+                respond(json, HttpStatusCode.OK, jsonHeaders)
+            }
+            val session = SessionManager(ApiConfig(), engine)
+            val languages = LanguageManager(session.api, storage)
+            val vm = AuthViewModel(session, FakeGoogleSignInBridge(), languages)
+            advanceUntilIdle()
+            assertEquals(PreferredLocale.ES, languages.language.value)
+            vm.selectLanguage(PreferredLocale.ES)
+            assertTrue(writes.isEmpty())
+            vm.onGoogleCredential(GoogleCredentialPayload("google", "nonce"))
+            advanceUntilIdle()
+            assertEquals(2, assertIs<AuthUiState.ConsentRequired>(vm.uiState.value).me.user.version)
+            assertEquals(
+                TabalaJson.parseToJsonElement("""{"preferredLocale":"es","version":1}"""),
+                TabalaJson.parseToJsonElement(writes.single()),
+            )
+            vm.logout()
+            advanceUntilIdle()
+            assertEquals("es", storage.cached)
+            user = sampleUser().copy(id = "second", preferredLocale = PreferredLocale.EN)
+            vm.onGoogleCredential(GoogleCredentialPayload("google", "nonce"))
+            advanceUntilIdle()
+            assertEquals(PreferredLocale.EN, languages.language.value)
+            assertEquals("en", storage.cached)
+            assertEquals(1, writes.size)
+        }
+
+    @Test
+    fun `refresh uses account preference and conflict retry syncs only the language with fresh version`() =
+        runTest(testDispatcher) {
+            val storage = Storage("unsupported")
+            var serverUser = sampleUser().copy(preferredLocale = PreferredLocale.EN)
+            val writes = mutableListOf<String>()
+            val session = SessionManager(ApiConfig(), testMockEngine { request ->
+                val json = when {
+                    request.url.encodedPath.endsWith("/refresh") ->
+                        TabalaJson.encodeToString(AuthTokenResponse("access", 900L, serverUser))
+                    request.method == HttpMethod.Get ->
+                        TabalaJson.encodeToString(MeResponse(serverUser, emptyList()))
+                    else -> {
+                        writes += request.body.toByteArray().decodeToString()
+                        if (writes.size == 1) {
+                            serverUser = serverUser.copy(version = 4)
+                            return@testMockEngine respond(
+                                TabalaJson.encodeToString(ApiErrorResponse(ApiErrorDetail(ErrorCodes.VERSION_CONFLICT, ""))),
+                                HttpStatusCode.Conflict,
+                                jsonHeaders,
+                            )
+                        }
+                        serverUser = serverUser.copy(preferredLocale = PreferredLocale.ES, version = 5)
+                        TabalaJson.encodeToString(serverUser)
+                    }
+                }
+                respond(json, HttpStatusCode.OK, jsonHeaders)
+            })
+            val languages = LanguageManager(session.api, storage)
+            assertEquals(PreferredLocale.CA, languages.language.value)
+            val vm = AuthViewModel(session, FakeGoogleSignInBridge(), languages)
+            advanceUntilIdle()
+            assertEquals(PreferredLocale.EN, languages.language.value)
+            assertTrue(writes.isEmpty())
+            vm.selectLanguage(PreferredLocale.ES)
+            assertEquals("es", storage.cached)
+            advanceUntilIdle()
+            assertTrue(languages.syncFailed.value)
+            assertEquals(PreferredLocale.ES, languages.language.value)
+            vm.syncLanguage()
+            advanceUntilIdle()
+            assertEquals(2, writes.size)
+            assertEquals(
+                TabalaJson.parseToJsonElement("""{"version":4,"preferredLocale":"es"}"""),
+                TabalaJson.parseToJsonElement(writes.last()),
+            )
+            assertFalse(languages.syncFailed.value)
+            assertFalse(languages.isSyncing.value)
+            assertEquals(5, assertIs<AuthUiState.Authenticated>(vm.uiState.value).me.user.version)
+        }
+
+    @Test
+    fun `rapid changes serialize writes even when selecting the original language again`() = runTest(testDispatcher) {
+        val resume = CompletableDeferred<Unit>()
+        val user = sampleUser()
+        val codes = mutableListOf<String>()
+        val session = SessionManager(ApiConfig(), testMockEngine { request ->
+            val json = when {
+                request.url.encodedPath.endsWith("/refresh") ->
+                    TabalaJson.encodeToString(AuthTokenResponse("access", 900L, user))
+                request.method == HttpMethod.Get -> TabalaJson.encodeToString(MeResponse(user, emptyList()))
+                else -> {
+                    val patch = TabalaJson.parseToJsonElement(request.body.toByteArray().decodeToString()).jsonObject
+                    codes += patch.getValue("preferredLocale").toString()
+                    resume.await()
+                    val lang = if (codes.size == 1) PreferredLocale.ES else PreferredLocale.CA
+                    TabalaJson.encodeToString(user.copy(version = 1 + codes.size, preferredLocale = lang))
+                }
+            }
+            respond(json, HttpStatusCode.OK, jsonHeaders)
+        })
+        val vm = AuthViewModel(session, FakeGoogleSignInBridge())
+        advanceUntilIdle()
+        vm.selectLanguage(PreferredLocale.ES)
+        advanceUntilIdle()
+        vm.selectLanguage(PreferredLocale.EN)
+        vm.selectLanguage(PreferredLocale.CA)
+        resume.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(listOf("\"es\"", "\"ca\""), codes)
+        assertEquals(PreferredLocale.CA, vm.languages.language.value)
+        assertEquals(3, assertIs<AuthUiState.Authenticated>(vm.uiState.value).me.user.version)
+    }
 
     @Test
     fun `maps not_invited error and extracts Google email from ID token`() = runTest(testDispatcher) {

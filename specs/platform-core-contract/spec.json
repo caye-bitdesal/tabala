@@ -4,8 +4,8 @@
   "project_profile": "tabala",
   "parent_package": "com.bitdesal.tabala",
   "scaffold": "",
-  "summary": "Shared **v0.2** API contract in `:core`: `@Serializable` DTOs, `MoneyCents` (Long cents ↔ 2-dp JSON euros), `PatchField<T>` (RFC 7386 Merge Patch), enums + Valencian `enumLabels`, shared validation, auth/list primitives, and **MuixerangaApi** (Ktor Client skeleton). **No** `:server` routes, **no** Compose UI.",
-  "overview": "Platform slice that turns the empty `:core` module (`GreetingUtil`) into the single JSON contract for `:server` and `:app:shared` / `:app:webApp` (`wasmJs`).\n\n**Source of truth:** `docs/especificacion-tecnica.md` v1.3 §5–6, §12.3 · `docs/decisiones.md`.\n\n**Package layout (normative)**\n```text\ncore/src/commonMain/kotlin/com/bitdesal/tabala/\n├── model/          # v0.2 entity DTOs + nested value types + Patch DTOs\n├── model/enums/    # §5.3 @Serializable enums (MemberStatus uses deleted)\n├── api/            # ApiError, PagedResponse, PatchField, MoneyCents, auth/health/export bodies, Permission\n├── api/client/     # MuixerangaApi + Ktor HttpClient config\n├── validation/     # §6.4 shared rules (pure Kotlin)\n└── i18n/           # §12.3 Valencian enum labels (+ ShirtSize, AreaKind)\n```\n\n**Serialization & contract rules (`decisiones.md`)**\n- Shared `TabalaJson = Json { ignoreUnknownKeys = true; explicitNulls = false }` used by both Ktor server and `MuixerangaApi`.\n- **Money (`MoneyCents`):** `@JvmInline value class MoneyCents(val cents: Long)` with custom `KSerializer` encoding/decoding JSON numbers in euros with 2 decimal places (`450.00` ↔ `45000L`, never `Double` arithmetic).\n- **RFC 7386 Merge Patch (`PatchField<T>`):** sealed interface `Absent` | `Null` | `Value(val value: T)` with custom serializer so PATCH requests distinguish omitted fields (untouched) from explicit `null` (clear field) even when `explicitNulls = false`.\n- **Enums:** `@SerialName(\"snake_case\")` wire values per §5.3, with `MemberStatus` = `active`, `inactive`, `on_leave`, `deleted` (replaces `former`).\n- **Dates/times:** `datetime` → `kotlinx.datetime.Instant`; `date` → `kotlinx.datetime.LocalDate`.\n- **Derived fields** (`orgRoles`, `vacant`, `totalQuantity`, `lowStock`, `overdue`, `isMinor`, `googleLinked`, etc.): present on response DTOs; omitted on create/patch request DTOs.\n\n**Acceptance (slice)**\n- `./gradlew :core:compileKotlinJvm :core:compileKotlinWasmJs` succeeds.\n- `./gradlew :core:jvmTest` green with round-trip JSON fixtures for every entity, `MoneyCents`, `PatchField`, enums, and validation rules.\n- Every §5.3 enum has a Kotlin enum and a Valencian `labelCa()` function (including `ShirtSize`, `AreaKind`, and `MemberStatus.DELETED` → «Eliminat»).\n- `MuixerangaApi` compiles on JVM and `wasmJs` with methods for `GET /api/health` and §6.6/§6.7 auth + `/me` endpoints.\n- `GreetingUtil.kt` removed.",
+  "summary": "Shared **v0.2** API contract in `:core`: `@Serializable` DTOs, `MoneyCents` (Long cents ↔ 2-dp JSON euros), `PatchField<T>` (RFC 7386 Merge Patch), enums + trilingual `enumLabels`, shared validation, auth/list primitives, and **MuixerangaApi** (Ktor Client skeleton). **No** `:server` routes, **no** Compose UI.",
+  "overview": "Platform slice that turns the empty `:core` module (`GreetingUtil`) into the single JSON contract for `:server` and `:app:shared` / `:app:webApp` (`wasmJs`).\n\n**Source of truth:** `docs/especificacion-tecnica.md` v1.3 §5–6, §7.5, §12.3 · `docs/decisiones.md`.\n\n**Package layout (normative)**\n```text\ncore/src/commonMain/kotlin/com/bitdesal/tabala/\n├── model/          # v0.2 entity DTOs + nested value types + Patch DTOs\n├── model/enums/    # §5.3 @Serializable enums (MemberStatus uses deleted)\n├── api/            # ApiError, PagedResponse, PatchField, MoneyCents, auth/health/export bodies, Permission\n├── api/client/     # MuixerangaApi + Ktor HttpClient config\n├── validation/     # §6.4 shared rules (pure Kotlin)\n└── i18n/           # §7.5 localized enum labels (Valencian reference: §12.3) (+ ShirtSize, AreaKind)\n```\n\n**Serialization & contract rules (`decisiones.md`)**\n- Shared `TabalaJson = Json { ignoreUnknownKeys = true; explicitNulls = false }` used by both Ktor server and `MuixerangaApi`.\n- **Money (`MoneyCents`):** `@JvmInline value class MoneyCents(val cents: Long)` with custom `KSerializer` encoding/decoding JSON numbers in euros with 2 decimal places (`450.00` ↔ `45000L`, never `Double` arithmetic).\n- **RFC 7386 Merge Patch (`PatchField<T>`):** sealed interface `Absent` | `Null` | `Value(val value: T)` with custom serializer so PATCH requests distinguish omitted fields (untouched) from explicit `null` (clear field) even when `explicitNulls = false`.\n- **Enums:** `@SerialName(\"snake_case\")` wire values per §5.3, with `MemberStatus` = `active`, `inactive`, `on_leave`, `deleted` (replaces `former`).\n- **Dates/times:** `datetime` → `kotlinx.datetime.Instant`; `date` → `kotlinx.datetime.LocalDate`.\n- **Derived fields** (`orgRoles`, `vacant`, `totalQuantity`, `lowStock`, `overdue`, `isMinor`, `googleLinked`, etc.): present on response DTOs; omitted on create/patch request DTOs.\n\n**Acceptance (slice)**\n- `./gradlew :core:compileKotlinJvm :core:compileKotlinWasmJs` succeeds.\n- `./gradlew :core:jvmTest` green with round-trip JSON fixtures for every entity, `MoneyCents`, `PatchField`, enums, and validation rules.\n- Every §5.3 enum has a Kotlin enum and labels in ca, es and en (including `ShirtSize`, `AreaKind`, and `MemberStatus.DELETED` → «Eliminat»).\n- `MuixerangaApi` compiles on JVM and `wasmJs` with methods for `GET /api/health` and §6.6/§6.7 auth + `/me` endpoints.\n- `GreetingUtil.kt` removed.",
   "client_scope": {
     "preset": "server_web",
     "server": true,
@@ -77,7 +77,7 @@
       "name": "Enums + EnumLabels",
       "location": "core/src/commonMain/kotlin/com/bitdesal/tabala/model/enums/",
       "decision": "create",
-      "usage": "All 20 §5.3 enums (`MemberStatus` with `deleted` instead of `former`) plus `i18n/EnumLabels.kt` Valencian `labelCa()` extensions.",
+      "usage": "All §5.3 enums (`MemberStatus` with `deleted` instead of `former`) plus locale-aware labels in `i18n/EnumLabels.kt`.",
       "notes": "Include `ShirtSize.labelCa()` (XS..XXXL, Infantil 4..14) and `AreaKind.labelCa()` (Junta directiva / Àrea).",
       "layer": "core",
       "module": ":core",
@@ -136,9 +136,9 @@
       "behavior": "Expose `Permission` string constants matching all 21 rows in §6.1.1 plus `permissionsForRole(role: AccountRole): Set<String>` so server (`GET /me`) and client navigation share a single source of truth."
     },
     {
-      "title": "Enum labels in Valencian (§12.3)",
-      "description": "Provide `labelCa(): String` for all 20 enums in §5.3.",
-      "behavior": "Match §12.3 verbatim, plus `MemberStatus.DELETED -> \"Eliminat\"`, `AreaKind.BOARD -> \"Junta directiva\"`, `AreaKind.AREA -> \"Àrea\"`, and `ShirtSize` (`XS`..`XXXL`, `Infantil 4`..`Infantil 14`)."
+      "title": "Enum labels (§7.5, §12.3)",
+      "description": "Provide labels for every enum in ca, es and en. Keep selector names invariant: Valencià, Castellano, English. Never localize serialized values.",
+      "behavior": "For ca, match §12.3 verbatim, plus `MemberStatus.DELETED -> \"Eliminat\"`, `AreaKind.BOARD -> \"Junta directiva\"`, `AreaKind.AREA -> \"Àrea\"`, and `ShirtSize` (`XS`..`XXXL`, `Infantil 4`..`Infantil 14`)."
     }
   ],
   "endpoints": [
@@ -231,7 +231,7 @@
     {
       "id": "T3",
       "title": "Enums §5.3 + Valencian i18n §12.3",
-      "spec": "Create all §5.3 `@Serializable` enums under `model/enums/` (with `MemberStatus.DELETED` replacing `former`, plus `PreferredLocale` (`ca`, `es`) and `MeetingFrequency` (`weekly`, `biweekly`, `monthly`, `as_needed`) per `decisiones.md`). Create `i18n/EnumLabels.kt` with `labelCa()` for every enum including `ShirtSize`, `AreaKind`, `PreferredLocale`, and `MeetingFrequency`.",
+      "spec": "Create all §5.3 `@Serializable` enums under `model/enums/` (with `MemberStatus.DELETED` replacing `former`, plus `PreferredLocale` (`ca`, `es`, `en`) and `MeetingFrequency` (`weekly`, `biweekly`, `monthly`, `as_needed`) per `decisiones.md`). Create `i18n/EnumLabels.kt` with `labelCa()` for every enum including `ShirtSize`, `AreaKind`, `PreferredLocale`, and `MeetingFrequency`.",
       "acceptance_criteria": [
         "Every §5.3 enum exists with `@SerialName` snake_case values tested",
         "Every enum value has a non-blank `labelCa()` verified in `commonTest`"
@@ -340,6 +340,20 @@
       "target": "core",
       "module": ":core",
       "clients_affected": ["server", "web"]
+    },
+    {
+      "id": "T11",
+      "title": "Trilingual enum labels (§7.5)",
+      "spec": "Extend EnumLabels to resolve labels by PreferredLocale without depending on Compose or browser state. Keep the language names Valencià, Castellano and English in every selector.",
+      "acceptance_criteria": [
+        "Test every enum value in ca, es and en, including representative translations and invariant language names.",
+        "Round-trip all three locale codes and verify that choosing a display language never changes serialized values."
+      ],
+      "dependencies": ["T3"],
+      "components": ["Enums + EnumLabels"],
+      "target": "core",
+      "module": ":core",
+      "clients_affected": ["web"]
     }
   ]
 }

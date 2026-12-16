@@ -1,6 +1,9 @@
 package com.bitdesal.tabala
 
+import com.bitdesal.tabala.i18n.LanguagePlatform
 import kotlinx.browser.document
+
+actual fun browserLanguagePlatform(): LanguagePlatform = LanguagePlatform.InMemory
 
 actual fun readConfiguredApiBaseUrl(): String? {
     val meta = document.querySelector("meta[name=\"tabala-api-base-url\"]")

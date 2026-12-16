@@ -5,6 +5,27 @@ package com.bitdesal.tabala.platform
 private const val MAX_GIS_LOAD_ATTEMPTS = 50
 private const val GIS_POLL_INTERVAL_MS = 200
 
+private fun jsEnsureGisOverlayDom(): Unit = js(
+    """(() => {
+        let overlay = document.getElementById('google-signin-overlay');
+        if (!overlay) {
+            overlay = document.createElement('div');
+            overlay.id = 'google-signin-overlay';
+            overlay.className = 'gis-overlay';
+            overlay.hidden = true;
+            overlay.setAttribute('aria-hidden', 'true');
+            document.body.appendChild(overlay);
+        }
+        let host = document.getElementById('google-signin-button');
+        if (!host) {
+            host = document.createElement('div');
+            host.id = 'google-signin-button';
+            host.className = 'gis-button-host';
+            overlay.appendChild(host);
+        }
+    })()""",
+)
+
 private fun jsGenerateNonceHex(): String = js(
     """(() => {
         const bytes = new Uint8Array(16);
@@ -13,10 +34,14 @@ private fun jsGenerateNonceHex(): String = js(
     })()""",
 )
 
-private fun jsSetOverlayVisible(visible: Boolean): Unit = js(
+private fun jsSetOverlayVisible(visible: Boolean, pushBelowErrorBanner: Boolean): Unit = js(
     """(() => {
         const overlay = document.getElementById('google-signin-overlay');
         if (!overlay) return;
+        if (visible) {
+            document.body.appendChild(overlay);
+        }
+        overlay.classList.toggle('gis-overlay--below-error', !!pushBelowErrorBanner);
         overlay.hidden = !visible;
         overlay.setAttribute('aria-hidden', visible ? 'false' : 'true');
         if (!visible && window.__tabalaGisTimerId) {
@@ -102,6 +127,7 @@ private class WasmGoogleSignInBridge : GoogleSignInBridge {
         onCredential: (GoogleCredentialPayload) -> Unit,
         onError: (String) -> Unit,
     ) {
+        ensureGoogleSignInOverlayDom()
         val nonce = jsGenerateNonceHex()
         jsRenderGisButton(
             clientId = clientId,
@@ -116,13 +142,18 @@ private class WasmGoogleSignInBridge : GoogleSignInBridge {
         )
     }
 
-    override fun setOverlayVisible(visible: Boolean) {
-        jsSetOverlayVisible(visible)
+    override fun setOverlayVisible(visible: Boolean, pushBelowErrorBanner: Boolean) {
+        ensureGoogleSignInOverlayDom()
+        jsSetOverlayVisible(visible, pushBelowErrorBanner)
     }
 
     override fun disableAutoSelect() {
         jsDisableAutoSelect()
     }
+}
+
+actual fun ensureGoogleSignInOverlayDom() {
+    jsEnsureGisOverlayDom()
 }
 
 actual fun createGoogleSignInBridge(): GoogleSignInBridge = WasmGoogleSignInBridge()

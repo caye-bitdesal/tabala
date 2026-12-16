@@ -1,4 +1,3 @@
-import org.apache.tools.ant.filters.ReplaceTokens
 import org.gradle.language.jvm.tasks.ProcessResources
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 
@@ -10,7 +9,7 @@ plugins {
 
 val apiBaseUrlProvider = providers.gradleProperty("apiBaseUrl")
     .map { it.trim() }
-    .orElse("http://localhost:8080/api/v1")
+    .orElse("http://localhost:8081/api/v1")
 
 val privacyPolicyUrlProvider = providers.gradleProperty("privacyPolicyUrl")
     .map { it.trim() }
@@ -38,19 +37,16 @@ kotlin {
 }
 
 tasks.withType<ProcessResources>().configureEach {
-    val resolvedUrl = apiBaseUrlProvider.get().ifEmpty { "http://localhost:8080/api/v1" }
-    val resolvedPrivacyPolicyUrl = privacyPolicyUrlProvider.get().ifEmpty { "https://muixerangadelx.com/privacitat" }
-    inputs.property("apiBaseUrl", resolvedUrl)
-    inputs.property("privacyPolicyUrl", resolvedPrivacyPolicyUrl)
+    // The HTML filter must capture plain values, not the Gradle script instance.
+    val apiBaseUrl = apiBaseUrlProvider.get()
+    val privacyPolicyUrl = privacyPolicyUrlProvider.get()
+    inputs.property("apiBaseUrl", apiBaseUrl)
+    inputs.property("privacyPolicyUrl", privacyPolicyUrl)
     filesMatching("index.html") {
-        filter(
-            mapOf(
-                "tokens" to mapOf(
-                    "API_BASE_URL" to resolvedUrl,
-                    "PRIVACY_POLICY_URL" to resolvedPrivacyPolicyUrl,
-                ),
-            ),
-            ReplaceTokens::class.java,
-        )
+        filter { line ->
+            line
+                .replace("@API_BASE_URL@", apiBaseUrl)
+                .replace("@PRIVACY_POLICY_URL@", privacyPolicyUrl)
+        }
     }
 }
