@@ -35,9 +35,11 @@ data class CalendarUiState(
     val viewMode: CalendarViewMode = CalendarViewMode.MONTH,
     val filters: CalendarFilters = CalendarFilters(),
     val events: List<CalendarEvent> = emptyList(),
+    val upcomingEvents: List<CalendarEvent> = emptyList(),
     val detail: CalendarEventDetail? = null,
     val creating: Boolean = false,
     val upcomingOpen: Boolean = false,
+    val upcomingLoading: Boolean = false,
     val busy: Boolean = false,
     val exporting: Boolean = false,
     val exportDone: Boolean = false,
@@ -92,6 +94,7 @@ class CalendarViewModel(
     fun filter(filters: CalendarFilters) {
         mutable.update { it.copy(filters = filters) }
         reloadEvents()
+        if (mutable.value.upcomingOpen) refreshUpcoming()
     }
 
     fun setMonth(month: LocalDate) {
@@ -110,7 +113,32 @@ class CalendarViewModel(
         it.copy(creating = open && it.canWrite, error = null)
     }
 
-    fun upcoming(open: Boolean) = mutable.update { it.copy(upcomingOpen = open) }
+    fun upcoming(open: Boolean) {
+        mutable.update { it.copy(upcomingOpen = open, upcomingEvents = if (open) it.upcomingEvents else emptyList()) }
+        if (open) refreshUpcoming()
+    }
+
+    private fun refreshUpcoming() {
+        viewModelScope.launch {
+            mutable.update { it.copy(upcomingLoading = true) }
+            try {
+                val start = today()
+                val end = start.plus(DatePeriod(months = 12))
+                val filters = mutable.value.filters
+                val now = Clock.System.now()
+                val items = repository.list(start, end, filters).filter { it.date >= now }
+                if (mutable.value.upcomingOpen) {
+                    mutable.update { it.copy(upcomingEvents = items, upcomingLoading = false) }
+                } else {
+                    mutable.update { it.copy(upcomingLoading = false) }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                mutable.update { it.copy(upcomingLoading = false, error = CalendarError.FAILED) }
+            }
+        }
+    }
 
     private fun reloadEvents() {
         loading?.cancel()

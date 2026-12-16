@@ -157,7 +157,8 @@ fun CalendarScreen(me: MeResponse, eventId: String?, navigate: (String?) -> Unit
     }
     UpcomingDrawer(
         open = state.upcomingOpen,
-        events = state.events,
+        loading = state.upcomingLoading,
+        events = state.upcomingEvents,
         filters = state.filters,
         onFilters = vm::filter,
         onDismiss = { vm.upcoming(false) },

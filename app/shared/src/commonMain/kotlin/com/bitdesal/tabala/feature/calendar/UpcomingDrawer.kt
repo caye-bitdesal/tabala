@@ -18,6 +18,7 @@ import kotlin.time.Clock
 @Composable
 internal fun UpcomingDrawer(
     open: Boolean,
+    loading: Boolean,
     events: List<CalendarEvent>,
     filters: CalendarFilters,
     onFilters: (CalendarFilters) -> Unit,
@@ -26,11 +27,8 @@ internal fun UpcomingDrawer(
 ) {
     if (!open) return
     val locale = LocalLanguage.current
-    val now = remember { Clock.System.now() }
-    val upcoming = remember(events, now) {
-        events.filter { it.date >= now }.sortedBy { it.date }
-    }
-    val filtered = remember(upcoming, filters) { upcoming.filter(filters::matches) }
+    val sorted = remember(events) { events.sortedBy { it.date } }
+    val filtered = remember(sorted, filters) { sorted.filter(filters::matches) }
     RightSideSheet(
         title = stringResource(Res.string.calendar_upcoming_drawer_title),
         onDismiss = onDismiss,
@@ -61,7 +59,9 @@ internal fun UpcomingDrawer(
                 )
             }
         }
-        if (filtered.isEmpty()) {
+        if (loading) {
+            CircularProgressIndicator(Modifier.padding(vertical = 16.dp))
+        } else if (filtered.isEmpty()) {
             Text(stringResource(Res.string.calendar_empty))
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
