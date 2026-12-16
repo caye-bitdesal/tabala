@@ -807,10 +807,10 @@ private fun ReadOnlyInfoCard(
                     label = stringResource(Res.string.profile_readonly_last_names),
                     value = user.lastNames?.takeIf { it.isNotBlank() } ?: "—",
                 )
-                if (user.joinedAt != null) {
+                user.joinedAt?.let { joinedAt ->
                     ReadOnlyFieldRow(
                         label = stringResource(Res.string.profile_readonly_joined_at),
-                        value = DateTimeFormatCa.formatShortDate(user.joinedAt!!),
+                        value = DateTimeFormatCa.formatShortDate(joinedAt),
                     )
                 }
                 if (user.isMinor) {
