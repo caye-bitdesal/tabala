@@ -25,7 +25,10 @@ import com.bitdesal.tabala.http.installRateLimit
 import com.bitdesal.tabala.http.withRateLimit
 import com.bitdesal.tabala.mapping.UserSelfMapper
 import com.bitdesal.tabala.me.MeExportService
+import com.bitdesal.tabala.events.EventService
 import com.bitdesal.tabala.routes.registerAuthRoutes
+import com.bitdesal.tabala.routes.registerEventRoutes
+import com.bitdesal.tabala.routes.registerPublicEvents
 import com.bitdesal.tabala.routes.registerFileRoutes
 import com.bitdesal.tabala.routes.registerHealthRoutes
 import com.bitdesal.tabala.routes.registerMeExportRoutes
@@ -92,6 +95,7 @@ fun Application.module(
     val tokenBucketStore by inject<TokenBucketStore>()
     val fileStorageService by inject<FileStorageService>()
     val fileAccessPolicy by inject<FileAccessPolicy>()
+    val eventService by inject<EventService>()
 
     runBlocking {
         bootstrapAdmin.runIfNeeded(config.bootstrapAdminEmail)
@@ -123,6 +127,7 @@ fun Application.module(
                 enabled = config.rateLimitingEnabled,
             )
             registerPublicMembers(users)
+            registerPublicEvents(eventService)
             get {
                 call.respond(HttpStatusCode.NoContent)
             }
@@ -148,6 +153,7 @@ fun Application.module(
                     rateLimitStore = tokenBucketStore,
                 )
                 registerUserRoutes(users, accounts, tokenBucketStore, config.rateLimitingEnabled)
+                registerEventRoutes(eventService, tokenBucketStore, config.rateLimitingEnabled)
                 registerMeRoutes(
                     databaseAccess = databaseAccess,
                     userSelfMapper = userSelfMapper,
