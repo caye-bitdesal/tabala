@@ -221,7 +221,7 @@ private fun EventFormModal(
         OutlinedTextField(
             value = draft.startDate,
             onValueChange = { draft.startDate = it },
-            label = { Text(stringResource(Res.string.calendar_section_datetime)) },
+            label = { Text(stringResource(Res.string.calendar_start_date)) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
         )
@@ -237,7 +237,7 @@ private fun EventFormModal(
         OutlinedTextField(
             value = draft.endDate,
             onValueChange = { draft.endDate = it },
-            label = { Text(stringResource(Res.string.calendar_section_datetime)) },
+            label = { Text(stringResource(Res.string.calendar_end_date)) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
         )

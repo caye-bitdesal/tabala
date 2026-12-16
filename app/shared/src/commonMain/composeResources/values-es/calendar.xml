@@ -29,6 +29,8 @@
     <string name="calendar_create">CREAR</string>
     <string name="calendar_section_basic">Información básica</string>
     <string name="calendar_section_datetime">Fecha y hora</string>
+    <string name="calendar_start_date">Fecha de inicio</string>
+    <string name="calendar_end_date">Fecha de fin</string>
     <string name="calendar_section_media">Imagen y galería</string>
     <string name="calendar_add_cover">Añadir imagen principal</string>
     <string name="calendar_change_cover">Cambiar imagen principal</string>

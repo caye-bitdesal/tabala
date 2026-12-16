@@ -29,6 +29,8 @@
     <string name="calendar_create">CREA</string>
     <string name="calendar_section_basic">Informació bàsica</string>
     <string name="calendar_section_datetime">Data i hora</string>
+    <string name="calendar_start_date">Data d’inici</string>
+    <string name="calendar_end_date">Data de fi</string>
     <string name="calendar_section_media">Imatge i galeria</string>
     <string name="calendar_add_cover">Afegeix imatge principal</string>
     <string name="calendar_change_cover">Canvia la imatge principal</string>
