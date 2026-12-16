@@ -16,6 +16,19 @@ TEMPLATE = SPECS_DIR / "index.template.html"
 OUTPUT = SPECS_DIR / "index.html"
 STATUS_FILE = SPECS_DIR / "status.json"
 VALID_STATES = {"done", "wip", "todo"}
+LEGACY_ROUTES = {
+    "entra": "login", "configuracio-inicial": "consent-setup", "el-meu-perfil": "my-profile",
+    "calendari": "calendar", "contractacions": "contracts", "membres": "members",
+    "organigrama": "org-chart", "inventari": "inventory", "configuracio": "settings",
+}
+# Only match standalone paths, not asset names, label pairs or API segments.
+OLD_PATH = re.compile(r"(?<![\w/-])/(" + "|".join(LEGACY_ROUTES) + r")(?![\w-])")
+
+
+def check_routes(path: Path, text: str) -> None:
+    match = OLD_PATH.search(text)
+    if match:
+        raise SystemExit(f"{path}: replace {match[0]} with /{LEGACY_ROUTES[match[1]]}")
 
 
 def prerequisites(overview: str, slugs: list[str], own: str) -> list[str]:
@@ -50,7 +63,12 @@ def main() -> None:
 
     for spec_file in spec_files:
         slug = spec_file.parent.name
-        spec = json.loads(spec_file.read_text(encoding="utf-8"))
+        source = spec_file.read_text(encoding="utf-8")
+        check_routes(spec_file, source)
+        rendered = spec_file.with_suffix(".html")
+        if rendered.exists():
+            check_routes(rendered, rendered.read_text(encoding="utf-8"))
+        spec = json.loads(source)
         spec_status = status.get("specs", {}).get(slug, {})
         task_states = spec_status.get("tasks", {})
         for task_id, state in task_states.items():
