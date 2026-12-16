@@ -64,7 +64,7 @@ fun RightSideSheet(
     onSave: () -> Unit,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
-    saveLabel: String = stringResource(Res.string.action_save),
+    saveLabel: String? = stringResource(Res.string.action_save),
     cancelLabel: String = stringResource(Res.string.action_cancel),
     saveEnabled: Boolean = true,
     isSaving: Boolean = false,
@@ -90,8 +90,8 @@ fun RightSideSheet(
                 shadowElevation = 12.dp,
                 modifier = modifier
                     .fillMaxHeight()
-                    .fillMaxWidth()
                     .widthIn(max = RIGHT_SHEET_MAX_WIDTH)
+                    .fillMaxWidth()
                     .clickable(
                         indication = null,
                         interactionSource = remember { MutableInteractionSource() },
@@ -153,8 +153,8 @@ fun CenteredFormModal(
             border = BorderStroke(1.dp, TabalaColors.BorderLight),
             modifier = modifier
                 .padding(16.dp)
-                .fillMaxWidth()
                 .widthIn(max = CENTERED_MODAL_MAX_WIDTH)
+                .fillMaxWidth()
                 .heightIn(max = CENTERED_MODAL_MAX_HEIGHT),
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
@@ -224,7 +224,7 @@ private fun SheetHeader(
 @Composable
 private fun SheetFooter(
     cancelLabel: String,
-    confirmLabel: String,
+    confirmLabel: String?,
     confirmEnabled: Boolean,
     isLoading: Boolean,
     onCancel: () -> Unit,
@@ -247,6 +247,7 @@ private fun SheetFooter(
         ) {
             Text(text = cancelLabel, style = MaterialTheme.typography.labelLarge)
         }
+        if (confirmLabel == null) return@Row
         Spacer(Modifier.width(12.dp))
         Button(
             onClick = onConfirm,

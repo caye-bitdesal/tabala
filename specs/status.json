@@ -24,6 +24,16 @@
     "spec-configuracio"
   ],
   "specs": {
+    "spec-05-members": {
+      "note": "Member directory at /members and /members/{id}, account administration, privacy and public API.",
+      "tasks": {
+        "T1": "done",
+        "T2": "done",
+        "T3": "done",
+        "T4": "done",
+        "T5": "done"
+      }
+    },
     "platform-server-infra": {
       "note": "Ktor foundation: EnvConfig, DatabaseAccess pool, plugins, GET /api/health, ApiErrorResponse en :core.",
       "tasks": {

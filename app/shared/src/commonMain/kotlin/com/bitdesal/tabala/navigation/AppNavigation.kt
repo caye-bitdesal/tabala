@@ -36,6 +36,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.bitdesal.tabala.api.MeResponse
+import com.bitdesal.tabala.feature.members.MembersScreen
 import com.bitdesal.tabala.i18n.LocalLanguage
 import com.bitdesal.tabala.platform.GoogleSignInBridge
 import com.bitdesal.tabala.platform.WebHistoryController
@@ -219,6 +220,8 @@ private fun AuthenticatedShellHost(
     }
 
     val latestMe by rememberUpdatedState(me)
+    // Detail is a drawer over the same directory entry. Keep filters and scroll position on Back.
+    var memberId by remember(startDestination) { mutableStateOf(ShellNavigationPolicy.memberId(startDestination)) }
 
     DisposableEffect(historyController, navController) {
         val dispose = historyController.addPopStateListener { poppedPath ->
@@ -227,8 +230,10 @@ private fun AuthenticatedShellHost(
                 poppedPath = poppedPath,
                 historyController = historyController,
                 onNavigateAuthenticated = { targetRoute ->
-                    if (navController.currentDestination?.route != targetRoute) {
-                        navController.navigate(targetRoute) {
+                    memberId = ShellNavigationPolicy.memberId(targetRoute)
+                    val section = ShellNavigationPolicy.sectionPath(targetRoute)
+                    if (navController.currentDestination?.route != section) {
+                        navController.navigate(section) {
                             launchSingleTop = true
                         }
                     }
@@ -239,16 +244,21 @@ private fun AuthenticatedShellHost(
     }
 
     val backStackEntry by navController.currentBackStackEntryAsState()
-    val activeRoute = backStackEntry?.destination?.route ?: startDestination
+    val activeRoute = backStackEntry?.destination?.route ?: ShellNavigationPolicy.sectionPath(startDestination)
 
     fun navigateTo(route: String) {
         val resolved = ShellNavigationPolicy.resolvePostAuthRoute(route, me.permissions)
-        if (navController.currentDestination?.route != resolved) {
-            navController.navigate(resolved) {
+        val section = ShellNavigationPolicy.sectionPath(resolved)
+        val nextId = ShellNavigationPolicy.memberId(resolved)
+        if (navController.currentDestination?.route != section || memberId != nextId) {
+            memberId = nextId
+            historyController.pushPath(resolved)
+        }
+        if (navController.currentDestination?.route != section) {
+            navController.navigate(section) {
                 launchSingleTop = true
                 restoreState = true
             }
-            historyController.pushPath(resolved)
         }
     }
 
@@ -269,15 +279,23 @@ private fun AuthenticatedShellHost(
     ) {
         NavHost(
             navController = navController,
-            startDestination = startDestination,
+            startDestination = ShellNavigationPolicy.sectionPath(startDestination),
             modifier = Modifier.fillMaxSize(),
         ) {
             ShellSection.entries.forEach { section ->
                 composable(route = section.route) {
-                    PlaceholderScreen(
-                        title = stringResource(section.labelRes),
-                        subtitle = stringResource(Res.string.placeholder_coming_soon),
-                    )
+                    if (section == ShellSection.MEMBERS) {
+                        if (ShellNavigationPolicy.canAccessRoute(section.route, latestMe.permissions)) {
+                            MembersScreen(latestMe, memberId) { id ->
+                                navigateTo(if (id == null) ShellRoutes.MEMBERS else "${ShellRoutes.MEMBERS}/$id")
+                            }
+                        }
+                    } else {
+                        PlaceholderScreen(
+                            title = stringResource(section.labelRes),
+                            subtitle = stringResource(Res.string.placeholder_coming_soon),
+                        )
+                    }
                 }
             }
             composable(route = ShellRoutes.MY_PROFILE) {
