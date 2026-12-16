@@ -1,0 +1,63 @@
+-- Read-only RGPD data export queries for GET /api/v1/me/export.
+-- Never selects from google_identities or refresh_tokens.
+
+findPositionsForExport:
+SELECT
+    p.id AS position_id,
+    p.figure_id,
+    p.position_type_id
+FROM positions p
+WHERE p.user_id = :userId
+ORDER BY p.figure_id ASC, p.z ASC, p.y ASC, p.x ASC;
+
+findAttendanceForExport:
+SELECT
+    id,
+    event_id,
+    user_id,
+    status,
+    comment,
+    answered_at,
+    created_at,
+    updated_at
+FROM attendance
+WHERE user_id = :userId
+ORDER BY created_at DESC, id ASC;
+
+findDocumentsForExport:
+SELECT
+    d.id,
+    d.title,
+    d.kind,
+    d.date,
+    d.notes,
+    d.created_at,
+    sf.id AS file_id,
+    sf.owner_type AS file_owner_type,
+    sf.owner_id AS file_owner_id,
+    sf.field AS file_field,
+    sf.original_name AS file_original_name,
+    sf.storage_key AS file_storage_key,
+    sf.thumb_storage_key AS file_thumb_storage_key,
+    sf.content_type AS file_content_type,
+    sf.size AS file_size,
+    sf.protected AS file_protected,
+    sf.created_at AS file_created_at
+FROM documents d
+INNER JOIN stored_files sf ON sf.id = d.file_id
+WHERE d.user_id = :userId
+ORDER BY d.date DESC, d.created_at DESC, d.id ASC;
+
+listActiveSessionsForExport:
+SELECT
+    id,
+    client_type,
+    user_agent,
+    created_at,
+    last_used_at,
+    expires_at
+FROM sessions
+WHERE user_id = :userId
+  AND revoked_at IS NULL
+  AND expires_at > :now
+ORDER BY last_used_at DESC, created_at DESC;
