@@ -1,0 +1,67 @@
+directoryIds:
+SELECT u.id FROM users u
+WHERE ((:state = '' AND u.status <> 'deleted') OR u.status = :state)
+  AND (:kind = '' OR u.membership_type = :kind)
+  AND (:minor = -1 OR CAST((u.birth_date IS NOT NULL AND u.birth_date > :cutoff) AS INTEGER) = :minor)
+  AND (:access = -1 OR CAST(EXISTS (SELECT 1 FROM user_accounts a WHERE a.user_id = u.id) AS INTEGER) = :access)
+  AND ((:orgRole = '' AND :area = '') OR EXISTS (
+    SELECT 1 FROM org_role_holders h JOIN org_roles r ON r.id = h.org_role_id
+    WHERE h.user_id = u.id AND (:orgRole = '' OR r.id = :orgRole) AND (:area = '' OR r.area_id = :area)
+  ))
+  AND (:search = '' OR instr(lower(u.name || ' ' || coalesce(u.last_names, '') || ' ' || coalesce(u.nickname, '')), lower(:search)) > 0)
+ORDER BY CASE WHEN :ordering = 'name' THEN u.name END COLLATE NOCASE,
+         CASE WHEN :ordering = '-name' THEN u.name END COLLATE NOCASE DESC,
+         CASE WHEN :ordering = 'memberNumber' THEN u.member_number END,
+         CASE WHEN :ordering = '-memberNumber' THEN u.member_number END DESC,
+         CASE WHEN :ordering = 'joinedAt' THEN u.joined_at END,
+         CASE WHEN :ordering = '-joinedAt' THEN u.joined_at END DESC,
+         CASE WHEN :ordering = 'createdAt' THEN u.created_at END,
+         CASE WHEN :ordering = '-createdAt' THEN u.created_at END DESC, u.last_names COLLATE NOCASE, u.id;
+
+publicMembers:
+SELECT id, name, last_names, nickname, about_me, avatar_file_id FROM users
+WHERE status = 'active' AND consent_public_profile = 1 AND (birth_date IS NULL OR birth_date <= :cutoff)
+ORDER BY name COLLATE NOCASE, last_names COLLATE NOCASE, id;
+
+memberNumberOwner:
+SELECT id FROM users WHERE member_number = :number;
+
+groupExists:
+SELECT count(*) FROM groups WHERE id = :id;
+
+saveMember:
+UPDATE users SET name = :name, last_names = :lastNames, nickname = :nickname, birth_date = :birthDate,
+    document_id = :documentId, email = :email, phone_number = :phone, address_street = :street,
+    address_postal_code = :postal, address_city = :city, address_province = :province, about_me = :about,
+    status = :status, membership_type = :membership, member_number = :number, joined_at = :joined,
+    left_at = :leftAt, group_id = :groupId, height_cm = :height, size_shirt = :shirt, size_trousers = :trousers,
+    preferred_locale = :locale, emergency_contact_name = :emergencyName,
+    emergency_contact_relationship = :relationship, emergency_contact_phone = :emergencyPhone,
+    consent_data_processing = :processing, consent_public_profile = :publicProfile, consent_image_rights = :images,
+    consent_whatsapp = :whatsapp, consent_signed_at = :signedAt, consent_signed_by = :signedBy,
+    notes = :notes, version = :version, updated_at = :now WHERE id = :id;
+
+clearGuardians:
+DELETE FROM user_guardians WHERE user_id = :id;
+
+addGuardian:
+INSERT INTO user_guardians(user_id, name, relationship, phone, email, guardian_user_id)
+VALUES (:id, :name, :relationship, :phone, :email, :guardianId);
+
+activeAdmins:
+SELECT count(*) FROM user_accounts WHERE status = 'active' AND role = 'admin';
+
+clearHolders:
+DELETE FROM org_role_holders WHERE user_id = :id;
+
+disableAccount:
+UPDATE user_accounts SET status = 'disabled' WHERE user_id = :id;
+
+softDelete:
+UPDATE users SET status = 'deleted', updated_at = :now, version = version + 1 WHERE id = :id;
+
+linkedDocuments:
+SELECT count(*) FROM documents WHERE user_id = :id;
+
+hardDelete:
+DELETE FROM users WHERE id = :id;
