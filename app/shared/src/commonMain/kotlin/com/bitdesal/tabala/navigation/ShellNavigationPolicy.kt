@@ -134,12 +134,19 @@ object ShellNavigationPolicy {
     fun visibleTabs(permissions: Collection<String>): List<ShellTab> =
         visibleSections(permissions).map { it.toShellTab() }
 
+    private val memberPath = Regex("${ShellRoutes.MEMBERS}/([A-Za-z0-9_-]+)")
+
+    fun memberId(route: String): String? = memberPath.matchEntire(route)?.groupValues?.get(1)
+
+    fun sectionPath(route: String): String = if (memberId(route) != null) ShellRoutes.MEMBERS else route
+
     fun canAccessRoute(route: String, permissions: Collection<String>): Boolean {
         val normalized = normalizePath(route)
         if (normalized in ALWAYS_ALLOWED_AUTHENTICATED_ROUTES) {
             return true
         }
-        val section = ShellSection.entries.firstOrNull { it.route == normalized } ?: return false
+        val path = sectionPath(normalized)
+        val section = ShellSection.entries.firstOrNull { it.route == path } ?: return false
         val permSet = permissions.toSet()
         return section.requiredAnyPermissions.any { it in permSet }
     }

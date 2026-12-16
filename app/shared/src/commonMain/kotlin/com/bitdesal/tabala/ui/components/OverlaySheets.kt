@@ -37,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -64,7 +65,7 @@ fun RightSideSheet(
     onSave: () -> Unit,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
-    saveLabel: String = stringResource(Res.string.action_save),
+    saveLabel: String? = stringResource(Res.string.action_save),
     cancelLabel: String = stringResource(Res.string.action_cancel),
     saveEnabled: Boolean = true,
     isSaving: Boolean = false,
@@ -90,8 +91,8 @@ fun RightSideSheet(
                 shadowElevation = 12.dp,
                 modifier = modifier
                     .fillMaxHeight()
-                    .fillMaxWidth()
                     .widthIn(max = RIGHT_SHEET_MAX_WIDTH)
+                    .fillMaxWidth()
                     .clickable(
                         indication = null,
                         interactionSource = remember { MutableInteractionSource() },
@@ -136,48 +137,67 @@ fun CenteredFormModal(
     onConfirm: () -> Unit,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
-    confirmLabel: String = stringResource(Res.string.action_save),
+    confirmLabel: String? = stringResource(Res.string.action_save),
     cancelLabel: String = stringResource(Res.string.action_cancel),
     confirmEnabled: Boolean = true,
     isSubmitting: Boolean = false,
+    maxWidth: Dp = CENTERED_MODAL_MAX_WIDTH,
+    maxHeight: Dp = CENTERED_MODAL_MAX_HEIGHT,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        Surface(
-            color = TabalaColors.White,
-            shape = RoundedCornerShape(8.dp),
-            shadowElevation = 12.dp,
-            border = BorderStroke(1.dp, TabalaColors.BorderLight),
-            modifier = modifier
-                .padding(16.dp)
-                .fillMaxWidth()
-                .widthIn(max = CENTERED_MODAL_MAX_WIDTH)
-                .heightIn(max = CENTERED_MODAL_MAX_HEIGHT),
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(TabalaColors.Scrim)
+                .clickable(
+                    indication = null,
+                    interactionSource = remember { MutableInteractionSource() },
+                    onClick = onDismiss,
+                ),
+            contentAlignment = Alignment.Center,
         ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                SheetHeader(title = title, subtitle = subtitle, onDismiss = onDismiss)
-                HorizontalDivider(color = TabalaColors.BorderLight)
-                Column(
-                    modifier = Modifier
-                        .weight(1f, fill = false)
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState())
-                        .padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                    content = content,
-                )
-                HorizontalDivider(color = TabalaColors.BorderLight)
-                SheetFooter(
-                    cancelLabel = cancelLabel,
-                    confirmLabel = confirmLabel,
-                    confirmEnabled = confirmEnabled && !isSubmitting,
-                    isLoading = isSubmitting,
-                    onCancel = onDismiss,
-                    onConfirm = onConfirm,
-                )
+            Surface(
+                color = TabalaColors.White,
+                shape = RoundedCornerShape(8.dp),
+                shadowElevation = 12.dp,
+                border = BorderStroke(1.dp, TabalaColors.BorderLight),
+                modifier = modifier
+                    .padding(16.dp)
+                    .widthIn(max = maxWidth)
+                    .fillMaxWidth(0.96f)
+                    .heightIn(max = maxHeight)
+                    .clickable(
+                        indication = null,
+                        interactionSource = remember { MutableInteractionSource() },
+                        onClick = {},
+                    ),
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    SheetHeader(title = title, subtitle = subtitle, onDismiss = onDismiss)
+                    HorizontalDivider(color = TabalaColors.BorderLight)
+                    Column(
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        content = content,
+                    )
+                    HorizontalDivider(color = TabalaColors.BorderLight)
+                    SheetFooter(
+                        cancelLabel = cancelLabel,
+                        confirmLabel = confirmLabel,
+                        confirmEnabled = confirmEnabled && !isSubmitting,
+                        isLoading = isSubmitting,
+                        onCancel = onDismiss,
+                        onConfirm = onConfirm,
+                    )
+                }
             }
         }
     }
@@ -224,7 +244,7 @@ private fun SheetHeader(
 @Composable
 private fun SheetFooter(
     cancelLabel: String,
-    confirmLabel: String,
+    confirmLabel: String?,
     confirmEnabled: Boolean,
     isLoading: Boolean,
     onCancel: () -> Unit,
@@ -247,6 +267,7 @@ private fun SheetFooter(
         ) {
             Text(text = cancelLabel, style = MaterialTheme.typography.labelLarge)
         }
+        if (confirmLabel == null) return@Row
         Spacer(Modifier.width(12.dp))
         Button(
             onClick = onConfirm,

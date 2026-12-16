@@ -140,7 +140,7 @@ Closes #N
 
 ```bash
 git push -u origin HEAD
-gh pr create --base main --title "$(cat <<'EOF'
+gh pr create --base "$BASE_BRANCH" --title "$(cat <<'EOF'
 feat(contracts): SPEC-02 Contractacions
 
 EOF
@@ -158,7 +158,7 @@ user asked not to auto-close.
 
 ## When to stop and ask
 
-- Not on `main` or dirty tree (before branching).
+- Detached HEAD, branch other than `main` or `main-vX.Y.Z` (see the exact rule in [SKILL.md](SKILL.md)), or dirty tree before branching.
 - No spec path in issue and user did not supply one.
 - Spec prerequisite feature clearly not in codebase.
 - Issue task not found in `spec.json` `tasks`.
@@ -172,7 +172,7 @@ user asked not to auto-close.
 
 **Issue:** #N — [title]
 **Spec:** `specs/<feature-slug>/`
-**Branch:** `spec/<feature-slug>`
+**Branch:** `spec/<feature-slug>` → `<BASE_BRANCH>`
 **PR:** [url]
 
 ### Commits (one per task)

@@ -568,7 +568,191 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
+  /api/v1/public/members:
+    get:
+      summary: Active consenting adults only (public cache for 300 seconds)
+      security: []
+      responses:
+        '200':
+          description: Public directory
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/UserPublic'}}
+  /api/v1/users:
+    get:
+      summary: Staff directory (technical) or full records (board and admin)
+      security: [{bearerAuth: []}]
+      parameters:
+        - {in: query, name: page, schema: {type: integer, minimum: 1, default: 1}}
+        - {in: query, name: perPage, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+        - {in: query, name: status, schema: {$ref: '#/components/schemas/MemberStatus'}, description: Excludes deleted by default}
+        - {in: query, name: membershipType, schema: {$ref: '#/components/schemas/MembershipType'}}
+        - {in: query, name: isMinor, schema: {type: boolean}}
+        - {in: query, name: hasAccount, schema: {type: boolean}}
+        - {in: query, name: orgRoleId, schema: {type: string}}
+        - {in: query, name: areaId, schema: {type: string}}
+        - {in: query, name: q, schema: {type: string}}
+        - {in: query, name: sort, schema: {type: string, default: name, pattern: '^-?(name|memberNumber|joinedAt|createdAt)$'}}
+      responses:
+        '200':
+          description: Paginated directory
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PagedResponse'
+                  - properties:
+                      items: {type: array, items: {$ref: '#/components/schemas/DirectoryMember'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+    post:
+      summary: Create a member (board or admin; minors require a guardian)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf: [{$ref: '#/components/schemas/MemberInput'}, {required: [name]}]
+      responses:
+        '201':
+          description: Created member
+          headers: {Location: {schema: {type: string}}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/UserBoard'}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: Duplicate member number}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/users/{id}:
+    parameters: [{$ref: '#/components/parameters/MemberId'}]
+    get:
+      summary: Member details filtered by audience
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Staff or board record
+          content: {application/json: {schema: {$ref: '#/components/schemas/DirectoryMember'}}}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      summary: Merge patch member data (board or admin)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/MemberInput'
+                - required: [version]
+                  properties: {version: {type: integer}}
+      responses:
+        '200':
+          description: Updated member
+          content: {application/json: {schema: {$ref: '#/components/schemas/UserBoard'}}}
+        '409': {description: Stale version or duplicate number}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+    delete:
+      summary: Disable member and revoke access (board or admin); hard removal requires admin
+      security: [{bearerAuth: []}]
+      parameters:
+        - {in: query, name: hard, schema: {type: boolean, default: false}}
+      responses:
+        '204': {description: Deleted}
+        '409': {description: Last administrator or linked documents}
+  /api/v1/users/{id}/avatar:
+    parameters: [{$ref: '#/components/parameters/MemberId'}]
+    put:
+      summary: Replace avatar (board or admin; JPEG, PNG or WebP up to 5 MB)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: {type: object, required: [file], properties: {file: {type: string, format: binary}}}
+      responses:
+        '200':
+          description: Avatar
+          content: {application/json: {schema: {$ref: '#/components/schemas/FileRef'}}}
+        '413': {description: File too large}
+        '415': {description: Unsupported image}
+        '429': {$ref: '#/components/responses/RateLimited'}
+    delete:
+      summary: Remove avatar (board or admin)
+      security: [{bearerAuth: []}]
+      responses:
+        '204': {description: Avatar removed}
+  /api/v1/users/{id}/account:
+    parameters: [{$ref: '#/components/parameters/MemberId'}]
+    post:
+      summary: Invite member to the app (admin)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [loginEmail, role]
+              properties:
+                loginEmail: {type: string, format: email}
+                role: {$ref: '#/components/schemas/AccountRole'}
+      responses:
+        '201':
+          description: Invited account
+          content: {application/json: {schema: {$ref: '#/components/schemas/UserAccount'}}}
+        '409': {description: Duplicate account or email}
+    patch:
+      summary: Update access using the member version (admin)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version]
+              properties:
+                version: {type: integer}
+                loginEmail: {type: string, format: email}
+                role: {$ref: '#/components/schemas/AccountRole'}
+                status: {$ref: '#/components/schemas/AccountStatus'}
+      responses:
+        '200':
+          description: Updated account
+          content: {application/json: {schema: {$ref: '#/components/schemas/UserAccount'}}}
+        '409': {description: Last administrator, stale version or duplicate email}
+    delete:
+      summary: Remove account and sessions but keep member (admin)
+      security: [{bearerAuth: []}]
+      responses:
+        '204': {description: Removed account}
+        '409': {description: Last administrator}
+  /api/v1/users/{id}/account/google:
+    parameters: [{$ref: '#/components/parameters/MemberId'}]
+    delete:
+      summary: Unlink Google, revoke sessions and reset invitation (admin)
+      security: [{bearerAuth: []}]
+      responses:
+        '204': {description: Unlinked}
+        '409': {description: Last administrator}
+  /api/v1/users/{id}/anonymize:
+    parameters: [{$ref: '#/components/parameters/MemberId'}]
+    post:
+      summary: Irreversibly erase personal data but keep documents and attendance (admin)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [confirm], properties: {confirm: {type: boolean, const: true}}}
+      responses:
+        '204': {description: Erased}
+        '409': {description: Last administrator}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+
 components:
+  parameters:
+    MemberId: {in: path, name: id, required: true, schema: {type: string}}
   securitySchemes:
     bearerAuth:
       type: http
@@ -1016,6 +1200,71 @@ components:
         positionTypeId:
           type: string
 
+    UserPublic:
+      type: object
+      required: [id, name]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        lastNames: {type: string}
+        nickname: {type: string}
+        aboutMe: {type: string}
+        avatar: {$ref: '#/components/schemas/FileRef'}
+        orgRoles: {type: array, items: {$ref: '#/components/schemas/OrgRoleSummary'}}
+    UserStaff:
+      allOf:
+        - $ref: '#/components/schemas/UserPublic'
+        - type: object
+          required: [status, version, createdAt, updatedAt]
+          properties:
+            isMinor: {type: boolean}
+            status: {$ref: '#/components/schemas/MemberStatus'}
+            membershipType: {$ref: '#/components/schemas/MembershipType'}
+            joinedAt: {type: string, format: date}
+            heightCm: {type: integer}
+            weightKg: {type: integer}
+            emergencyContact: {$ref: '#/components/schemas/EmergencyContact'}
+            groupId: {type: string}
+            positions: {type: array, items: {$ref: '#/components/schemas/UserPositionSummary'}}
+            version: {type: integer}
+            createdAt: {type: string, format: date-time}
+            updatedAt: {type: string, format: date-time}
+    DirectoryMember:
+      anyOf: [{$ref: '#/components/schemas/UserStaff'}, {$ref: '#/components/schemas/UserBoard'}]
+    UserBoard:
+      allOf:
+        - $ref: '#/components/schemas/UserSelf'
+        - properties:
+            birthDate: {type: string, format: date}
+            documentId: {type: string}
+            memberNumber: {type: integer}
+            leftAt: {type: string, format: date}
+    MemberInput:
+      type: object
+      properties:
+        name: {type: string, maxLength: 80}
+        lastNames: {type: [string, 'null'], maxLength: 120}
+        nickname: {type: [string, 'null'], maxLength: 60}
+        birthDate: {type: [string, 'null'], format: date}
+        documentId: {type: [string, 'null'], maxLength: 20}
+        email: {type: [string, 'null'], format: email}
+        phoneNumber: {type: [string, 'null']}
+        address: {anyOf: [{$ref: '#/components/schemas/PostalAddress'}, {type: 'null'}]}
+        aboutMe: {type: [string, 'null'], maxLength: 2000}
+        status: {enum: [active, inactive, on_leave]}
+        membershipType: {anyOf: [{$ref: '#/components/schemas/MembershipType'}, {type: 'null'}]}
+        memberNumber: {type: [integer, 'null']}
+        joinedAt: {type: [string, 'null'], format: date}
+        leftAt: {type: [string, 'null'], format: date}
+        groupId: {type: [string, 'null']}
+        heightCm: {type: [integer, 'null'], minimum: 50, maximum: 250}
+        weightKg: {type: [integer, 'null'], minimum: 10, maximum: 200}
+        sizes: {anyOf: [{$ref: '#/components/schemas/UserSizes'}, {type: 'null'}]}
+        preferredLocale: {$ref: '#/components/schemas/PreferredLocale'}
+        emergencyContact: {anyOf: [{$ref: '#/components/schemas/EmergencyContact'}, {type: 'null'}]}
+        guardians: {type: array, items: {$ref: '#/components/schemas/UserGuardian'}}
+        consent: {$ref: '#/components/schemas/UserConsentPatch'}
+        notes: {type: [string, 'null']}
     UserSelf:
       type: object
       required: [id, name, status, version, createdAt, updatedAt]

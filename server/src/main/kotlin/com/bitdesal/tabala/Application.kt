@@ -31,6 +31,10 @@ import com.bitdesal.tabala.routes.registerHealthRoutes
 import com.bitdesal.tabala.routes.registerMeExportRoutes
 import com.bitdesal.tabala.routes.registerMeRoutes
 import com.bitdesal.tabala.routes.registerOpenApiRoutes
+import com.bitdesal.tabala.routes.registerPublicMembers
+import com.bitdesal.tabala.routes.registerUserRoutes
+import com.bitdesal.tabala.users.AccountAdminService
+import com.bitdesal.tabala.users.UserService
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
@@ -82,6 +86,8 @@ fun Application.module(
     val accountLinkingService by inject<AccountLinkingService>()
     val bootstrapAdmin by inject<BootstrapAdmin>()
     val userSelfMapper by inject<UserSelfMapper>()
+    val users by inject<UserService>()
+    val accounts by inject<AccountAdminService>()
     val meExportService by inject<MeExportService>()
     val tokenBucketStore by inject<TokenBucketStore>()
     val fileStorageService by inject<FileStorageService>()
@@ -116,6 +122,7 @@ fun Application.module(
                 store = tokenBucketStore,
                 enabled = config.rateLimitingEnabled,
             )
+            registerPublicMembers(users)
             get {
                 call.respond(HttpStatusCode.NoContent)
             }
@@ -140,6 +147,7 @@ fun Application.module(
                     userSelfLoader = userSelfMapper,
                     rateLimitStore = tokenBucketStore,
                 )
+                registerUserRoutes(users, accounts, tokenBucketStore, config.rateLimitingEnabled)
                 registerMeRoutes(
                     databaseAccess = databaseAccess,
                     userSelfMapper = userSelfMapper,

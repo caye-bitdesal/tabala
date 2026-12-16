@@ -4,12 +4,12 @@ End-to-end workflow: **GitHub issue → spec → branch → commits → PR**.
 
 ## What it does
 
-1. Loads a GitHub issue that references `specs/<feature-slug>/`.
-2. Reads **`spec.json`** (and `AGENTS.md`) for full implementation detail.
-3. Verifies you are on **`main`** with a clean working tree.
+1. Verifies a clean working tree and records the current `main` or `main-vX.Y.Z` as the base.
+2. Loads a GitHub issue that references `specs/<feature-slug>/`.
+3. Reads **`spec.json`** (and `AGENTS.md`) for full implementation detail.
 4. Creates branch **`spec/<feature-slug>`** (e.g. `spec/spec-02-contracts`).
 5. Implements each **unchecked task** in the issue — **one git commit per task**.
-6. Runs Gradle tests, **pushes** the branch, and opens a **PR to `main`**.
+6. Runs Gradle tests, **pushes** the branch, and opens a **PR to the recorded base**.
 
 ## Installation (Android Studio + Cursor)
 
@@ -33,7 +33,8 @@ Edit **`SKILL.md` here**; keep symlinks pointed at this folder.
 
 - `gh` authenticated for the repo
 - Issue body links the spec (see [reference.md](reference.md))
-- On **`main`**, synced with `origin/main`
+- On `main` or `main-vX.Y.Z` (three non-negative decimal integers), synced with the same branch on `origin`.
+  For example, starting on `main-v1.0.1` syncs from `origin/main-v1.0.1` and targets `main-v1.0.1` in the PR.
 
 ## How to invoke
 

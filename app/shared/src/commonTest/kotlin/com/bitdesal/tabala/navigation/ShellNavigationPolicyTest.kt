@@ -59,6 +59,18 @@ class ShellNavigationPolicyTest {
     )
 
     @Test
+    fun `member detail keeps the directory gate and restores the selected id`() {
+        val path = "/members/member-42"
+        val staff = permissionsForRole(AccountRole.TECHNICAL)
+        assertEquals(path, ShellNavigationPolicy.resolvePostAuthRoute("$path?from=email", staff))
+        assertEquals("member-42", ShellNavigationPolicy.memberId(path))
+        assertEquals(ShellRoutes.MEMBERS, ShellNavigationPolicy.sectionPath(path))
+        assertFalse(ShellNavigationPolicy.canAccessRoute(path, permissionsForRole(AccountRole.MEMBER)))
+        assertFalse(ShellNavigationPolicy.canAccessRoute("$path/invalid", staff))
+        assertFalse(ShellNavigationPolicy.canAccessRoute("/members/..", staff))
+    }
+
+    @Test
     fun `member cannot see Contracts, Inventory, Members, Documents, or Config`() {
         val routes = ShellNavigationPolicy.visibleTabs(permissionsForRole(AccountRole.MEMBER))
             .map { it.route }

@@ -30,6 +30,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(project(":app:shared"))
+            implementation(libs.compose.components.resources)
             implementation(libs.compose.ui)
             implementation(libs.koin.core)
         }

@@ -10,6 +10,7 @@ import kotlinx.datetime.Month
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.UtcOffset
 import kotlinx.datetime.asTimeZone
+import kotlinx.datetime.format.Padding
 import kotlinx.datetime.format.char
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
@@ -25,11 +26,19 @@ private val madrid = try {
     null
 }
 
-private val dayMonthYear = LocalDate.Format {
+private val dayMonthYearSlash = LocalDate.Format {
     day()
     char('/')
     monthNumber()
     char('/')
+    year()
+}
+
+private val dayMonthYearDash = LocalDate.Format {
+    day(padding = Padding.ZERO)
+    char('-')
+    monthNumber(padding = Padding.ZERO)
+    char('-')
     year()
 }
 
@@ -74,9 +83,24 @@ object DateTimeFormat {
 
     fun formatDateTime(instant: Instant, locale: PreferredLocale): String {
         val local = toMadridLocalDateTime(instant)
-        return "${dayMonthYear.format(local.date)} · ${local.time.displayTime(locale)}"
+        return "${dayMonthYearSlash.format(local.date)} · ${local.time.displayTime(locale)}"
     }
 
     fun formatTime(instant: Instant, locale: PreferredLocale): String =
         toMadridLocalDateTime(instant).time.displayTime(locale)
+
+    /** Free-form date fields (members forms); CA/ES use day-month-year with dashes, EN uses slashes. */
+    fun formatInputDate(date: LocalDate, locale: PreferredLocale): String = when (locale) {
+        PreferredLocale.CA, PreferredLocale.ES -> dayMonthYearDash.format(date)
+        PreferredLocale.EN -> dayMonthYearSlash.format(date)
+    }
+
+    fun parseInputDate(text: String, locale: PreferredLocale): LocalDate {
+        val trimmed = text.trim()
+        val format = when (locale) {
+            PreferredLocale.CA, PreferredLocale.ES -> dayMonthYearDash
+            PreferredLocale.EN -> dayMonthYearSlash
+        }
+        return runCatching { format.parse(trimmed) }.getOrElse { LocalDate.parse(trimmed) }
+    }
 }

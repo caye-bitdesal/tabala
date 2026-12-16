@@ -1,6 +1,9 @@
 package com.bitdesal.tabala.di
 
 import com.bitdesal.tabala.api.client.MuixerangaApi
+import com.bitdesal.tabala.feature.members.DefaultMembersRepository
+import com.bitdesal.tabala.feature.members.MembersRepository
+import com.bitdesal.tabala.feature.members.MembersViewModel
 import com.bitdesal.tabala.feature.profile.DefaultProfileRepository
 import com.bitdesal.tabala.feature.profile.ProfileRepository
 import com.bitdesal.tabala.feature.profile.ProfileViewModel
@@ -66,6 +69,8 @@ fun sharedModules(
         viewModel { AuthViewModel(sessionManager = get(), googleSignInBridge = get(), languages = get()) }
         viewModel { SessionsViewModel(api = get()) }
         viewModel { ProfileViewModel(repository = get()) }
+        single<MembersRepository> { DefaultMembersRepository(get()) }
+        viewModel { params -> MembersViewModel(get(), params.get<Collection<String>>()) }
     },
 )
 
