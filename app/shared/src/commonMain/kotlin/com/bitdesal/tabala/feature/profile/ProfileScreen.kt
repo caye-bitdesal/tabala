@@ -565,7 +565,6 @@ private fun ProfileEditableColumn(
                             onSelect = onPreferredLocaleChanged,
                         )
                     },
-                    second = { Spacer(Modifier.fillMaxWidth()) },
                 )
             }
 
@@ -921,24 +920,28 @@ private fun ProfileFormCard(
 private fun ResponsivePair(
     twoColumns: Boolean,
     first: @Composable () -> Unit,
-    second: @Composable () -> Unit,
+    second: (@Composable () -> Unit)? = null,
 ) {
-    if (twoColumns) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalAlignment = Alignment.Top,
-        ) {
-            Box(modifier = Modifier.weight(1f)) { first() }
-            Box(modifier = Modifier.weight(1f)) { second() }
+    when {
+        twoColumns && second != null -> {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
+                Box(modifier = Modifier.weight(1f)) { first() }
+                Box(modifier = Modifier.weight(1f)) { second() }
+            }
         }
-    } else {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            first()
-            second()
+        twoColumns -> first()
+        else -> {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                first()
+                second?.invoke()
+            }
         }
     }
 }
