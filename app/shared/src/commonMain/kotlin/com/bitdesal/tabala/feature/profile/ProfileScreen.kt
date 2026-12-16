@@ -42,6 +42,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -125,6 +126,7 @@ fun ProfileScreen(
     onChangePhoto: (() -> Unit)? = null,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val currentOnMeUpdated by rememberUpdatedState(onMeUpdated)
 
     LaunchedEffect(me.user.id, me.user.version) {
         viewModel.bindMe(me)
@@ -133,7 +135,7 @@ fun ProfileScreen(
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             if (event is ProfileEvent.MeUpdated) {
-                onMeUpdated(event.me)
+                currentOnMeUpdated(event.me)
             }
         }
     }
