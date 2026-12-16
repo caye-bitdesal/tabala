@@ -44,6 +44,7 @@ private val MemberMetric.labelRes get() = when (this) {
 fun MembersScreen(me: MeResponse, memberId: String?, navigate: (String?) -> Unit) {
     val vm = koinViewModel<MembersViewModel>(key = "members:${me.user.id}:${me.permissions}") { parametersOf(me.permissions) }
     val state by vm.state.collectAsStateWithLifecycle()
+    DisposableEffect(vm) { onDispose { vm.clearAvatars() } }
     LaunchedEffect(vm, memberId) { vm.open(memberId) }
     LaunchedEffect(state.closeRequested) { if (state.closeRequested) navigate(null) }
     val rows = remember(state.rows, state.filters) { state.rows.filter(state.filters::matches) }
@@ -187,8 +188,8 @@ private fun DirectoryRow(row: MemberRow, board: Boolean, compact: Boolean, vm: M
 @Composable
 internal fun MemberAvatar(row: MemberRow, vm: MembersViewModel, thumbnail: Boolean = true) {
     val file = row.avatar
-    var bitmap by remember(file, thumbnail) { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(file, thumbnail) {
+    var bitmap by remember(vm, file, thumbnail) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(vm, file, thumbnail) {
         if (file != null) try {
             bitmap = vm.avatar(file, thumbnail).decodeToImageBitmap()
         } catch (e: CancellationException) {

@@ -18,6 +18,35 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
+private const val MAX_AVATAR_CACHE_BYTES = 4 * 1024 * 1024
+private const val MAX_AVATAR_ENTRIES = 200
+
+// Accessed from the directory's UI coroutines. Retain encoded bytes, not decoded bitmaps.
+private class AvatarCache {
+    private val entries = linkedMapOf<Pair<FileRef, Boolean>, ByteArray>()
+    private var size = 0
+
+    suspend fun load(file: FileRef, thumbnail: Boolean, repository: MembersRepository): ByteArray {
+        val key = file to (thumbnail && file.thumbUrl != null)
+        entries.remove(key)?.let { cached ->
+            entries[key] = cached
+            return cached
+        }
+        val bytes = repository.avatar(file, thumbnail)
+        if (bytes.isEmpty() || bytes.size > MAX_AVATAR_CACHE_BYTES) return bytes
+        // A second request can finish while this one is suspended.
+        entries[key]?.let { return it }
+        while (entries.size >= MAX_AVATAR_ENTRIES || size + bytes.size > MAX_AVATAR_CACHE_BYTES) {
+            val oldest = entries.entries.first()
+            size -= oldest.value.size
+            entries.remove(oldest.key)
+        }
+        entries[key] = bytes
+        size += bytes.size
+        return bytes
+    }
+}
+
 internal fun whatsappInvite(phone: String?, message: String): String? {
     val number = phone?.let(FieldValidators::normalizeEsPhone) ?: return null
     return "https://wa.me/${number.removePrefix("+")}?text=${message.encodeURLParameter()}"
@@ -67,6 +96,7 @@ data class MembersUiState(
 class MembersViewModel(private val repository: MembersRepository, permissions: Collection<String>) : ViewModel() {
     private val mutable = MutableStateFlow(MembersUiState(Permission.USERS_WRITE in permissions, Permission.ACCOUNTS_ADMIN in permissions))
     val state = mutable.asStateFlow()
+    private var avatars = AvatarCache()
     private var loading: Job? = null
     private var selectedId: String? = null
     private val board get() = (state.value.detail as? MemberDetail.Board)?.user
@@ -114,7 +144,10 @@ class MembersViewModel(private val repository: MembersRepository, permissions: C
     fun create(show: Boolean) = mutable.update {
         it.copy(creating = show && it.canEdit, tab = MemberTab.PERSONAL, error = null)
     }
-    fun reload() = open(selectedId)
+    fun reload() {
+        clearAvatars()
+        open(selectedId)
+    }
     fun invalid() = mutable.update { it.copy(error = MemberError.INVALID) }
     fun save(input: UserCreate) {
         val original = board
@@ -131,6 +164,7 @@ class MembersViewModel(private val repository: MembersRepository, permissions: C
         if (!state.value.canEdit || admin && !state.value.canAdmin) return
         runOperation {
             action(id)
+            if (close) clearAvatars()
             if (id == selectedId) {
                 if (close) mutable.update { it.copy(closeRequested = true) } else refresh(id)
             }
@@ -138,8 +172,15 @@ class MembersViewModel(private val repository: MembersRepository, permissions: C
     }
 
     fun delete() = change(close = true, action = repository::delete)
-    fun changeAvatar(image: MemberImage?) = change { repository.changeAvatar(it, image) }
-    suspend fun avatar(file: FileRef, thumbnail: Boolean) = repository.avatar(file, thumbnail)
+    fun changeAvatar(image: MemberImage?) = change {
+        repository.changeAvatar(it, image)
+        clearAvatars()
+    }
+
+    // Replace the cache so in-flight requests cannot repopulate it after disposal.
+    internal fun clearAvatars() { avatars = AvatarCache() }
+    suspend fun avatar(file: FileRef, thumbnail: Boolean) = avatars.load(file, thumbnail, repository)
+
     fun invite(input: AccountCreate) = change(admin = true) { repository.invite(it, input) }
     fun updateAccount(input: AccountPatch) = change(admin = true) { repository.updateAccount(it, input) }
     fun unlink() = change(admin = true, action = repository::unlink)

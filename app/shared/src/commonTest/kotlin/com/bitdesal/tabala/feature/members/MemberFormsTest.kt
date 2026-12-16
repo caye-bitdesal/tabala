@@ -29,6 +29,43 @@ class MemberFormsTest {
     }
 
     @Test
+    fun `returning to a row reuses its thumbnail but not a different file or viewer`() = runTest {
+        val repo = RecordingMembers()
+        val permissions = listOf(Permission.USERS_READ)
+        val vm = MembersViewModel(repo, permissions)
+        val file = FileRef("one", "/one", "/one/thumb", "image/png", 100)
+        val thumbnail = vm.avatar(file, thumbnail = true)
+        assertContentEquals(thumbnail, vm.avatar(file.copy(), thumbnail = true))
+        assertEquals(1, repo.avatarRequests)
+        vm.avatar(file, thumbnail = false)
+        vm.avatar(file.copy(id = "two", url = "/two", thumbUrl = "/two/thumb"), thumbnail = true)
+        MembersViewModel(repo, permissions).avatar(file, thumbnail = true)
+        assertEquals(4, repo.avatarRequests)
+        vm.clearAvatars()
+        vm.avatar(file, thumbnail = true)
+        assertEquals(5, repo.avatarRequests)
+    }
+
+    @Test
+    fun `avatar cache evicts the least recently used bytes and retries failures`() = runTest {
+        val repo = RecordingMembers { attempt ->
+            if (attempt == 1) error("Temporary failure")
+            ByteArray(2 * 1024 * 1024)
+        }
+        val vm = MembersViewModel(repo, listOf(Permission.USERS_READ))
+        suspend fun load(id: String) = vm.avatar(FileRef(id, "/$id", null, "image/png", 1), thumbnail = true)
+        assertFailsWith<IllegalStateException> { load("a") }
+        load("a")
+        load("b")
+        load("a")
+        load("c")
+        load("a")
+        assertEquals(4, repo.avatarRequests)
+        load("b")
+        assertEquals(5, repo.avatarRequests)
+    }
+
+    @Test
     fun `staff cannot edit and admin confirmation is tied to the selected person`() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         try {
@@ -70,7 +107,9 @@ class MemberFormsTest {
     }
 }
 
-private class RecordingMembers : MembersRepository {
+private class RecordingMembers(
+    private val response: (Int) -> ByteArray = { byteArrayOf(it.toByte()) },
+) : MembersRepository {
     val writes = mutableListOf<String>()
     private val now = Instant.parse("2026-01-01T00:00:00Z")
     override suspend fun detail(id: String, board: Boolean): MemberDetail = if (board) {
@@ -87,5 +126,11 @@ private class RecordingMembers : MembersRepository {
     override suspend fun unlink(id: String) { writes += id }
     override suspend fun removeAccount(id: String) { writes += id }
     override suspend fun changeAvatar(id: String, image: MemberImage?) { writes += id }
-    override suspend fun avatar(file: FileRef, thumbnail: Boolean): ByteArray = error("Unexpected avatar")
+    var avatarRequests = 0
+        private set
+
+    override suspend fun avatar(file: FileRef, thumbnail: Boolean): ByteArray {
+        avatarRequests++
+        return response(avatarRequests)
+    }
 }
