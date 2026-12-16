@@ -126,7 +126,7 @@ class CalendarViewModel(
         if (selectedId == id) mutable.update { it.copy(events = events, detail = detail) }
     }
 
-    private fun runOperation(action: suspend () -> Unit, replaceInFlight: Boolean = false) {
+    private fun runOperation(replaceInFlight: Boolean = false, action: suspend () -> Unit) {
         if (mutable.value.busy && !replaceInFlight) return
         if (replaceInFlight) loading?.cancel()
         mutable.update { it.copy(busy = true, error = null) }
