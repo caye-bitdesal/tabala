@@ -91,5 +91,7 @@ server/.env.local
 ### local db
 data/*.db
 
-### AGENTS
-.agents/
+### AGENTS (local agent state; project skills are versioned under skills/)
+.agents/*
+!.agents/skills/
+!.agents/skills/**
