@@ -65,3 +65,29 @@ SELECT count(*) FROM documents WHERE user_id = :id;
 
 hardDelete:
 DELETE FROM users WHERE id = :id;
+
+touchMember:
+UPDATE users SET version = version + 1, updated_at = :now WHERE id = :id;
+
+updateAccount:
+UPDATE user_accounts SET role = :role, login_email = :email, status = :status WHERE user_id = :id;
+
+unlinkGoogle:
+DELETE FROM google_identities WHERE user_id = :id;
+
+removeAccount:
+DELETE FROM user_accounts WHERE user_id = :id;
+
+unassignPositions:
+UPDATE positions SET user_id = NULL, updated_at = :now WHERE user_id = :id;
+
+eraseMember:
+UPDATE users SET name = 'Persona eliminada', last_names = NULL, nickname = NULL, birth_date = NULL,
+    document_id = NULL, email = NULL, phone_number = NULL, address_street = NULL, address_postal_code = NULL,
+    address_city = NULL, address_province = NULL, about_me = NULL, avatar_file_id = NULL, status = 'deleted',
+    membership_type = NULL, member_number = NULL, joined_at = NULL, left_at = NULL, group_id = NULL,
+    height_cm = NULL, size_shirt = NULL, size_trousers = NULL, preferred_locale = 'ca',
+    emergency_contact_name = NULL, emergency_contact_relationship = NULL, emergency_contact_phone = NULL,
+    consent_data_processing = 0, consent_public_profile = 0, consent_image_rights = 0, consent_whatsapp = 0,
+    consent_signed_at = NULL, consent_signed_by = NULL, notes = NULL, updated_at = :now, version = version + 1
+WHERE id = :id;
