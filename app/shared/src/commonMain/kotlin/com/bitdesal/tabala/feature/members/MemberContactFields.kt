@@ -8,6 +8,7 @@ import com.bitdesal.tabala.i18n.LocalLanguage
 import com.bitdesal.tabala.i18n.label
 import com.bitdesal.tabala.model.*
 import com.bitdesal.tabala.model.enums.Relationship
+import com.bitdesal.tabala.ui.theme.TabalaColors
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import tabala.app.shared.generated.resources.*
@@ -24,27 +25,30 @@ private fun RelationshipChoice(current: Relationship?, change: (Relationship?) -
 internal fun ContactFields(m: UserCreate, change: (UserCreate) -> Unit) {
     val address = m.address ?: PostalAddress()
     val contact = m.emergencyContact ?: EmergencyContact()
-    MemberField(Res.string.members_email, m.email) { change(m.copy(email = it.ifBlank { null })) }
-    MemberField(Res.string.profile_field_phone, m.phoneNumber) { change(m.copy(phoneNumber = it.ifBlank { null })) }
-    MemberField(Res.string.profile_field_street, address.street) {
-        change(m.copy(address = address.copy(street = it.ifBlank { null })))
+    MemberFormSection(Res.string.members_contact_section, Res.string.members_contact_hint) {
+        MemberField(Res.string.profile_field_phone, m.phoneNumber) { change(m.copy(phoneNumber = it.ifBlank { null })) }
+        MemberField(Res.string.profile_field_street, address.street) {
+            change(m.copy(address = address.copy(street = it.ifBlank { null })))
+        }
+        MemberField(Res.string.profile_field_postal_code, address.postalCode) {
+            change(m.copy(address = address.copy(postalCode = it.ifBlank { null })))
+        }
+        MemberField(Res.string.profile_field_city, address.city) {
+            change(m.copy(address = address.copy(city = it.ifBlank { null })))
+        }
+        MemberField(Res.string.profile_field_province, address.province) {
+            change(m.copy(address = address.copy(province = it.ifBlank { null })))
+        }
     }
-    MemberField(Res.string.profile_field_postal_code, address.postalCode) {
-        change(m.copy(address = address.copy(postalCode = it.ifBlank { null })))
-    }
-    MemberField(Res.string.profile_field_city, address.city) {
-        change(m.copy(address = address.copy(city = it.ifBlank { null })))
-    }
-    MemberField(Res.string.profile_field_province, address.province) {
-        change(m.copy(address = address.copy(province = it.ifBlank { null })))
-    }
-    HorizontalDivider()
-    MemberField(Res.string.profile_field_emergency_name, contact.name) {
-        change(m.copy(emergencyContact = contact.copy(name = it.ifBlank { null })))
-    }
-    RelationshipChoice(contact.relationship) { change(m.copy(emergencyContact = contact.copy(relationship = it))) }
-    MemberField(Res.string.profile_field_emergency_phone, contact.phone) {
-        change(m.copy(emergencyContact = contact.copy(phone = it.ifBlank { null })))
+    HorizontalDivider(color = TabalaColors.BorderLight)
+    MemberFormSection(Res.string.members_emergency_section, Res.string.members_emergency_hint) {
+        MemberField(Res.string.profile_field_emergency_name, contact.name) {
+            change(m.copy(emergencyContact = contact.copy(name = it.ifBlank { null })))
+        }
+        RelationshipChoice(contact.relationship) { change(m.copy(emergencyContact = contact.copy(relationship = it))) }
+        MemberField(Res.string.profile_field_emergency_phone, contact.phone) {
+            change(m.copy(emergencyContact = contact.copy(phone = it.ifBlank { null })))
+        }
     }
 }
 

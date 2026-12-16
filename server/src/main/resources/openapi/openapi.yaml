@@ -1222,6 +1222,7 @@ components:
             membershipType: {$ref: '#/components/schemas/MembershipType'}
             joinedAt: {type: string, format: date}
             heightCm: {type: integer}
+            weightKg: {type: integer}
             emergencyContact: {$ref: '#/components/schemas/EmergencyContact'}
             groupId: {type: string}
             positions: {type: array, items: {$ref: '#/components/schemas/UserPositionSummary'}}
@@ -1257,6 +1258,7 @@ components:
         leftAt: {type: [string, 'null'], format: date}
         groupId: {type: [string, 'null']}
         heightCm: {type: [integer, 'null'], minimum: 50, maximum: 250}
+        weightKg: {type: [integer, 'null'], minimum: 10, maximum: 200}
         sizes: {anyOf: [{$ref: '#/components/schemas/UserSizes'}, {type: 'null'}]}
         preferredLocale: {$ref: '#/components/schemas/PreferredLocale'}
         emergencyContact: {anyOf: [{$ref: '#/components/schemas/EmergencyContact'}, {type: 'null'}]}

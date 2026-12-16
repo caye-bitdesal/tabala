@@ -15,6 +15,16 @@ import kotlin.time.Instant
 
 class LocalizedFormattersTest {
     @Test
+    fun `typed date fields use regional day first separators`() {
+        val date = LocalDate(1997, 4, 5)
+        assertEquals("05-04-1997", DateTimeFormat.formatInputDate(date, CA))
+        assertEquals("05-04-1997", DateTimeFormat.formatInputDate(date, ES))
+        assertEquals("05/04/1997", DateTimeFormat.formatInputDate(date, EN))
+        assertEquals(date, DateTimeFormat.parseInputDate("05-04-1997", CA))
+        assertEquals(date, DateTimeFormat.parseInputDate("1997-04-05", ES))
+    }
+
+    @Test
     fun `date labels switch language without changing the day or month`() {
         val date = LocalDate(2026, 8, 15)
         assertEquals("dissabte, 15 d'agost de 2026", DateTimeFormat.formatFullDate(date, CA))

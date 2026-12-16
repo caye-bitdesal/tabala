@@ -1,7 +1,20 @@
 <resources>
     <string name="members_subtitle">People, contact details and app access.</string>
     <string name="members_new">New person</string>
+    <string name="members_new_subtitle">Name and email for Google sign-in. After creating them, open them in the directory to add more details.</string>
     <string name="members_create">CREATE</string>
+    <string name="members_tab_contact">Contact</string>
+    <string name="members_email_login_hint">Email they will use to sign in with Google. Required to invite them to the app.</string>
+    <string name="members_personal_hint">Basic details. The email is used for Google sign-in.</string>
+    <string name="members_group_hint">Membership status, member number, dates and kit sizes for performances. All optional if you do not have them yet.</string>
+    <string name="members_group_membership">Membership and dates</string>
+    <string name="members_group_kit">Sizes and internal notes</string>
+    <string name="members_document_hint">Optional. Only if needed for administrative records.</string>
+    <string name="members_contact_section">How to reach them</string>
+    <string name="members_contact_hint">Phone and postal address for group communications.</string>
+    <string name="members_emergency_section">Emergency contact</string>
+    <string name="members_emergency_hint">Person to call in case of accident or urgency at rehearsal or performance.</string>
+    <string name="members_guardians_hint">Required for minors: at least one guardian with a name and contact details.</string>
     <string name="members_edit">Edit member</string>
     <string name="members_active">Active members</string>
     <string name="members_account">With app access</string>
@@ -29,7 +42,10 @@
     <string name="members_document">Identity document</string>
     <string name="members_email">Email</string>
     <string name="members_number">Member number</string>
-    <string name="members_height">Height (cm)</string>
+    <string name="members_height">Approx. height (cm)</string>
+    <string name="members_weight">Approx. weight (kg)</string>
+    <string name="members_group_figures">Figure planning</string>
+    <string name="members_group_figures_hint">Approximate height and weight for planning towers and figures. Estimates are fine.</string>
     <string name="members_left">Date left</string>
     <string name="members_add_guardian">Add guardian</string>
     <string name="members_remove">Remove</string>

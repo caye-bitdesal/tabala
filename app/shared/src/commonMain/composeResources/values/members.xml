@@ -1,7 +1,20 @@
 <resources>
     <string name="members_subtitle">Persones, dades de contacte i accés a l’aplicació.</string>
     <string name="members_new">Nova persona</string>
+    <string name="members_new_subtitle">Nom i correu per a l’accés amb Google. Després de crear-la, obre-la al directori per completar la resta de dades.</string>
     <string name="members_create">CREA</string>
+    <string name="members_tab_contact">Contacte</string>
+    <string name="members_email_login_hint">Correu amb què iniciarà sessió amb Google. Necessari per convidar-la a l’app.</string>
+    <string name="members_personal_hint">Dades bàsiques de la persona. El correu és el que s’utilitza per a l’accés amb Google.</string>
+    <string name="members_group_hint">Estat a la colla, número de soci, dates i talles per a actuacions. Els camps són opcionals si no els tens encara.</string>
+    <string name="members_group_membership">Afiliació i dates</string>
+    <string name="members_group_kit">Talles i notes internes</string>
+    <string name="members_document_hint">Opcional. Només si cal per a la gestió administrativa.</string>
+    <string name="members_contact_section">Com contactar-la</string>
+    <string name="members_contact_hint">Telèfon i adreça postal per a comunicacions de la colla.</string>
+    <string name="members_emergency_section">Contacte d’emergència</string>
+    <string name="members_emergency_hint">Persona a qui trucar en cas d’accident o urgència en un assaig o actuació.</string>
+    <string name="members_guardians_hint">Obligatori per a menors d’edat: almenys un tutor amb nom i forma de contacte.</string>
     <string name="members_edit">Edita el membre</string>
     <string name="members_active">Membres actius</string>
     <string name="members_account">Amb accés a l’app</string>
@@ -29,7 +42,10 @@
     <string name="members_document">DNI / NIE</string>
     <string name="members_email">Correu electrònic</string>
     <string name="members_number">Número de soci</string>
-    <string name="members_height">Alçada (cm)</string>
+    <string name="members_height">Alçada aprox. (cm)</string>
+    <string name="members_weight">Pes aprox. (kg)</string>
+    <string name="members_group_figures">Figuració</string>
+    <string name="members_group_figures_hint">Alçada i pes aproximats per planificar torres i figures. Poden ser estimacions.</string>
     <string name="members_left">Data de baixa</string>
     <string name="members_add_guardian">Afig un tutor</string>
     <string name="members_remove">Elimina</string>

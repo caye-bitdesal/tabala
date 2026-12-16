@@ -1,7 +1,20 @@
 <resources>
     <string name="members_subtitle">Personas, datos de contacto y acceso a la aplicación.</string>
     <string name="members_new">Nueva persona</string>
+    <string name="members_new_subtitle">Nombre y correo para el acceso con Google. Después de crearla, ábrela en el directorio para completar el resto de datos.</string>
     <string name="members_create">CREAR</string>
+    <string name="members_tab_contact">Contacto</string>
+    <string name="members_email_login_hint">Correo con el que iniciará sesión con Google. Necesario para invitarla a la app.</string>
+    <string name="members_personal_hint">Datos básicos de la persona. El correo es el que se usa para el acceso con Google.</string>
+    <string name="members_group_hint">Estado en la colla, número de socio, fechas y tallas para actuaciones. Los campos son opcionales si aún no los tienes.</string>
+    <string name="members_group_membership">Afiliación y fechas</string>
+    <string name="members_group_kit">Tallas y notas internas</string>
+    <string name="members_document_hint">Opcional. Solo si hace falta para la gestión administrativa.</string>
+    <string name="members_contact_section">Cómo contactarla</string>
+    <string name="members_contact_hint">Teléfono y dirección postal para comunicaciones de la colla.</string>
+    <string name="members_emergency_section">Contacto de emergencia</string>
+    <string name="members_emergency_hint">Persona a quien llamar en caso de accidente o urgencia en un ensayo o actuación.</string>
+    <string name="members_guardians_hint">Obligatorio para menores de edad: al menos un tutor con nombre y forma de contacto.</string>
     <string name="members_edit">Editar miembro</string>
     <string name="members_active">Miembros activos</string>
     <string name="members_account">Con acceso a la app</string>
@@ -29,7 +42,10 @@
     <string name="members_document">DNI / NIE</string>
     <string name="members_email">Correo electrónico</string>
     <string name="members_number">Número de socio</string>
-    <string name="members_height">Altura (cm)</string>
+    <string name="members_height">Altura aprox. (cm)</string>
+    <string name="members_weight">Peso aprox. (kg)</string>
+    <string name="members_group_figures">Figuración</string>
+    <string name="members_group_figures_hint">Altura y peso aproximados para planificar torres y figuras. Pueden ser estimaciones.</string>
     <string name="members_left">Fecha de baja</string>
     <string name="members_add_guardian">Añadir tutor</string>
     <string name="members_remove">Eliminar</string>

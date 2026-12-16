@@ -19,16 +19,17 @@ class MemberFormsTest {
     @Test
     fun `draft rejects invalid dates and numbers instead of silently clearing them`() {
         val member = UserCreate("Sam", birthDate = LocalDate.parse("1997-04-05"), memberNumber = 3)
-        val draft = MemberDraft(member)
-        assertFalse(draft.dirty)
-        draft.birth = "2021-02-29"
-        assertNull(draft.parsed())
+        val draft = MemberDraft(member, PreferredLocale.CA)
+        assertEquals("05-04-1997", draft.birth)
+        assertFalse(draft.dirty(PreferredLocale.CA))
+        draft.birth = "29-02-2021"
+        assertNull(draft.parsed(PreferredLocale.CA))
         draft.birth = ""
         draft.number = "bad"
-        assertNull(draft.parsed())
+        assertNull(draft.parsed(PreferredLocale.CA))
         draft.number = "7"
         draft.data = draft.data.copy(preferredLocale = PreferredLocale.EN)
-        assertEquals(member.copy(birthDate = null, memberNumber = 7, preferredLocale = PreferredLocale.EN), draft.parsed())
+        assertEquals(member.copy(birthDate = null, memberNumber = 7, preferredLocale = PreferredLocale.EN), draft.parsed(PreferredLocale.CA))
     }
 
     @Test

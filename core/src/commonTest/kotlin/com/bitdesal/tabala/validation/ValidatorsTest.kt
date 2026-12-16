@@ -73,6 +73,9 @@ class ValidatorsTest {
         val tooTall = UserCreate(name = "Anna", heightCm = 251)
         assertEquals("out_of_range", UserValidator.validateCreate(tooTall, today).errors["heightCm"])
         assertTrue(UserValidator.validateCreate(UserCreate(name = "Anna", heightCm = 170), today).isValid)
+        assertEquals("out_of_range", UserValidator.validateCreate(UserCreate(name = "Anna", weightKg = 9), today).errors["weightKg"])
+        assertTrue(UserValidator.validateCreate(UserCreate(name = "Anna", weightKg = 15), today).isValid)
+        assertTrue(UserValidator.validateCreate(UserCreate(name = "Anna", weightKg = 68), today).isValid)
     }
 
     @Test

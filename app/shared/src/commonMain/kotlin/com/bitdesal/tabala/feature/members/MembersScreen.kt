@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitdesal.tabala.api.MeResponse
@@ -101,32 +102,40 @@ private fun Filters(state: MembersUiState, compact: Boolean, change: (MemberFilt
     val all = stringResource(Res.string.members_all_access)
     val none = stringResource(Res.string.members_no_access)
     val roles = remember(state.rows) { state.rows.flatMap { it.roles }.distinctBy { it.orgRoleId }.sortedBy { it.name } }
-    val choices: @Composable () -> Unit = {
+    val choices: @Composable RowScope.() -> Unit = {
+        val filterWidth = if (compact) Modifier.weight(1f) else Modifier.widthIn(max = 200.dp)
         if (state.canEdit) {
             val access = listOf(all, none) + AccountRole.entries.map { it.label(locale) }
-            MemberChoice(if (f.noAccess) none else f.access?.label(locale) ?: all, access) { i ->
+            MemberChoice(if (f.noAccess) none else f.access?.label(locale) ?: all, access, filterWidth) { i ->
                 change(f.copy(access = AccountRole.entries.getOrNull(i - 2), noAccess = i == 1))
             }
         }
         val label = stringResource(Res.string.members_all_roles)
-        MemberChoice(roles.find { it.orgRoleId == f.roleId }?.name ?: label, listOf(label) + roles.map { it.name }) {
+        val selectedRole = roles.find { it.orgRoleId == f.roleId }?.name ?: label
+        MemberChoice(selectedRole, listOf(label) + roles.map { it.name }, filterWidth) {
             change(f.copy(roleId = roles.getOrNull(it - 1)?.orgRoleId))
         }
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        val searchLabel = if (state.canEdit) Res.string.members_search_email else Res.string.members_search
         OutlinedTextField(f.search, { change(f.copy(search = it)) }, Modifier.weight(1f), singleLine = true,
-            placeholder = { Text(stringResource(if (state.canEdit) Res.string.members_search_email else Res.string.members_search)) })
+            placeholder = { Text(stringResource(searchLabel), maxLines = 1, overflow = TextOverflow.Ellipsis) })
         if (!compact) choices()
     }
-    if (compact) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { choices() }
+    if (compact) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), content = choices)
 }
 
 @Composable
-internal fun MemberChoice(label: String, options: List<String>, select: (Int) -> Unit) {
+internal fun MemberChoice(label: String, options: List<String>, modifier: Modifier, select: (Int) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
-    Box {
-        OutlinedButton(onClick = { expanded = true }, shape = RoundedCornerShape(4.dp)) {
-            Text(label)
+    Box(modifier) {
+        OutlinedButton(
+            onClick = { expanded = true },
+            shape = RoundedCornerShape(4.dp),
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+        ) {
+            Text(label, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Icon(TabalaIcons.ChevronDown, null, Modifier.size(18.dp))
         }
         DropdownMenu(expanded, onDismissRequest = { expanded = false }) {

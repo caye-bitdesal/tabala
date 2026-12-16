@@ -22,10 +22,11 @@ class UserMapper(private val self: UserSelfMapper, private val publicBaseUrl: St
         }
 
     fun staff(db: TabalaDatabase, id: String): UserStaff = with(self.readUserSelf(db, id)) {
+        val row = db.authQueries.findUserById(id).executeAsOne()
         UserStaff(
             id = id, name = name, lastNames = lastNames, nickname = nickname, isMinor = isMinor,
             aboutMe = aboutMe, avatar = avatar, status = status, membershipType = membershipType,
-            joinedAt = joinedAt, heightCm = heightCm, emergencyContact = emergencyContact,
+            joinedAt = joinedAt, heightCm = heightCm, weightKg = row.weight_kg?.toInt(), emergencyContact = emergencyContact,
             groupId = groupId, orgRoles = orgRoles, positions = positions,
             version = version, createdAt = createdAt, updatedAt = updatedAt,
         )
@@ -38,7 +39,8 @@ class UserMapper(private val self: UserSelfMapper, private val publicBaseUrl: St
             birthDate = row.birth_date?.let(LocalDate::parse), documentId = row.document_id,
             email = email, phoneNumber = phoneNumber, address = address, aboutMe = aboutMe, avatar = avatar,
             status = status, membershipType = membershipType, memberNumber = row.member_number?.toInt(),
-            joinedAt = joinedAt, leftAt = row.left_at?.let(LocalDate::parse), heightCm = heightCm, sizes = sizes,
+            joinedAt = joinedAt, leftAt = row.left_at?.let(LocalDate::parse), heightCm = heightCm,
+            weightKg = row.weight_kg?.toInt(), sizes = sizes,
             preferredLocale = preferredLocale, emergencyContact = emergencyContact, guardians = guardians,
             consent = consent, account = account, notes = notes, groupId = groupId, orgRoles = orgRoles,
             positions = positions, version = version, createdAt = createdAt, updatedAt = updatedAt,
