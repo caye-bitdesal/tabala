@@ -293,7 +293,10 @@ private fun MonthGrid(
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
             IconButton(onClick = { shiftMonth(-1) }) {
-                Text(stringResource(Res.string.calendar_prev_month), style = MaterialTheme.typography.labelLarge)
+                Icon(
+                    TabalaIcons.ChevronLeft,
+                    contentDescription = stringResource(Res.string.calendar_prev_month),
+                )
             }
             Text(
                 "${DateTimeFormat.formatMonth(month.month, locale)} ${month.year}",
@@ -301,7 +304,10 @@ private fun MonthGrid(
                 fontWeight = FontWeight.Bold,
             )
             IconButton(onClick = { shiftMonth(1) }) {
-                Text(stringResource(Res.string.calendar_next_month), style = MaterialTheme.typography.labelLarge)
+                Icon(
+                    TabalaIcons.ChevronRight,
+                    contentDescription = stringResource(Res.string.calendar_next_month),
+                )
             }
         }
         Row(Modifier.fillMaxWidth()) {

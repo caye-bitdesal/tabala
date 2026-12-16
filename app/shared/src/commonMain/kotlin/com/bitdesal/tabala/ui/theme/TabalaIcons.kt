@@ -220,6 +220,22 @@ object TabalaIcons {
         }
     }
 
+    val ChevronLeft: ImageVector by lazy {
+        strokeIcon("ChevronLeft") {
+            moveTo(15f, 6f)
+            lineTo(9f, 12f)
+            lineTo(15f, 18f)
+        }
+    }
+
+    val ChevronRight: ImageVector by lazy {
+        strokeIcon("ChevronRight") {
+            moveTo(9f, 6f)
+            lineTo(15f, 12f)
+            lineTo(9f, 18f)
+        }
+    }
+
     val Person: ImageVector by lazy {
         strokeIcon("Person") {
             moveTo(12f, 5f)
