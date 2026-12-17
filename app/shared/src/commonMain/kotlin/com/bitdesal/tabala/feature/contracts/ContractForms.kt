@@ -1,15 +1,26 @@
 package com.bitdesal.tabala.feature.contracts
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -17,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.bitdesal.tabala.api.MoneyCents
@@ -36,23 +48,38 @@ import com.bitdesal.tabala.model.enums.PreferredLocale
 import com.bitdesal.tabala.ui.components.CenteredFormModal
 import com.bitdesal.tabala.ui.components.RightSideSheet
 import com.bitdesal.tabala.ui.theme.TabalaColors
+import com.bitdesal.tabala.ui.theme.TabalaIcons
 import com.bitdesal.tabala.util.DateTimeFormat
+import com.bitdesal.tabala.validation.CONTRACT_NEXT_ACTION_MAX_LENGTH
+import com.bitdesal.tabala.validation.CONTRACT_TITLE_MAX_LENGTH
 import com.bitdesal.tabala.validation.ContractValidator
+import com.bitdesal.tabala.validation.FieldValidators
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.stringResource
 import tabala.app.shared.generated.resources.Res
 import tabala.app.shared.generated.resources.action_cancel
+import tabala.app.shared.generated.resources.action_create
 import tabala.app.shared.generated.resources.action_save
+import tabala.app.shared.generated.resources.cd_close
 import tabala.app.shared.generated.resources.contracts_archive
-import tabala.app.shared.generated.resources.contracts_create_confirm
+import tabala.app.shared.generated.resources.contracts_billing_optional
 import tabala.app.shared.generated.resources.contracts_create_event
 import tabala.app.shared.generated.resources.contracts_create_kicker
 import tabala.app.shared.generated.resources.contracts_create_title
+import tabala.app.shared.generated.resources.contracts_date_confirm
 import tabala.app.shared.generated.resources.contracts_date_hint
 import tabala.app.shared.generated.resources.contracts_dipu_body
 import tabala.app.shared.generated.resources.contracts_dipu_confirm
 import tabala.app.shared.generated.resources.contracts_dipu_title
 import tabala.app.shared.generated.resources.contracts_edit_title
+import tabala.app.shared.generated.resources.contracts_error_date
+import tabala.app.shared.generated.resources.contracts_error_discard
+import tabala.app.shared.generated.resources.contracts_error_email
+import tabala.app.shared.generated.resources.contracts_error_length
+import tabala.app.shared.generated.resources.contracts_error_money
+import tabala.app.shared.generated.resources.contracts_error_phone
 import tabala.app.shared.generated.resources.contracts_event_all_day
 import tabala.app.shared.generated.resources.contracts_event_create
 import tabala.app.shared.generated.resources.contracts_event_date_body
@@ -159,14 +186,64 @@ internal fun Contract.toDraft(locale: PreferredLocale) = ContractDraft(
     paymentMethod = billing?.paymentMethod,
 )
 
+internal enum class ContractFieldError {
+    PHONE,
+    EMAIL,
+    AMOUNT,
+    PERFORMANCE_DATE,
+    NEXT_ACTION_AT,
+    APPLICATION_DEADLINE,
+    JUSTIFICATION_DEADLINE,
+    REQUESTED_AMOUNT,
+    GRANTED_AMOUNT,
+    INVOICED_AT,
+    PAID_AT,
+    DISCARD_REASON,
+    TITLE,
+    NEXT_ACTION,
+}
+
+internal fun ContractDraft.problems(locale: PreferredLocale): Set<ContractFieldError> = buildSet {
+    if (title.trim().length > CONTRACT_TITLE_MAX_LENGTH) add(ContractFieldError.TITLE)
+    if (nextAction.trim().length > CONTRACT_NEXT_ACTION_MAX_LENGTH) add(ContractFieldError.NEXT_ACTION)
+    if (phone.isNotBlank() && normalizeContractPhone(phone) == null) add(ContractFieldError.PHONE)
+    val mail = email.trim().lowercase()
+    if (mail.isNotEmpty() && !FieldValidators.isValidEmail(mail)) add(ContractFieldError.EMAIL)
+    if (readMoney(amount).rejected()) add(ContractFieldError.AMOUNT)
+    if (!readDate(performanceDate, locale).ok) add(ContractFieldError.PERFORMANCE_DATE)
+    if (!readDate(nextActionAt, locale).ok) add(ContractFieldError.NEXT_ACTION_AT)
+    if (!readDate(invoicedAt, locale).ok) add(ContractFieldError.INVOICED_AT)
+    if (!readDate(paidAt, locale).ok) add(ContractFieldError.PAID_AT)
+    if (type == ContractType.GRANT) {
+        if (!readDate(applicationDeadline, locale).ok) add(ContractFieldError.APPLICATION_DEADLINE)
+        if (!readDate(justificationDeadline, locale).ok) add(ContractFieldError.JUSTIFICATION_DEADLINE)
+        if (readMoney(requestedAmount).rejected()) add(ContractFieldError.REQUESTED_AMOUNT)
+        if (readMoney(grantedAmount).rejected()) add(ContractFieldError.GRANTED_AMOUNT)
+    }
+    if (status == ContractStatus.DISCARDED && discardReason.isBlank()) add(ContractFieldError.DISCARD_REASON)
+}
+
+internal fun normalizeContractPhone(raw: String): String? {
+    val cleaned = raw.trim().filter { !it.isWhitespace() && it != '-' && it != '(' && it != ')' && it != '.' }
+    if (cleaned.isEmpty()) return null
+    val international = when {
+        cleaned.startsWith("+") -> cleaned
+        cleaned.startsWith("00") && cleaned.length > 2 -> "+" + cleaned.drop(2)
+        cleaned.length == 11 && cleaned.startsWith("34") -> "+$cleaned"
+        else -> cleaned
+    }
+    return FieldValidators.normalizeEsPhone(international)
+}
+
 internal fun ContractDraft.toCreate(locale: PreferredLocale, original: Contract?): ContractCreate? {
+    if (title.isBlank() || problems(locale).isNotEmpty()) return null
     val amount = readMoney(amount)
-    val requested = readMoney(requestedAmount)
-    val granted = readMoney(grantedAmount)
+    val requested = if (type == ContractType.GRANT) readMoney(requestedAmount) else Parsed(true, null)
+    val granted = if (type == ContractType.GRANT) readMoney(grantedAmount) else Parsed(true, null)
     val performance = readInstant(performanceDate, locale, original?.performanceDate)
     val nextAt = readDate(nextActionAt, locale)
-    val application = readDate(applicationDeadline, locale)
-    val justification = readDate(justificationDeadline, locale)
+    val application = if (type == ContractType.GRANT) readDate(applicationDeadline, locale) else Parsed(true, null)
+    val justification = if (type == ContractType.GRANT) readDate(justificationDeadline, locale) else Parsed(true, null)
     val invoiced = readDate(invoicedAt, locale)
     val paid = readDate(paidAt, locale)
     val parsed = listOf(amount, requested, granted, performance, nextAt, application, justification, invoiced, paid)
@@ -183,6 +260,7 @@ internal fun ContractDraft.toCreate(locale: PreferredLocale, original: Contract?
             grantedAmount = granted.value,
         ).takeUnless { it == ContractGrant() }
     }
+    val normalizedPhone = if (phone.isBlank()) null else normalizeContractPhone(phone) ?: return null
     val input = ContractCreate(
         title = title.trim(),
         type = type,
@@ -196,8 +274,8 @@ internal fun ContractDraft.toCreate(locale: PreferredLocale, original: Contract?
         contact = ContractContact(
             name = contactName.blankToNull(),
             position = position.blankToNull(),
-            phone = phone.blankToNull(),
-            email = email.blankToNull(),
+            phone = normalizedPhone,
+            email = email.trim().lowercase().blankToNull(),
             verifiedAt = original?.contact?.verifiedAt,
         ).takeUnless { it == ContractContact() },
         amount = amount.value,
@@ -246,14 +324,18 @@ internal fun ContractEditDrawer(
 ) {
     val locale = LocalLanguage.current
     var draft by remember(contract.id, contract.version, locale) { mutableStateOf(contract.toDraft(locale)) }
+    var issues by remember(contract.id, contract.version) { mutableStateOf(emptySet<ContractFieldError>()) }
     var confirmDelete by remember { mutableStateOf(false) }
-    val body = draft.toCreate(locale, contract)
     RightSideSheet(
         title = stringResource(Res.string.contracts_edit_title),
         onDismiss = { if (!busy) onDismiss() },
-        onSave = { body?.let(onSave) },
+        onSave = {
+            val found = draft.problems(locale)
+            val created = if (found.isEmpty()) draft.toCreate(locale, contract) else null
+            if (created == null) issues = found else onSave(created)
+        },
         saveLabel = if (canEdit) stringResource(Res.string.action_save) else null,
-        saveEnabled = body != null,
+        saveEnabled = draft.title.isNotBlank(),
         isSaving = busy,
     ) {
         error()
@@ -267,7 +349,10 @@ internal fun ContractEditDrawer(
                 Text(stringResource(Res.string.contracts_open_event))
             }
         }
-        ContractFields(draft, canEdit) { draft = it }
+        ContractFields(draft, canEdit, issues) { next ->
+            draft = next
+            if (issues.isNotEmpty()) issues = next.problems(locale)
+        }
         if (canEdit) {
             TextButton(onClick = onArchive, enabled = !busy) { Text(stringResource(Res.string.contracts_archive)) }
         }
@@ -304,18 +389,25 @@ internal fun NewContractModal(
 ) {
     val locale = LocalLanguage.current
     var draft by remember(locale) { mutableStateOf(ContractDraft()) }
-    val body = draft.toCreate(locale, null)
+    var issues by remember { mutableStateOf(emptySet<ContractFieldError>()) }
     CenteredFormModal(
         title = stringResource(Res.string.contracts_create_title),
         subtitle = stringResource(Res.string.contracts_create_kicker),
         onDismiss = { if (!busy) onDismiss() },
-        onConfirm = { body?.let(onSave) },
-        confirmLabel = stringResource(Res.string.contracts_create_confirm),
-        confirmEnabled = body != null,
+        onConfirm = {
+            val found = draft.problems(locale)
+            val created = if (found.isEmpty()) draft.toCreate(locale, null) else null
+            if (created == null) issues = found else onSave(created)
+        },
+        confirmLabel = stringResource(Res.string.action_create),
+        confirmEnabled = draft.title.isNotBlank(),
         isSubmitting = busy,
     ) {
         error()
-        ContractFields(draft, editable = true) { draft = it }
+        ContractFields(draft, editable = true, issues) { next ->
+            draft = next
+            if (issues.isNotEmpty()) issues = next.problems(locale)
+        }
     }
 }
 
@@ -367,10 +459,30 @@ internal fun EventDateDialog(
 }
 
 @Composable
-private fun ContractFields(draft: ContractDraft, editable: Boolean, onChange: (ContractDraft) -> Unit) {
+private fun ContractFields(
+    draft: ContractDraft,
+    editable: Boolean,
+    errors: Set<ContractFieldError>,
+    onChange: (ContractDraft) -> Unit,
+) {
     val locale = LocalLanguage.current
     val dateHint = stringResource(Res.string.contracts_date_hint)
-    Field(stringResource(Res.string.contracts_field_title), draft.title, editable) { onChange(draft.copy(title = it)) }
+    val phoneError = stringResource(Res.string.contracts_error_phone)
+    val emailError = stringResource(Res.string.contracts_error_email)
+    val moneyError = stringResource(Res.string.contracts_error_money)
+    val dateError = stringResource(Res.string.contracts_error_date)
+    val lengthError = stringResource(Res.string.contracts_error_length)
+    val discardError = stringResource(Res.string.contracts_error_discard)
+    errors.minByOrNull { it.ordinal }?.let { error ->
+        val summary = error.message(phoneError, emailError, moneyError, dateError, lengthError, discardError)
+        Text(summary, color = TabalaColors.Red)
+    }
+    Field(
+        stringResource(Res.string.contracts_field_title),
+        draft.title,
+        editable,
+        error = if (ContractFieldError.TITLE in errors) lengthError else null,
+    ) { onChange(draft.copy(title = it)) }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         ChoiceField(
             caption = stringResource(Res.string.contracts_field_type),
@@ -388,9 +500,12 @@ private fun ContractFields(draft: ContractDraft, editable: Boolean, onChange: (C
         ) { index -> onChange(draft.copy(status = ContractStatus.entries[index])) }
     }
     if (draft.status == ContractStatus.DISCARDED) {
-        Field(stringResource(Res.string.contracts_field_discard), draft.discardReason, editable) {
-            onChange(draft.copy(discardReason = it))
-        }
+        Field(
+            stringResource(Res.string.contracts_field_discard),
+            draft.discardReason,
+            editable,
+            error = if (ContractFieldError.DISCARD_REASON in errors) discardError else null,
+        ) { onChange(draft.copy(discardReason = it)) }
     }
     SectionLabel(stringResource(Res.string.contracts_section_client))
     Field(stringResource(Res.string.contracts_field_client), draft.clientName, editable) {
@@ -410,23 +525,44 @@ private fun ContractFields(draft: ContractDraft, editable: Boolean, onChange: (C
     Field(stringResource(Res.string.contracts_field_position), draft.position, editable) {
         onChange(draft.copy(position = it))
     }
-    Field(stringResource(Res.string.contracts_field_phone), draft.phone, editable) { onChange(draft.copy(phone = it)) }
-    Field(stringResource(Res.string.contracts_field_email), draft.email, editable) { onChange(draft.copy(email = it)) }
-    Field(stringResource(Res.string.contracts_field_amount), draft.amount, editable) {
-        onChange(draft.copy(amount = it))
+    PhoneField(draft.phone, editable, if (ContractFieldError.PHONE in errors) phoneError else null) {
+        onChange(draft.copy(phone = it))
     }
+    Field(
+        stringResource(Res.string.contracts_field_email),
+        draft.email,
+        editable,
+        error = if (ContractFieldError.EMAIL in errors) emailError else null,
+    ) { onChange(draft.copy(email = it)) }
+    MoneyField(
+        stringResource(Res.string.contracts_field_amount),
+        draft.amount,
+        editable,
+        if (ContractFieldError.AMOUNT in errors) moneyError else null,
+    ) { onChange(draft.copy(amount = it)) }
     SwitchRow(stringResource(Res.string.contracts_field_vat), draft.vatIncluded, editable) {
         onChange(draft.copy(vatIncluded = it))
     }
-    DateField(stringResource(Res.string.contracts_field_performance), draft.performanceDate, editable, dateHint) {
-        onChange(draft.copy(performanceDate = it))
-    }
-    Field(stringResource(Res.string.contracts_field_next_action), draft.nextAction, editable) {
-        onChange(draft.copy(nextAction = it))
-    }
-    DateField(stringResource(Res.string.contracts_field_next_action_at), draft.nextActionAt, editable, dateHint) {
-        onChange(draft.copy(nextActionAt = it))
-    }
+    DateField(
+        stringResource(Res.string.contracts_field_performance),
+        draft.performanceDate,
+        editable,
+        dateHint,
+        if (ContractFieldError.PERFORMANCE_DATE in errors) dateError else null,
+    ) { onChange(draft.copy(performanceDate = it)) }
+    Field(
+        stringResource(Res.string.contracts_field_next_action),
+        draft.nextAction,
+        editable,
+        error = if (ContractFieldError.NEXT_ACTION in errors) lengthError else null,
+    ) { onChange(draft.copy(nextAction = it)) }
+    DateField(
+        stringResource(Res.string.contracts_field_next_action_at),
+        draft.nextActionAt,
+        editable,
+        dateHint,
+        if (ContractFieldError.NEXT_ACTION_AT in errors) dateError else null,
+    ) { onChange(draft.copy(nextActionAt = it)) }
     if (draft.type == ContractType.GRANT) {
         SectionLabel(stringResource(Res.string.contracts_section_grant))
         Field(stringResource(Res.string.contracts_field_grant_body), draft.grantBody, editable) {
@@ -440,30 +576,53 @@ private fun ContractFields(draft: ContractDraft, editable: Boolean, onChange: (C
             draft.applicationDeadline,
             editable,
             dateHint,
+            if (ContractFieldError.APPLICATION_DEADLINE in errors) dateError else null,
         ) { onChange(draft.copy(applicationDeadline = it)) }
         DateField(
             stringResource(Res.string.contracts_field_grant_justification),
             draft.justificationDeadline,
             editable,
             dateHint,
+            if (ContractFieldError.JUSTIFICATION_DEADLINE in errors) dateError else null,
         ) { onChange(draft.copy(justificationDeadline = it)) }
-        Field(stringResource(Res.string.contracts_field_grant_requested), draft.requestedAmount, editable) {
-            onChange(draft.copy(requestedAmount = it))
-        }
-        Field(stringResource(Res.string.contracts_field_grant_granted), draft.grantedAmount, editable) {
-            onChange(draft.copy(grantedAmount = it))
-        }
+        MoneyField(
+            stringResource(Res.string.contracts_field_grant_requested),
+            draft.requestedAmount,
+            editable,
+            if (ContractFieldError.REQUESTED_AMOUNT in errors) moneyError else null,
+        ) { onChange(draft.copy(requestedAmount = it)) }
+        MoneyField(
+            stringResource(Res.string.contracts_field_grant_granted),
+            draft.grantedAmount,
+            editable,
+            if (ContractFieldError.GRANTED_AMOUNT in errors) moneyError else null,
+        ) { onChange(draft.copy(grantedAmount = it)) }
     }
-    SectionLabel(stringResource(Res.string.contracts_section_billing))
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        SectionLabel(stringResource(Res.string.contracts_section_billing))
+        Text(
+            stringResource(Res.string.contracts_billing_optional),
+            color = TabalaColors.InkSecondary,
+            style = MaterialTheme.typography.bodySmall,
+        )
+    }
     Field(stringResource(Res.string.contracts_field_invoice), draft.invoiceNumber, editable) {
         onChange(draft.copy(invoiceNumber = it))
     }
-    DateField(stringResource(Res.string.contracts_field_invoiced_at), draft.invoicedAt, editable, dateHint) {
-        onChange(draft.copy(invoicedAt = it))
-    }
-    DateField(stringResource(Res.string.contracts_field_paid_at), draft.paidAt, editable, dateHint) {
-        onChange(draft.copy(paidAt = it))
-    }
+    DateField(
+        stringResource(Res.string.contracts_field_invoiced_at),
+        draft.invoicedAt,
+        editable,
+        dateHint,
+        if (ContractFieldError.INVOICED_AT in errors) dateError else null,
+    ) { onChange(draft.copy(invoicedAt = it)) }
+    DateField(
+        stringResource(Res.string.contracts_field_paid_at),
+        draft.paidAt,
+        editable,
+        dateHint,
+        if (ContractFieldError.PAID_AT in errors) dateError else null,
+    ) { onChange(draft.copy(paidAt = it)) }
     val methods = listOf<PaymentMethod?>(null) + PaymentMethod.entries
     val none = stringResource(Res.string.contracts_payment_none)
     ChoiceField(
@@ -477,6 +636,25 @@ private fun ContractFields(draft: ContractDraft, editable: Boolean, onChange: (C
 }
 
 @Composable
+private fun ContractFieldError.message(
+    phone: String,
+    email: String,
+    money: String,
+    date: String,
+    length: String,
+    discard: String,
+): String = when (this) {
+    ContractFieldError.PHONE -> phone
+    ContractFieldError.EMAIL -> email
+    ContractFieldError.AMOUNT, ContractFieldError.REQUESTED_AMOUNT, ContractFieldError.GRANTED_AMOUNT -> money
+    ContractFieldError.PERFORMANCE_DATE, ContractFieldError.NEXT_ACTION_AT, ContractFieldError.APPLICATION_DEADLINE,
+    ContractFieldError.JUSTIFICATION_DEADLINE, ContractFieldError.INVOICED_AT, ContractFieldError.PAID_AT,
+    -> date
+    ContractFieldError.TITLE, ContractFieldError.NEXT_ACTION -> length
+    ContractFieldError.DISCARD_REASON -> discard
+}
+
+@Composable
 private fun SectionLabel(text: String) {
     Text(text, color = TabalaColors.Navy, style = MaterialTheme.typography.titleSmall)
 }
@@ -487,6 +665,8 @@ private fun Field(
     value: String,
     enabled: Boolean,
     placeholder: String? = null,
+    error: String? = null,
+    keyboard: KeyboardType = KeyboardType.Text,
     onValue: (String) -> Unit,
 ) {
     OutlinedTextField(
@@ -495,8 +675,41 @@ private fun Field(
         modifier = Modifier.fillMaxWidth(),
         enabled = enabled,
         singleLine = true,
+        isError = error != null,
+        keyboardOptions = KeyboardOptions(keyboardType = keyboard),
         label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         placeholder = placeholder?.let { hint -> { Text(hint) } },
+        supportingText = error?.let { message -> { Text(message) } },
+    )
+}
+
+@Composable
+private fun MoneyField(
+    label: String,
+    value: String,
+    enabled: Boolean,
+    error: String? = null,
+    onValue: (String) -> Unit,
+) {
+    Field(
+        label,
+        value,
+        enabled,
+        error = error,
+        keyboard = KeyboardType.Decimal,
+        onValue = { onValue(filterMoneyInput(it)) },
+    )
+}
+
+@Composable
+private fun PhoneField(value: String, enabled: Boolean, error: String? = null, onValue: (String) -> Unit) {
+    Field(
+        label = stringResource(Res.string.contracts_field_phone),
+        value = value,
+        enabled = enabled,
+        error = error,
+        keyboard = KeyboardType.Phone,
+        onValue = { onValue(filterPhoneInput(it)) },
     )
 }
 
@@ -506,9 +719,72 @@ private fun DateField(
     value: String,
     enabled: Boolean,
     placeholder: String? = null,
+    error: String? = null,
     onValue: (String) -> Unit,
 ) {
-    Field(label, value, enabled, placeholder ?: stringResource(Res.string.contracts_date_hint), onValue)
+    val locale = LocalLanguage.current
+    var open by remember { mutableStateOf(false) }
+    val hint = placeholder ?: stringResource(Res.string.contracts_date_hint)
+    Box(Modifier.fillMaxWidth()) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = {},
+            modifier = Modifier.fillMaxWidth(),
+            enabled = enabled,
+            readOnly = true,
+            singleLine = true,
+            isError = error != null,
+            label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            placeholder = { Text(hint) },
+            supportingText = error?.let { message -> { Text(message) } },
+            trailingIcon = {
+                if (enabled && value.isNotBlank()) {
+                    IconButton(onClick = { onValue("") }) {
+                        Icon(TabalaIcons.Close, stringResource(Res.string.cd_close), Modifier.size(18.dp))
+                    }
+                } else {
+                    Icon(TabalaIcons.Calendar, null, tint = TabalaColors.InkSecondary)
+                }
+            },
+        )
+        Box(
+            Modifier
+                .matchParentSize()
+                .padding(end = if (enabled && value.isNotBlank()) 48.dp else 0.dp)
+                .clickable(enabled = enabled) { open = true },
+        )
+    }
+    if (open) {
+        val initial = runCatching { DateTimeFormat.parseInputDate(value, locale) }.getOrNull()
+        ContractDatePicker(
+            initial = initial,
+            onDismiss = { open = false },
+            onConfirm = { date ->
+                onValue(DateTimeFormat.formatInputDate(date, locale))
+                open = false
+            },
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ContractDatePicker(initial: LocalDate?, onDismiss: () -> Unit, onConfirm: (LocalDate) -> Unit) {
+    val state = rememberDatePickerState(initialSelectedDateMillis = initial?.toUtcMillis())
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(
+                onClick = { state.selectedDateMillis?.toUtcDate()?.let(onConfirm) },
+                enabled = state.selectedDateMillis != null,
+            ) { Text(stringResource(Res.string.contracts_date_confirm)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) }
+        },
+    ) {
+        DatePicker(state = state)
+    }
 }
 
 @Composable
@@ -563,9 +839,12 @@ private fun ChoiceField(
 private data class Parsed<T>(val ok: Boolean, val value: T?)
 
 private fun readMoney(raw: String): Parsed<MoneyCents> {
-    if (raw.isBlank()) return Parsed(true, null)
-    return parseMoney(raw)?.let { Parsed(true, it) } ?: Parsed(false, null)
+    val text = raw.trim().trimEnd(',', '.')
+    if (text.isBlank()) return Parsed(raw.isBlank(), null)
+    return parseMoney(text)?.let { Parsed(true, it) } ?: Parsed(false, null)
 }
+
+private fun Parsed<MoneyCents>.rejected(): Boolean = !ok || (value != null && value.cents < 0)
 
 private fun readDate(raw: String, locale: PreferredLocale): Parsed<LocalDate> {
     if (raw.isBlank()) return Parsed(true, null)
@@ -623,3 +902,33 @@ private fun stripGroupingOrDecimal(text: String, separator: Char): String {
 }
 
 private fun String.blankToNull(): String? = trim().ifBlank { null }
+
+internal fun filterMoneyInput(raw: String): String = buildString {
+    var separator = false
+    var fractionDigits = 0
+    raw.forEach { char ->
+        when {
+            char.isDigit() && (!separator || fractionDigits < 2) -> {
+                append(char)
+                if (separator) fractionDigits++
+            }
+            (char == ',' || char == '.') && !separator && isNotEmpty() -> {
+                append(char)
+                separator = true
+            }
+        }
+    }
+}
+
+internal fun filterPhoneInput(raw: String): String = buildString {
+    raw.forEach { char ->
+        when {
+            char.isDigit() -> append(char)
+            char == '+' && isEmpty() -> append('+')
+        }
+    }
+}
+
+private fun LocalDate.toUtcMillis(): Long = Instant.parse("${this}T00:00:00Z").toEpochMilliseconds()
+
+private fun Long.toUtcDate(): LocalDate = Instant.fromEpochMilliseconds(this).toLocalDateTime(TimeZone.UTC).date

@@ -2,7 +2,6 @@
     <string name="members_subtitle">People, contact details and app access.</string>
     <string name="members_new">New person</string>
     <string name="members_new_subtitle">Name and email for Google sign-in. After creating them, open them in the directory to add more details.</string>
-    <string name="members_create">CREATE</string>
     <string name="members_tab_contact">Contact</string>
     <string name="members_email_login_hint">Email they will use to sign in with Google. Required to invite them to the app.</string>
     <string name="members_personal_hint">Basic details. The email is used for Google sign-in.</string>

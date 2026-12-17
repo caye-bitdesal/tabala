@@ -2,7 +2,6 @@
     <string name="members_subtitle">Persones, dades de contacte i accés a l’aplicació.</string>
     <string name="members_new">Nova persona</string>
     <string name="members_new_subtitle">Nom i correu per a l’accés amb Google. Després de crear-la, obre-la al directori per completar la resta de dades.</string>
-    <string name="members_create">CREA</string>
     <string name="members_tab_contact">Contacte</string>
     <string name="members_email_login_hint">Correu amb què iniciarà sessió amb Google. Necessari per convidar-la a l’app.</string>
     <string name="members_personal_hint">Dades bàsiques de la persona. El correu és el que s’utilitza per a l’accés amb Google.</string>

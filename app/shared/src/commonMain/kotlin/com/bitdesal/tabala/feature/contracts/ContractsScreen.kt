@@ -134,6 +134,7 @@ fun ContractsScreen(
                         primaryActionLabel = if (state.canEdit) stringResource(Res.string.contracts_new) else null,
                         onPrimaryAction = if (state.canEdit) {
                             {
+                                vm.clearError()
                                 onOpenContract(null)
                                 creating = true
                             }

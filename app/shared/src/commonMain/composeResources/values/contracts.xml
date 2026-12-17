@@ -20,7 +20,7 @@
     <string name="contracts_edit_title">Edita la contractació</string>
     <string name="contracts_create_kicker">CREAR</string>
     <string name="contracts_create_title">Nova contractació</string>
-    <string name="contracts_create_confirm">CREA</string>
+    <string name="contracts_date_confirm">Tria</string>
     <string name="contracts_field_title">Títol</string>
     <string name="contracts_field_type">Tipus</string>
     <string name="contracts_field_status">Estat</string>
@@ -50,6 +50,7 @@
     <string name="contracts_field_grant_requested">Import sol·licitat</string>
     <string name="contracts_field_grant_granted">Import concedit</string>
     <string name="contracts_section_billing">Facturació</string>
+    <string name="contracts_billing_optional">Es pot omplir més endavant.</string>
     <string name="contracts_field_invoice">Número de factura</string>
     <string name="contracts_field_invoiced_at">Data de factura</string>
     <string name="contracts_field_paid_at">Data de cobrament</string>
@@ -74,7 +75,13 @@
     <string name="contracts_linked_event">S’ha creat l’esdeveniment al calendari.</string>
     <string name="contracts_error_conflict">Algú ha modificat esta contractació. S’han recarregat les dades.</string>
     <string name="contracts_error_linked">Esta contractació ja té un esdeveniment.</string>
-    <string name="contracts_error_invalid">Revisa els camps. Si la descartes, cal un motiu.</string>
+    <string name="contracts_error_invalid">Revisa els camps.</string>
+    <string name="contracts_error_phone">El telèfon no és vàlid.</string>
+    <string name="contracts_error_email">El correu no és vàlid.</string>
+    <string name="contracts_error_money">L’import no és vàlid.</string>
+    <string name="contracts_error_date">La data no és vàlida.</string>
+    <string name="contracts_error_length">El text és massa llarg.</string>
+    <string name="contracts_error_discard">Si la descartes, cal un motiu.</string>
     <string name="contracts_error_failed">No s’ha pogut completar l’operació.</string>
     <string name="contracts_col_title">Títol</string>
     <string name="contracts_col_type">Tipus</string>

@@ -5,12 +5,81 @@ import com.bitdesal.tabala.model.Contract
 import com.bitdesal.tabala.model.enums.ContractStatus
 import com.bitdesal.tabala.model.enums.ContractType
 import com.bitdesal.tabala.model.enums.PreferredLocale
+import com.bitdesal.tabala.util.DateTimeFormat
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.Instant
+import kotlinx.datetime.LocalDate
 
 class ContractDraftTest {
+    @Test
+    fun `client details save without billing`() {
+        val draft = ContractDraft(
+            title = "Festes d'Elx",
+            clientName = "Concejalía de Festes",
+            taxId = "34534534534f",
+            municipality = "Elx",
+        )
+        val created = draft.toCreate(PreferredLocale.ES, null)
+        assertTrue(draft.problems(PreferredLocale.ES).isEmpty())
+        assertEquals("Festes d'Elx", created?.title)
+        assertEquals("34534534534f", created?.client?.taxId)
+        assertNull(created?.billing)
+        assertNull(created?.contact)
+    }
+
+    @Test
+    fun `a trailing separator and a spanish phone still save`() {
+        val draft = ContractDraft(
+            title = "Festa",
+            amount = "450,",
+            phone = "0034612345678",
+            email = "Festes@Elx.es",
+            requestedAmount = "no-importa",
+        )
+        val created = draft.toCreate(PreferredLocale.ES, null)
+        assertEquals(MoneyCents(45_000), created?.amount)
+        assertEquals("+34612345678", created?.contact?.phone)
+        assertEquals("festes@elx.es", created?.contact?.email)
+        assertNull(created?.grant)
+    }
+
+    @Test
+    fun `an incomplete phone is reported on the phone field`() {
+        val draft = ContractDraft(title = "Festa", phone = "612")
+        assertEquals(setOf(ContractFieldError.PHONE), draft.problems(PreferredLocale.ES))
+        assertNull(draft.toCreate(PreferredLocale.ES, null))
+    }
+
+    @Test
+    fun `a picked performance date round trips`() {
+        val day = LocalDate(2026, 12, 17)
+        val text = DateTimeFormat.formatInputDate(day, PreferredLocale.ES)
+        val created = ContractDraft(title = "Festa", performanceDate = text).toCreate(PreferredLocale.ES, null)
+        val stored = created?.performanceDate?.let { DateTimeFormat.toMadridLocalDateTime(it).date }
+        assertEquals(day, stored)
+    }
+
+    @Test
+    fun `a title alone can be saved and a local phone is normalized`() {
+        val plain = ContractDraft(title = "Festa").toCreate(PreferredLocale.CA, null)
+        assertEquals("Festa", plain?.title)
+        assertNull(plain?.contact)
+        val withPhone = ContractDraft(title = "Festa", phone = "612345678").toCreate(PreferredLocale.CA, null)
+        assertEquals("+34612345678", withPhone?.contact?.phone)
+    }
+
+    @Test
+    fun `money and phone fields keep only numeric characters`() {
+        assertEquals("12.34", filterMoneyInput("12a.3x45"))
+        assertEquals("1500", filterMoneyInput("1 500 €"))
+        assertEquals("0,50", filterMoneyInput("0,509"))
+        assertEquals("+34612", filterPhoneInput("abc+34 612"))
+        assertEquals("+34612", filterPhoneInput("+34+612"))
+    }
+
     @Test
     fun `discarded contract without a reason cannot be saved`() {
         val draft = ContractDraft(title = "Festa", status = ContractStatus.DISCARDED, amount = "10.00")

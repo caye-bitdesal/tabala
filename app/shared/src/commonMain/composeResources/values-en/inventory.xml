@@ -37,7 +37,6 @@
     <string name="inventory_category">Categories</string>
     <string name="inventory_quantities">Quantities by size</string>
     <string name="inventory_create_kicker">CREATE</string>
-    <string name="inventory_create_confirm">CREATE</string>
     <string name="inventory_empty">No items match this filter.</string>
     <string name="inventory_add_variant">Add variant</string>
     <string name="inventory_min_stock">Minimum stock</string>

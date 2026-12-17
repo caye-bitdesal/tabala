@@ -20,7 +20,7 @@
     <string name="contracts_edit_title">Edit contract</string>
     <string name="contracts_create_kicker">CREATE</string>
     <string name="contracts_create_title">New contract</string>
-    <string name="contracts_create_confirm">CREATE</string>
+    <string name="contracts_date_confirm">Choose</string>
     <string name="contracts_field_title">Title</string>
     <string name="contracts_field_type">Type</string>
     <string name="contracts_field_status">Status</string>
@@ -50,6 +50,7 @@
     <string name="contracts_field_grant_requested">Requested amount</string>
     <string name="contracts_field_grant_granted">Granted amount</string>
     <string name="contracts_section_billing">Billing</string>
+    <string name="contracts_billing_optional">It can be filled in later.</string>
     <string name="contracts_field_invoice">Invoice number</string>
     <string name="contracts_field_invoiced_at">Invoice date</string>
     <string name="contracts_field_paid_at">Payment date</string>
@@ -74,7 +75,13 @@
     <string name="contracts_linked_event">The calendar event was created.</string>
     <string name="contracts_error_conflict">Someone else changed this contract. The data was reloaded.</string>
     <string name="contracts_error_linked">This contract already has an event.</string>
-    <string name="contracts_error_invalid">Check the fields. Discarding a contract requires a reason.</string>
+    <string name="contracts_error_invalid">Check the fields.</string>
+    <string name="contracts_error_phone">The phone number is not valid.</string>
+    <string name="contracts_error_email">The email is not valid.</string>
+    <string name="contracts_error_money">The amount is not valid.</string>
+    <string name="contracts_error_date">The date is not valid.</string>
+    <string name="contracts_error_length">The text is too long.</string>
+    <string name="contracts_error_discard">Discarding a contract requires a reason.</string>
     <string name="contracts_error_failed">The operation could not be completed.</string>
     <string name="contracts_col_title">Title</string>
     <string name="contracts_col_type">Type</string>

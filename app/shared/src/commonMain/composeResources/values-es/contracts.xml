@@ -20,7 +20,7 @@
     <string name="contracts_edit_title">Edita la contratación</string>
     <string name="contracts_create_kicker">CREAR</string>
     <string name="contracts_create_title">Nueva contratación</string>
-    <string name="contracts_create_confirm">CREA</string>
+    <string name="contracts_date_confirm">Elegir</string>
     <string name="contracts_field_title">Título</string>
     <string name="contracts_field_type">Tipo</string>
     <string name="contracts_field_status">Estado</string>
@@ -50,6 +50,7 @@
     <string name="contracts_field_grant_requested">Importe solicitado</string>
     <string name="contracts_field_grant_granted">Importe concedido</string>
     <string name="contracts_section_billing">Facturación</string>
+    <string name="contracts_billing_optional">Se puede completar más adelante.</string>
     <string name="contracts_field_invoice">Número de factura</string>
     <string name="contracts_field_invoiced_at">Fecha de factura</string>
     <string name="contracts_field_paid_at">Fecha de cobro</string>
@@ -74,7 +75,13 @@
     <string name="contracts_linked_event">Se ha creado el evento en el calendario.</string>
     <string name="contracts_error_conflict">Alguien ha modificado esta contratación. Se han recargado los datos.</string>
     <string name="contracts_error_linked">Esta contratación ya tiene un evento.</string>
-    <string name="contracts_error_invalid">Revisa los campos. Si la descartas, hace falta un motivo.</string>
+    <string name="contracts_error_invalid">Revisa los campos.</string>
+    <string name="contracts_error_phone">El teléfono no es válido.</string>
+    <string name="contracts_error_email">El correo no es válido.</string>
+    <string name="contracts_error_money">El importe no es válido.</string>
+    <string name="contracts_error_date">La fecha no es válida.</string>
+    <string name="contracts_error_length">El texto es demasiado largo.</string>
+    <string name="contracts_error_discard">Si la descartas, hace falta un motivo.</string>
     <string name="contracts_error_failed">No se ha podido completar la operación.</string>
     <string name="contracts_col_title">Título</string>
     <string name="contracts_col_type">Tipo</string>

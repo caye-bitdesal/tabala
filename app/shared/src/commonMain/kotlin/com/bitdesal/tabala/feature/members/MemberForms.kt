@@ -71,7 +71,7 @@ internal fun NewMemberModal(state: MembersUiState, vm: MembersViewModel) {
         onConfirm = { draft.submit(vm, locale) },
         confirmEnabled = draft.data.name.isNotBlank(),
         isSubmitting = state.busy,
-        confirmLabel = stringResource(Res.string.members_create),
+        confirmLabel = stringResource(Res.string.action_create),
     ) {
         MemberErrorBanner(state, vm)
         NewMemberQuickFields(draft)

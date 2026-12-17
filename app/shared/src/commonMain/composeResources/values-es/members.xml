@@ -2,7 +2,6 @@
     <string name="members_subtitle">Personas, datos de contacto y acceso a la aplicación.</string>
     <string name="members_new">Nueva persona</string>
     <string name="members_new_subtitle">Nombre y correo para el acceso con Google. Después de crearla, ábrela en el directorio para completar el resto de datos.</string>
-    <string name="members_create">CREAR</string>
     <string name="members_tab_contact">Contacto</string>
     <string name="members_email_login_hint">Correo con el que iniciará sesión con Google. Necesario para invitarla a la app.</string>
     <string name="members_personal_hint">Datos básicos de la persona. El correo es el que se usa para el acceso con Google.</string>
