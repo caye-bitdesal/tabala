@@ -255,9 +255,11 @@ private fun AreaCard(area: Area, state: OrgChartUiState, vm: OrgChartViewModel, 
 
 @Composable
 private fun EditAreaButton(area: Area, vm: OrgChartViewModel, onDark: Boolean) {
-    val full = vm.state.value.chart?.areas?.firstOrNull { it.id == area.id } ?: area
     OutlinedButton(
-        onClick = { vm.editArea(full) },
+        onClick = {
+            val full = vm.state.value.chart?.areas?.firstOrNull { it.id == area.id } ?: area
+            vm.editArea(full)
+        },
         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
         border = BorderStroke(1.dp, if (onDark) TabalaColors.White else TabalaColors.BorderLight),
     ) {
