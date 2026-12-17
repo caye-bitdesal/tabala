@@ -145,6 +145,48 @@ class EventService(
         mapper.board(mapper.loadContext(this, id))
     }
 
+    /**
+     * Inserts an event on the caller's open transaction.
+     * Contract create-event uses this so the event row and `contracts.event_id` commit together.
+     */
+    fun insertInCurrentTransaction(db: TabalaDatabase, input: EventCreate): Event {
+        val errors = EventValidator.validateCreate(input).errors
+        if (errors.isNotEmpty()) invalid(errors)
+        val id = UUID.randomUUID().toString()
+        val now = clock.instant().toString()
+        val category = input.category
+        db.insertRow(
+            id = id,
+            name = input.name.trim(),
+            date = input.date.toString(),
+            endDate = input.endDate?.toString(),
+            allDay = input.allDay,
+            type = deriveType(category),
+            category = category,
+            status = input.status,
+            published = normalizePublished(category, input.published),
+            description = input.description,
+            link = input.link,
+            location = input.location,
+            locationName = input.locationName,
+            address = input.address,
+            meetingTime = input.meetingTime?.toString(),
+            meetingPoint = input.meetingPoint,
+            dressCode = input.dressCode,
+            ownerId = input.ownerId,
+            attendanceOpen = input.attendanceOpen,
+            notes = input.notes,
+            version = 1L,
+            createdAt = now,
+            updatedAt = now,
+            figureIds = input.figureIds,
+            groupIds = input.groupIds,
+        )
+        return loadBoard(db, id)
+    }
+
+    fun loadBoard(db: TabalaDatabase, id: String): Event = mapper.board(mapper.loadContext(db, id))
+
     suspend fun patch(id: String, patch: EventPatch): Event = access.mutate {
         val currentCtx = try {
             mapper.loadContext(this, id)
