@@ -37,6 +37,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.bitdesal.tabala.api.MeResponse
 import com.bitdesal.tabala.feature.calendar.CalendarScreen
+import com.bitdesal.tabala.feature.inventory.InventoryScreen
 import com.bitdesal.tabala.feature.members.MembersScreen
 import com.bitdesal.tabala.feature.orgchart.OrgChartScreen
 import com.bitdesal.tabala.i18n.LocalLanguage
@@ -305,6 +306,10 @@ private fun AuthenticatedShellHost(
                     } else if (section == ShellSection.ORG_CHART) {
                         if (ShellNavigationPolicy.canAccessRoute(section.route, latestMe.permissions)) {
                             OrgChartScreen(latestMe)
+                        }
+                    } else if (section == ShellSection.INVENTORY) {
+                        if (ShellNavigationPolicy.canAccessRoute(section.route, latestMe.permissions)) {
+                            InventoryScreen(latestMe)
                         }
                     } else {
                         PlaceholderScreen(
