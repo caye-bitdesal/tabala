@@ -61,6 +61,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import tabala.app.shared.generated.resources.Res
+import tabala.app.shared.generated.resources.cd_close
 import tabala.app.shared.generated.resources.contracts_advance
 import tabala.app.shared.generated.resources.contracts_all_types
 import tabala.app.shared.generated.resources.contracts_archived
@@ -604,7 +605,14 @@ private fun ContractErrorBanner(error: ContractError?, onDismiss: () -> Unit) {
     Surface(color = TabalaColors.RedSoft, shape = RoundedCornerShape(4.dp), modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(text, Modifier.weight(1f), color = TabalaColors.Red)
-            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.contracts_dash)) }
+            IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
+                Icon(
+                    imageVector = TabalaIcons.Close,
+                    contentDescription = stringResource(Res.string.cd_close),
+                    tint = TabalaColors.Red,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
         }
     }
 }
