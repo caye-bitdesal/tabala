@@ -120,13 +120,21 @@ class ContractsViewModel(
 
     fun select(id: String?) {
         mutable.update { it.copy(selectedId = id, linkedEventId = null) }
-        if (id != null && state.value.contracts.none { it.id == id }) {
-            runOperation {
+        if (id == null || state.value.contracts.any { it.id == id }) return
+        viewModelScope.launch {
+            try {
                 val contract = repository.get(id)
                 mutable.update { current ->
-                    if (current.contracts.any { it.id == contract.id }) current
-                    else current.copy(contracts = listOf(contract) + current.contracts)
+                    if (current.selectedId != id || current.contracts.any { it.id == contract.id }) {
+                        current
+                    } else {
+                        current.copy(contracts = listOf(contract) + current.contracts)
+                    }
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                if (state.value.selectedId == id) mutable.update { it.copy(error = ContractError.FAILED) }
             }
         }
     }
@@ -244,7 +252,17 @@ class ContractsViewModel(
             ),
         )
         val summary = repository.summary(filters.year)
-        mutable.update { it.copy(contracts = contracts, summary = summary) }
+        mutable.update { current ->
+            val selected = current.selectedId?.let { selectedId ->
+                current.contracts.firstOrNull { it.id == selectedId }
+            }
+            val merged = if (selected != null && contracts.none { it.id == selected.id }) {
+                listOf(selected) + contracts
+            } else {
+                contracts
+            }
+            current.copy(contracts = merged, summary = summary)
+        }
     }
 
     private fun runOperation(action: suspend () -> Unit) {
