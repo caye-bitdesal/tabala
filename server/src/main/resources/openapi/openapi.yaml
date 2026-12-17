@@ -28,6 +28,8 @@ tags:
     description: Stored media and document downloads with dynamic RGPD visibility.
   - name: Events
     description: Colla calendar (private CRUD, exports, and public feeds).
+  - name: OrgChart
+    description: Organigrama areas, roles, holders, and the public RGPD-filtered chart.
 
 paths:
   /api/health:
@@ -944,10 +946,194 @@ paths:
         '409': {description: Last administrator}
         '422': {$ref: '#/components/responses/ValidationFailed'}
 
+  /api/v1/public/org-chart:
+    get:
+      tags: [Public, OrgChart]
+      summary: Public organigrama (active adult holders with public profile only)
+      security: []
+      responses:
+        '200':
+          description: Public org chart
+          headers:
+            Cache-Control: {schema: {type: string}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PublicOrgChartResponse'}
+  /api/v1/org-chart:
+    get:
+      tags: [OrgChart]
+      summary: Private organigrama (notes only for board and admin)
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Org chart
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrgChartResponse'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/v1/areas:
+    get:
+      tags: [OrgChart]
+      summary: List areas, board first
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Areas
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Area'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [OrgChart]
+      summary: Create area (board or admin)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AreaCreate'}
+      responses:
+        '201':
+          description: Created
+          headers: {Location: {schema: {type: string}}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Area'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: Duplicate slug or second board area}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/areas/{id}:
+    parameters: [{$ref: '#/components/parameters/AreaId'}]
+    get:
+      tags: [OrgChart]
+      summary: Area with its roles
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Area
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Area'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      tags: [OrgChart]
+      summary: Merge-patch an area (board or admin)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AreaPatch'}
+      responses:
+        '200':
+          description: Updated area
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Area'}
+        '409': {description: Version conflict or duplicate slug or board}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+    delete:
+      tags: [OrgChart]
+      summary: Delete an area with no roles (board area is forbidden)
+      security: [{bearerAuth: []}]
+      responses:
+        '204': {description: Deleted}
+        '409': {description: Area has roles or is the board}
+  /api/v1/org-roles:
+    get:
+      tags: [OrgChart]
+      summary: List org roles, optionally filtered by area
+      security: [{bearerAuth: []}]
+      parameters:
+        - {in: query, name: areaId, schema: {type: string}}
+      responses:
+        '200':
+          description: Roles
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/OrgRole'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [OrgChart]
+      summary: Create an org role (board or admin)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OrgRoleCreate'}
+      responses:
+        '201':
+          description: Created
+          headers: {Location: {schema: {type: string}}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrgRole'}
+        '409': {description: Duplicate name in the area}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/org-roles/{id}:
+    parameters: [{$ref: '#/components/parameters/OrgRoleId'}]
+    get:
+      tags: [OrgChart]
+      summary: Org role with holders and vacant flag
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Role
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrgRole'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      tags: [OrgChart]
+      summary: Merge-patch an org role (board or admin)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OrgRolePatch'}
+      responses:
+        '200':
+          description: Updated role
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrgRole'}
+        '409': {description: Version conflict or duplicate name}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+    delete:
+      tags: [OrgChart]
+      summary: Delete an org role and its holders
+      security: [{bearerAuth: []}]
+      responses:
+        '204': {description: Deleted}
+  /api/v1/org-roles/{id}/holders:
+    parameters: [{$ref: '#/components/parameters/OrgRoleId'}]
+    put:
+      tags: [OrgChart]
+      summary: Replace role holders (board or admin)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OrgRoleHoldersUpdate'}
+      responses:
+        '200':
+          description: Updated role
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrgRole'}
+        '409': {description: Version conflict}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+
 components:
   parameters:
     MemberId: {in: path, name: id, required: true, schema: {type: string}}
     EventId: {in: path, name: id, required: true, schema: {type: string}}
+    AreaId: {in: path, name: id, required: true, schema: {type: string}}
+    OrgRoleId: {in: path, name: id, required: true, schema: {type: string}}
   securitySchemes:
     bearerAuth:
       type: http
@@ -1759,3 +1945,150 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/SessionSummary"
+
+    AreaKind:
+      type: string
+      enum: [board, area]
+    AreaStatus:
+      type: string
+      enum: [active, developing, inactive]
+    MeetingFrequency:
+      type: string
+      enum: [weekly, biweekly, monthly, as_needed]
+    OrgRole:
+      type: object
+      required: [id, areaId, name, version, createdAt, updatedAt]
+      properties:
+        id: {type: string}
+        areaId: {type: string}
+        name: {type: string}
+        description: {type: ["string", "null"]}
+        isLead: {type: boolean, default: false}
+        order: {type: ["integer", "null"]}
+        holderIds: {type: array, items: {type: string}}
+        holders: {type: array, items: {$ref: '#/components/schemas/OrgRoleHolder'}}
+        vacant: {type: boolean, default: true}
+        version: {type: integer}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    OrgRolePublic:
+      type: object
+      required: [id, areaId, name]
+      properties:
+        id: {type: string}
+        areaId: {type: string}
+        name: {type: string}
+        isLead: {type: boolean, default: false}
+        order: {type: ["integer", "null"]}
+        holders: {type: array, items: {$ref: '#/components/schemas/OrgRoleHolder'}}
+    OrgRoleCreate:
+      type: object
+      required: [areaId, name]
+      properties:
+        areaId: {type: string}
+        name: {type: string}
+        description: {type: ["string", "null"]}
+        isLead: {type: boolean, default: false}
+        order: {type: ["integer", "null"]}
+        holderIds: {type: array, items: {type: string}}
+    OrgRolePatch:
+      type: object
+      required: [version]
+      description: RFC 7386 merge patch. Omit a field to keep it; null clears nullable fields.
+      properties:
+        version: {type: integer}
+        areaId: {type: ["string", "null"]}
+        name: {type: ["string", "null"]}
+        description: {type: ["string", "null"]}
+        isLead: {type: ["boolean", "null"]}
+        order: {type: ["integer", "null"]}
+    OrgRoleHoldersUpdate:
+      type: object
+      required: [holderIds, version]
+      properties:
+        holderIds: {type: array, items: {type: string}}
+        version: {type: integer}
+    Area:
+      type: object
+      required: [id, name, slug, kind, status, version, createdAt, updatedAt]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        slug: {type: string}
+        kind: {$ref: '#/components/schemas/AreaKind'}
+        description: {type: ["string", "null"]}
+        status: {$ref: '#/components/schemas/AreaStatus'}
+        order: {type: ["integer", "null"]}
+        color: {type: ["string", "null"]}
+        whatsappGroup: {type: ["string", "null"]}
+        meetingFrequency:
+          anyOf:
+            - $ref: "#/components/schemas/MeetingFrequency"
+            - type: "null"
+        notes: {type: ["string", "null"], description: Present only for board and admin.}
+        roles: {type: array, items: {$ref: '#/components/schemas/OrgRole'}}
+        version: {type: integer}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    AreaPublic:
+      type: object
+      required: [id, name, slug, kind]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        slug: {type: string}
+        kind: {$ref: '#/components/schemas/AreaKind'}
+        order: {type: ["integer", "null"]}
+        roles: {type: array, items: {$ref: '#/components/schemas/OrgRolePublic'}}
+    AreaCreate:
+      type: object
+      required: [name, slug]
+      properties:
+        name: {type: string}
+        slug: {type: string}
+        kind: {$ref: '#/components/schemas/AreaKind'}
+        description: {type: ["string", "null"]}
+        status: {$ref: '#/components/schemas/AreaStatus'}
+        order: {type: ["integer", "null"]}
+        color: {type: ["string", "null"]}
+        whatsappGroup: {type: ["string", "null"]}
+        meetingFrequency:
+          anyOf:
+            - $ref: "#/components/schemas/MeetingFrequency"
+            - type: "null"
+        notes: {type: ["string", "null"]}
+    AreaPatch:
+      type: object
+      required: [version]
+      description: RFC 7386 merge patch. Omit a field to keep it; null clears nullable fields.
+      properties:
+        version: {type: integer}
+        name: {type: ["string", "null"]}
+        slug: {type: ["string", "null"]}
+        kind:
+          anyOf:
+            - $ref: "#/components/schemas/AreaKind"
+            - type: "null"
+        description: {type: ["string", "null"]}
+        status:
+          anyOf:
+            - $ref: "#/components/schemas/AreaStatus"
+            - type: "null"
+        order: {type: ["integer", "null"]}
+        color: {type: ["string", "null"]}
+        whatsappGroup: {type: ["string", "null"]}
+        meetingFrequency:
+          anyOf:
+            - $ref: "#/components/schemas/MeetingFrequency"
+            - type: "null"
+        notes: {type: ["string", "null"]}
+    OrgChartResponse:
+      type: object
+      required: [areas]
+      properties:
+        areas: {type: array, items: {$ref: '#/components/schemas/Area'}}
+    PublicOrgChartResponse:
+      type: object
+      required: [areas]
+      properties:
+        areas: {type: array, items: {$ref: '#/components/schemas/AreaPublic'}}

@@ -1,0 +1,178 @@
+listAreas:
+SELECT *
+FROM areas
+ORDER BY CASE kind WHEN 'board' THEN 0 ELSE 1 END, sort_order, name COLLATE NOCASE, id;
+
+findArea:
+SELECT *
+FROM areas
+WHERE id = :id;
+
+areaBySlug:
+SELECT id
+FROM areas
+WHERE slug = :slug;
+
+boardAreaId:
+SELECT id
+FROM areas
+WHERE kind = 'board'
+LIMIT 1;
+
+roleCountForArea:
+SELECT count(*)
+FROM org_roles
+WHERE area_id = :areaId;
+
+insertArea:
+INSERT INTO areas(
+  id,
+  name,
+  slug,
+  kind,
+  description,
+  status,
+  whatsapp_group,
+  meeting_frequency,
+  sort_order,
+  color,
+  notes,
+  version,
+  created_at,
+  updated_at
+) VALUES (
+  :id,
+  :name,
+  :slug,
+  :kind,
+  :description,
+  :status,
+  :whatsappGroup,
+  :meetingFrequency,
+  :sortOrder,
+  :color,
+  :notes,
+  :version,
+  :createdAt,
+  :updatedAt
+);
+
+updateArea:
+UPDATE areas
+SET
+  name = :name,
+  slug = :slug,
+  kind = :kind,
+  description = :description,
+  status = :status,
+  whatsapp_group = :whatsappGroup,
+  meeting_frequency = :meetingFrequency,
+  sort_order = :sortOrder,
+  color = :color,
+  notes = :notes,
+  version = :newVersion,
+  updated_at = :updatedAt
+WHERE id = :id
+  AND version = :expectedVersion;
+
+deleteArea:
+DELETE FROM areas
+WHERE id = :id;
+
+listRoles:
+SELECT *
+FROM org_roles
+WHERE :areaId = '' OR area_id = :areaId
+ORDER BY sort_order, name COLLATE NOCASE, id;
+
+rolesForArea:
+SELECT *
+FROM org_roles
+WHERE area_id = :areaId
+ORDER BY sort_order, name COLLATE NOCASE, id;
+
+findRole:
+SELECT *
+FROM org_roles
+WHERE id = :id;
+
+roleByAreaAndName:
+SELECT id
+FROM org_roles
+WHERE area_id = :areaId
+  AND name = :name;
+
+insertRole:
+INSERT INTO org_roles(
+  id,
+  area_id,
+  name,
+  description,
+  is_lead,
+  sort_order,
+  version,
+  created_at,
+  updated_at
+) VALUES (
+  :id,
+  :areaId,
+  :name,
+  :description,
+  :isLead,
+  :sortOrder,
+  :version,
+  :createdAt,
+  :updatedAt
+);
+
+updateRole:
+UPDATE org_roles
+SET
+  area_id = :areaId,
+  name = :name,
+  description = :description,
+  is_lead = :isLead,
+  sort_order = :sortOrder,
+  version = :newVersion,
+  updated_at = :updatedAt
+WHERE id = :id
+  AND version = :expectedVersion;
+
+deleteRole:
+DELETE FROM org_roles
+WHERE id = :id;
+
+bumpRoleVersion:
+UPDATE org_roles
+SET version = :newVersion,
+    updated_at = :updatedAt
+WHERE id = :id
+  AND version = :expectedVersion;
+
+holdersForRole:
+SELECT
+  u.id AS id,
+  u.name AS name,
+  u.last_names AS last_names,
+  u.nickname AS nickname,
+  u.avatar_file_id AS avatar_file_id,
+  u.status AS status,
+  u.birth_date AS birth_date,
+  u.consent_public_profile AS consent_public_profile
+FROM org_role_holders h
+INNER JOIN users u ON u.id = h.user_id
+WHERE h.org_role_id = :roleId
+ORDER BY u.name COLLATE NOCASE, u.last_names COLLATE NOCASE, u.id;
+
+clearRoleHolders:
+DELETE FROM org_role_holders
+WHERE org_role_id = :roleId;
+
+addRoleHolder:
+INSERT INTO org_role_holders(org_role_id, user_id)
+VALUES (:roleId, :userId);
+
+userStatus:
+SELECT status
+FROM users
+WHERE id = :id;

@@ -38,6 +38,7 @@ import androidx.navigation.compose.rememberNavController
 import com.bitdesal.tabala.api.MeResponse
 import com.bitdesal.tabala.feature.calendar.CalendarScreen
 import com.bitdesal.tabala.feature.members.MembersScreen
+import com.bitdesal.tabala.feature.orgchart.OrgChartScreen
 import com.bitdesal.tabala.i18n.LocalLanguage
 import com.bitdesal.tabala.platform.GoogleSignInBridge
 import com.bitdesal.tabala.platform.WebHistoryController
@@ -300,6 +301,10 @@ private fun AuthenticatedShellHost(
                             CalendarScreen(latestMe, calendarEventId) { id ->
                                 navigateTo(if (id == null) ShellRoutes.CALENDAR else "${ShellRoutes.CALENDAR}/$id")
                             }
+                        }
+                    } else if (section == ShellSection.ORG_CHART) {
+                        if (ShellNavigationPolicy.canAccessRoute(section.route, latestMe.permissions)) {
+                            OrgChartScreen(latestMe)
                         }
                     } else {
                         PlaceholderScreen(

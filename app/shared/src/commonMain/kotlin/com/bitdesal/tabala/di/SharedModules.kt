@@ -7,6 +7,9 @@ import com.bitdesal.tabala.feature.calendar.DefaultCalendarRepository
 import com.bitdesal.tabala.feature.members.DefaultMembersRepository
 import com.bitdesal.tabala.feature.members.MembersRepository
 import com.bitdesal.tabala.feature.members.MembersViewModel
+import com.bitdesal.tabala.feature.orgchart.DefaultOrgChartRepository
+import com.bitdesal.tabala.feature.orgchart.OrgChartRepository
+import com.bitdesal.tabala.feature.orgchart.OrgChartViewModel
 import com.bitdesal.tabala.feature.profile.DefaultProfileRepository
 import com.bitdesal.tabala.feature.profile.ProfileRepository
 import com.bitdesal.tabala.feature.profile.ProfileViewModel
@@ -73,7 +76,9 @@ fun sharedModules(
         viewModel { SessionsViewModel(api = get()) }
         viewModel { ProfileViewModel(repository = get()) }
         single<MembersRepository> { DefaultMembersRepository(get()) }
+        single<OrgChartRepository> { DefaultOrgChartRepository(get()) }
         viewModel { params -> MembersViewModel(get(), params.get<Collection<String>>()) }
+        viewModel { params -> OrgChartViewModel(get(), params.get<Collection<String>>()) }
         viewModel { params ->
             val permissions = params.get<Collection<String>>()
             CalendarViewModel(
