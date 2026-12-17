@@ -125,6 +125,15 @@
         "T3": "done",
         "T4": "done"
       }
+    },
+    "spec-04-inventory": {
+      "note": "Board inventory: items, variants, atomic adjust and sell, protected images, and the /inventory screen.",
+      "tasks": {
+        "T1": "done",
+        "T2": "done",
+        "T3": "done",
+        "T4": "done"
+      }
     }
   }
 }

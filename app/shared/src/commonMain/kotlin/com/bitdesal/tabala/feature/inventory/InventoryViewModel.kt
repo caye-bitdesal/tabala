@@ -65,6 +65,7 @@ data class InventoryUiState(
     val filters: InventoryFilters = InventoryFilters(),
     val busy: Boolean = false,
     val error: InventoryError? = null,
+    val closeRequested: Boolean = false,
 ) {
     val visibleItems: List<InventoryItem> get() = items.filter(filters::matches)
 }
@@ -88,6 +89,10 @@ class InventoryViewModel(
 
     fun clearError() = mutable.update { it.copy(error = null) }
 
+    fun invalid() = mutable.update { it.copy(error = InventoryError.INVALID) }
+
+    fun consumeClose() = mutable.update { it.copy(closeRequested = false) }
+
     fun adjust(id: String, variant: String, delta: Int) {
         if (!state.value.canEdit || delta == 0) return
         runOperation {
@@ -106,6 +111,7 @@ class InventoryViewModel(
         runOperation {
             val updated = repository.sell(id, request)
             publish(updated, repository.summary())
+            mutable.update { it.copy(closeRequested = true) }
         }
     }
 
@@ -127,6 +133,7 @@ class InventoryViewModel(
         runOperation {
             repository.save(original, input)
             reload()
+            mutable.update { it.copy(closeRequested = true) }
         }
     }
 
