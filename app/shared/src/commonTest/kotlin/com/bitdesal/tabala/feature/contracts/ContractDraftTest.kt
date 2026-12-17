@@ -36,6 +36,23 @@ class ContractDraftTest {
     }
 
     @Test
+    fun `grouped euro amounts stay savable`() {
+        val spanish = ContractDraft(title = "Festa", amount = "1.500,00").toCreate(PreferredLocale.CA, null)
+        val english = ContractDraft(title = "Festa", amount = "1,500.00").toCreate(PreferredLocale.EN, null)
+        assertEquals(MoneyCents(150_000), spanish?.amount)
+        assertEquals(MoneyCents(150_000), english?.amount)
+        assertEquals(MoneyCents(1_050), parseMoney("10.50"))
+        assertEquals(MoneyCents(1_050), parseMoney("10,5"))
+    }
+
+    @Test
+    fun `a leading minus parses and validation still rejects a negative amount`() {
+        assertEquals(MoneyCents(-1_000), parseMoney("-10.00"))
+        assertEquals(MoneyCents(-1_500), parseMoney(moneyField(MoneyCents(-1_500))))
+        assertNull(ContractDraft(title = "Festa", amount = "-10.00").toCreate(PreferredLocale.CA, null))
+    }
+
+    @Test
     fun `grant contracts keep the grant body`() {
         val draft = ContractDraft(title = "Subvenció", type = ContractType.GRANT, grantBody = "Diputació")
         val created = draft.toCreate(PreferredLocale.CA, null)

@@ -584,13 +584,42 @@ private fun readInstant(raw: String, locale: PreferredLocale, original: Instant?
 private fun formatMadridDate(instant: Instant, locale: PreferredLocale): String =
     DateTimeFormat.formatInputDate(DateTimeFormat.toMadridLocalDateTime(instant).date, locale)
 
-private fun parseMoney(raw: String): MoneyCents? {
-    val text = raw.trim().removePrefix("€").removeSuffix("€").trim().replace(" ", "")
-    val normalized = if (',' in text && '.' !in text) text.replace(',', '.') else text.replace(",", "")
-    val match = Regex("""^(\d+)(?:\.(\d{1,2}))?$""").matchEntire(normalized) ?: return null
+internal fun parseMoney(raw: String): MoneyCents? {
+    val compact = raw.trim().removePrefix("€").removeSuffix("€").trim().replace(" ", "")
+    if (compact.isEmpty() || compact == "-" || compact == "+") return null
+    val negative = compact.startsWith("-")
+    val normalized = normalizeMoneyNumber(compact.removePrefix("-").removePrefix("+"))
+    val match = MONEY_PATTERN.matchEntire(normalized) ?: return null
     val euros = match.groupValues[1].toLong()
-    val cents = match.groupValues[2].padEnd(2, '0').ifEmpty { "0" }.toLong()
-    return MoneyCents(euros * 100 + cents)
+    val fraction = match.groupValues[2].padEnd(2, '0')
+    val cents = euros * 100 + fraction.toLong()
+    return MoneyCents(if (negative) -cents else cents)
+}
+
+private val MONEY_PATTERN = Regex("""^(\d+)(?:\.(\d{1,2}))?$""")
+
+private fun normalizeMoneyNumber(unsigned: String): String {
+    val lastDot = unsigned.lastIndexOf('.')
+    val lastComma = unsigned.lastIndexOf(',')
+    return when {
+        lastDot >= 0 && lastComma >= 0 -> if (lastComma > lastDot) {
+            unsigned.replace(".", "").replace(',', '.')
+        } else {
+            unsigned.replace(",", "")
+        }
+        lastComma >= 0 -> stripGroupingOrDecimal(unsigned, ',')
+        lastDot >= 0 -> stripGroupingOrDecimal(unsigned, '.')
+        else -> unsigned
+    }
+}
+
+private fun stripGroupingOrDecimal(text: String, separator: Char): String {
+    val parts = text.split(separator)
+    val grouped = parts.first().isNotEmpty() &&
+        parts.first().all(Char::isDigit) &&
+        parts.drop(1).all { it.length == 3 && it.all(Char::isDigit) }
+    if (grouped) return parts.joinToString("")
+    return if (separator == ',') text.replace(',', '.') else text
 }
 
 private fun String.blankToNull(): String? = trim().ifBlank { null }
