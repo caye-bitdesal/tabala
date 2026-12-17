@@ -3,6 +3,9 @@ package com.bitdesal.tabala.di
 import com.bitdesal.tabala.api.client.MuixerangaApi
 import com.bitdesal.tabala.api.Permission
 import com.bitdesal.tabala.feature.calendar.CalendarViewModel
+import com.bitdesal.tabala.feature.contracts.ContractsRepository
+import com.bitdesal.tabala.feature.contracts.ContractsViewModel
+import com.bitdesal.tabala.feature.contracts.DefaultContractsRepository
 import com.bitdesal.tabala.feature.calendar.DefaultCalendarRepository
 import com.bitdesal.tabala.feature.inventory.DefaultInventoryRepository
 import com.bitdesal.tabala.feature.inventory.InventoryRepository
@@ -81,9 +84,11 @@ fun sharedModules(
         single<MembersRepository> { DefaultMembersRepository(get()) }
         single<OrgChartRepository> { DefaultOrgChartRepository(get()) }
         single<InventoryRepository> { DefaultInventoryRepository(get(), get()) }
+        single<ContractsRepository> { DefaultContractsRepository(get()) }
         viewModel { params -> MembersViewModel(get(), params.get<Collection<String>>()) }
         viewModel { params -> OrgChartViewModel(get(), params.get<Collection<String>>()) }
         viewModel { params -> InventoryViewModel(get(), params.get<Collection<String>>()) }
+        viewModel { params -> ContractsViewModel(get(), params.get<Collection<String>>()) }
         viewModel { params ->
             val permissions = params.get<Collection<String>>()
             CalendarViewModel(

@@ -37,6 +37,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.bitdesal.tabala.api.MeResponse
 import com.bitdesal.tabala.feature.calendar.CalendarScreen
+import com.bitdesal.tabala.feature.contracts.ContractsScreen
 import com.bitdesal.tabala.feature.inventory.InventoryScreen
 import com.bitdesal.tabala.feature.members.MembersScreen
 import com.bitdesal.tabala.feature.orgchart.OrgChartScreen
@@ -226,6 +227,7 @@ private fun AuthenticatedShellHost(
     // Detail is a drawer over the same directory entry. Keep filters and scroll position on Back.
     var memberId by remember(startDestination) { mutableStateOf(ShellNavigationPolicy.memberId(startDestination)) }
     var calendarEventId by remember(startDestination) { mutableStateOf(ShellNavigationPolicy.eventId(startDestination)) }
+    var contractId by remember(startDestination) { mutableStateOf(ShellNavigationPolicy.contractId(startDestination)) }
 
     DisposableEffect(historyController, navController) {
         val dispose = historyController.addPopStateListener { poppedPath ->
@@ -236,6 +238,7 @@ private fun AuthenticatedShellHost(
                 onNavigateAuthenticated = { targetRoute ->
                     memberId = ShellNavigationPolicy.memberId(targetRoute)
                     calendarEventId = ShellNavigationPolicy.eventId(targetRoute)
+                    contractId = ShellNavigationPolicy.contractId(targetRoute)
                     val section = ShellNavigationPolicy.sectionPath(targetRoute)
                     if (navController.currentDestination?.route != section) {
                         navController.navigate(section) {
@@ -256,9 +259,12 @@ private fun AuthenticatedShellHost(
         val section = ShellNavigationPolicy.sectionPath(resolved)
         val nextMemberId = ShellNavigationPolicy.memberId(resolved)
         val nextEventId = ShellNavigationPolicy.eventId(resolved)
-        if (navController.currentDestination?.route != section || memberId != nextMemberId || calendarEventId != nextEventId) {
+        val nextContractId = ShellNavigationPolicy.contractId(resolved)
+        val detailChanged = memberId != nextMemberId || calendarEventId != nextEventId || contractId != nextContractId
+        if (navController.currentDestination?.route != section || detailChanged) {
             memberId = nextMemberId
             calendarEventId = nextEventId
+            contractId = nextContractId
             historyController.pushPath(resolved)
         }
         if (navController.currentDestination?.route != section) {
@@ -310,6 +316,22 @@ private fun AuthenticatedShellHost(
                     } else if (section == ShellSection.INVENTORY) {
                         if (ShellNavigationPolicy.canAccessRoute(section.route, latestMe.permissions)) {
                             InventoryScreen(latestMe)
+                        }
+                    } else if (section == ShellSection.CONTRACTS) {
+                        if (ShellNavigationPolicy.canAccessRoute(section.route, latestMe.permissions)) {
+                            ContractsScreen(
+                                me = latestMe,
+                                contractId = contractId,
+                                onOpenContract = { id ->
+                                    val route = if (id == null) {
+                                        ShellRoutes.CONTRACTS
+                                    } else {
+                                        "${ShellRoutes.CONTRACTS}/$id"
+                                    }
+                                    navigateTo(route)
+                                },
+                                onOpenEvent = { id -> navigateTo("${ShellRoutes.CALENDAR}/$id") },
+                            )
                         }
                     } else {
                         PlaceholderScreen(

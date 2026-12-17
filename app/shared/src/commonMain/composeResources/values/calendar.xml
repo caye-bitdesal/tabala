@@ -28,7 +28,6 @@
     <string name="calendar_edit">Edita l’esdeveniment</string>
     <string name="calendar_delete">Elimina l’esdeveniment</string>
     <string name="calendar_delete_confirm">Vols eliminar «%1$s»? Aquesta acció no es pot desfer.</string>
-    <string name="calendar_create">CREA</string>
     <string name="calendar_section_basic">Informació bàsica</string>
     <string name="calendar_section_datetime">Data i hora</string>
     <string name="calendar_start_date">Data d’inici</string>

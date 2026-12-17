@@ -78,7 +78,7 @@ internal fun NewEventModal(state: CalendarUiState, vm: CalendarViewModel) {
             val body = draft.toCreate(locale) ?: return@EventFormModal vm.invalid()
             vm.save(body)
         },
-        confirmLabel = stringResource(Res.string.calendar_create),
+        confirmLabel = stringResource(Res.string.action_create),
     )
 }
 

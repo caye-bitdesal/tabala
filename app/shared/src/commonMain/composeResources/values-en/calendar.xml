@@ -28,7 +28,6 @@
     <string name="calendar_edit">Edit event</string>
     <string name="calendar_delete">Delete event</string>
     <string name="calendar_delete_confirm">Delete “%1$s”? This cannot be undone.</string>
-    <string name="calendar_create">CREATE</string>
     <string name="calendar_section_basic">Basic information</string>
     <string name="calendar_section_datetime">Date and time</string>
     <string name="calendar_start_date">Start date</string>

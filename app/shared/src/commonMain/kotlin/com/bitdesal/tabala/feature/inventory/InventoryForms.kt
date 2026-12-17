@@ -38,12 +38,12 @@ import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.stringResource
 import tabala.app.shared.generated.resources.Res
 import tabala.app.shared.generated.resources.action_cancel
+import tabala.app.shared.generated.resources.action_create
 import tabala.app.shared.generated.resources.action_save
 import tabala.app.shared.generated.resources.inventory_add_variant
 import tabala.app.shared.generated.resources.inventory_category
 import tabala.app.shared.generated.resources.inventory_change_photo
 import tabala.app.shared.generated.resources.inventory_close
-import tabala.app.shared.generated.resources.inventory_create_confirm
 import tabala.app.shared.generated.resources.inventory_create_kicker
 import tabala.app.shared.generated.resources.inventory_edit_title
 import tabala.app.shared.generated.resources.inventory_for_sale
@@ -157,7 +157,7 @@ internal fun ItemFormModal(
             val body = draft.toCreate(original)
             if (body == null) onInvalid() else onSave(body)
         },
-        confirmLabel = stringResource(if (creating) Res.string.inventory_create_confirm else Res.string.action_save),
+        confirmLabel = stringResource(if (creating) Res.string.action_create else Res.string.action_save),
         cancelLabel = stringResource(Res.string.action_cancel),
         confirmEnabled = draft.name.isNotBlank(),
         isSubmitting = busy,

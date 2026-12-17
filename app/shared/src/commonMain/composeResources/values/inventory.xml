@@ -37,7 +37,6 @@
     <string name="inventory_category">Categories</string>
     <string name="inventory_quantities">Quantitats per talla</string>
     <string name="inventory_create_kicker">CREAR</string>
-    <string name="inventory_create_confirm">CREA</string>
     <string name="inventory_empty">No hi ha articles amb aquest filtre.</string>
     <string name="inventory_add_variant">Afig variant</string>
     <string name="inventory_min_stock">Estoc mínim</string>

@@ -37,7 +37,6 @@
     <string name="inventory_category">Categorías</string>
     <string name="inventory_quantities">Cantidades por talla</string>
     <string name="inventory_create_kicker">CREAR</string>
-    <string name="inventory_create_confirm">CREAR</string>
     <string name="inventory_empty">No hay artículos con este filtro.</string>
     <string name="inventory_add_variant">Añadir variante</string>
     <string name="inventory_min_stock">Stock mínimo</string>

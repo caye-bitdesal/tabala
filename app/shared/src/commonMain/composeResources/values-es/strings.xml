@@ -47,6 +47,7 @@
 
     <string name="action_cancel">Cancelar</string>
     <string name="action_save">GUARDAR</string>
+    <string name="action_create">CREAR</string>
     <string name="action_retry">Reintentar</string>
     <string name="action_reload">Recargar</string>
     <string name="action_close">Cerrar</string>
