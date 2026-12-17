@@ -17,9 +17,11 @@ import com.bitdesal.tabala.model.OrgRolePatch
 import com.bitdesal.tabala.model.UserBoard
 import com.bitdesal.tabala.model.enums.AreaKind
 import com.bitdesal.tabala.model.enums.AreaStatus
+import com.bitdesal.tabala.model.enums.MemberStatus
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -31,6 +33,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -91,6 +95,32 @@ class OrgChartViewModelTest {
         assertEquals(null, member.state.value.editingRole)
     }
 
+    @Test
+    fun `a later candidate search wins over an in-flight query`() = runTest(dispatcher) {
+        val repo = FakeOrgChartRepository(sampleChart())
+        repo.members = { query: String ->
+            delay(if (query == "ton") 1.seconds else 10.milliseconds)
+            listOf(
+                UserBoard(
+                    id = query,
+                    name = query,
+                    status = MemberStatus.ACTIVE,
+                    version = 1,
+                    createdAt = now,
+                    updatedAt = now,
+                ),
+            )
+        }
+        val vm = OrgChartViewModel(repo, setOf(Permission.USERS_WRITE))
+        advanceUntilIdle()
+
+        vm.searchCandidates("ton")
+        vm.searchCandidates("toni")
+        advanceUntilIdle()
+
+        assertEquals(listOf("toni"), vm.state.value.candidates.map { it.id })
+    }
+
     private fun holder() = OrgRoleHolder(id = "u1", name = "Toni", nickname = "Toni")
 
     private fun role(id: String, name: String, holders: List<OrgRoleHolder> = emptyList()) = OrgRole(
@@ -137,6 +167,7 @@ class OrgChartViewModelTest {
 
     private class FakeOrgChartRepository(private val chart: OrgChartResponse) : OrgChartRepository {
         var failWithConflict: Boolean = false
+        var members: suspend (String) -> List<UserBoard> = { emptyList() }
 
         override suspend fun load(): OrgChartResponse = chart
         override suspend fun createArea(input: AreaCreate): Area = error("unused")
@@ -155,6 +186,6 @@ class OrgChartViewModelTest {
             error("unused")
         }
 
-        override suspend fun activeMembers(query: String): List<UserBoard> = emptyList()
+        override suspend fun activeMembers(query: String): List<UserBoard> = members(query)
     }
 }

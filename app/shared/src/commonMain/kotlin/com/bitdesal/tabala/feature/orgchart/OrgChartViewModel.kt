@@ -17,6 +17,7 @@ import com.bitdesal.tabala.model.OrgRolePatch
 import com.bitdesal.tabala.model.UserBoard
 import com.bitdesal.tabala.model.enums.AreaKind
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -49,6 +50,7 @@ class OrgChartViewModel(
 ) : ViewModel() {
     private val mutable = MutableStateFlow(OrgChartUiState(canWrite = Permission.USERS_WRITE in permissions))
     val state = mutable.asStateFlow()
+    private var candidateSearch: Job? = null
 
     init {
         refresh()
@@ -87,13 +89,15 @@ class OrgChartViewModel(
 
     fun editRole(role: OrgRole?) {
         if (role != null && !mutable.value.canWrite) return
+        if (role == null) candidateSearch?.cancel()
         mutable.update { it.copy(editingRole = role, candidates = if (role == null) emptyList() else it.candidates, error = null) }
         if (role != null && mutable.value.canWrite) searchCandidates("")
     }
 
     fun searchCandidates(query: String) {
         if (!mutable.value.canWrite) return
-        viewModelScope.launch {
+        candidateSearch?.cancel()
+        candidateSearch = viewModelScope.launch {
             try {
                 val people = repository.activeMembers(query)
                 mutable.update { it.copy(candidates = people) }
