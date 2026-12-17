@@ -29,6 +29,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 
@@ -72,6 +73,22 @@ class OrgChartViewModelTest {
         advanceUntilIdle()
         assertTrue(vm.state.value.conflict)
         assertEquals(OrgChartError.CONFLICT, vm.state.value.error)
+    }
+
+    @Test
+    fun `write controls stay hidden without board permission`() = runTest(dispatcher) {
+        val member = OrgChartViewModel(FakeOrgChartRepository(sampleChart()), setOf(Permission.ORG_CHART_READ))
+        advanceUntilIdle()
+        assertFalse(member.state.value.canWrite)
+
+        member.showManageAreas(true)
+        member.showCreateArea(true)
+        member.editArea(sampleChart().areas.first())
+        member.editRole(sampleChart().areas.first().roles.first())
+        assertFalse(member.state.value.managingAreas)
+        assertFalse(member.state.value.creatingArea)
+        assertEquals(null, member.state.value.editingArea)
+        assertEquals(null, member.state.value.editingRole)
     }
 
     private fun holder() = OrgRoleHolder(id = "u1", name = "Toni", nickname = "Toni")

@@ -3,6 +3,7 @@ package com.bitdesal.tabala.feature.orgchart
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.bitdesal.tabala.api.ErrorCodes
+import com.bitdesal.tabala.api.PatchField
 import com.bitdesal.tabala.api.Permission
 import com.bitdesal.tabala.api.client.ApiClientException
 import com.bitdesal.tabala.model.Area
@@ -14,6 +15,7 @@ import com.bitdesal.tabala.model.OrgRoleCreate
 import com.bitdesal.tabala.model.OrgRoleHoldersUpdate
 import com.bitdesal.tabala.model.OrgRolePatch
 import com.bitdesal.tabala.model.UserBoard
+import com.bitdesal.tabala.model.enums.AreaKind
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -70,14 +72,21 @@ class OrgChartViewModel(
     fun showManageAreas(open: Boolean) = mutable.update { it.copy(managingAreas = open && it.canWrite, error = null) }
 
     fun editArea(area: Area?) = mutable.update {
-        it.copy(editingArea = area, creatingArea = false, error = null)
+        if (area != null && !it.canWrite) it
+        else it.copy(editingArea = area, creatingArea = false, error = null)
     }
 
     fun showCreateArea(open: Boolean) = mutable.update {
-        it.copy(creatingArea = open && it.canWrite, editingArea = null, error = null)
+        it.copy(
+            creatingArea = open && it.canWrite,
+            editingArea = null,
+            managingAreas = if (open) false else it.managingAreas,
+            error = null,
+        )
     }
 
     fun editRole(role: OrgRole?) {
+        if (role != null && !mutable.value.canWrite) return
         mutable.update { it.copy(editingRole = role, candidates = if (role == null) emptyList() else it.candidates, error = null) }
         if (role != null && mutable.value.canWrite) searchCandidates("")
     }
@@ -106,6 +115,56 @@ class OrgChartViewModel(
     fun replaceHolders(roleId: String, holderIds: List<String>) {
         val version = role(roleId)?.version ?: return
         mutate { repository.replaceHolders(roleId, OrgRoleHoldersUpdate(holderIds.distinct(), version)) }
+    }
+
+    fun saveRole(
+        role: OrgRole,
+        name: String,
+        description: String?,
+        isLead: Boolean,
+        holderIds: List<String>,
+    ) = mutate {
+        val descriptionPatch = when {
+            description == role.description -> PatchField.Absent
+            description == null -> PatchField.Null
+            else -> PatchField.Value(description)
+        }
+        val changed = name != role.name || descriptionPatch != PatchField.Absent || isLead != role.isLead
+        val current = if (changed) {
+            repository.patchRole(
+                role.id,
+                OrgRolePatch(
+                    version = role.version,
+                    name = if (name != role.name) PatchField.Value(name) else PatchField.Absent,
+                    description = descriptionPatch,
+                    isLead = if (isLead != role.isLead) PatchField.Value(isLead) else PatchField.Absent,
+                ),
+            )
+        } else {
+            role
+        }
+        repository.replaceHolders(current.id, OrgRoleHoldersUpdate(holderIds.distinct(), current.version))
+    }
+
+    fun moveArea(id: String, delta: Int) {
+        val areas = mutable.value.chart?.areas?.filter { it.kind != AreaKind.BOARD }.orEmpty()
+        val index = areas.indexOfFirst { it.id == id }
+        val target = index + delta
+        if (index < 0 || target !in areas.indices) return
+        val current = areas[index]
+        val other = areas[target]
+        mutate {
+            val left = current.order ?: index
+            val right = other.order ?: target
+            val firstOrder = if (left == right) target else right
+            val secondOrder = if (left == right) index else left
+            repository.patchArea(current.id, AreaPatch(version = current.version, order = PatchField.Value(firstOrder)))
+            val latestOther = repository.load().areas.first { it.id == other.id }
+            repository.patchArea(
+                latestOther.id,
+                AreaPatch(version = latestOther.version, order = PatchField.Value(secondOrder)),
+            )
+        }
     }
 
     private fun refresh() {
