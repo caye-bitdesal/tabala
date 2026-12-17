@@ -42,7 +42,7 @@ data class InventoryFilters(
             InventoryKpi.LOW_STOCK -> item.lowStock
             InventoryKpi.UNCOUNTED -> item.lastCountedAt == null
         }
-        if (!kpiMatches || category != null && item.category != category || status != null && item.stockStatus() != status) {
+        if (!kpiMatches || (category != null && item.category != category) || (status != null && item.stockStatus() != status)) {
             return false
         }
         val query = search.trim()
