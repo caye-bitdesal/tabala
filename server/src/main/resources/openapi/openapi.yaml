@@ -32,6 +32,8 @@ tags:
     description: Organigrama areas, roles, holders, and the public RGPD-filtered chart.
   - name: Inventory
     description: Colla inventory, variant stock, sales, and protected item images (board and admin).
+  - name: Contracts
+    description: Performance contracts, Diputació catalog tracking, and linked calendar events (board and admin).
 
 paths:
   /api/health:
@@ -1129,6 +1131,158 @@ paths:
               schema: {$ref: '#/components/schemas/OrgRole'}
         '409': {description: Version conflict}
         '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/contracts:
+    get:
+      tags: [Contracts]
+      summary: List contracts (board or admin)
+      security: [{bearerAuth: []}]
+      parameters:
+        - {in: query, name: page, schema: {type: integer, minimum: 1, default: 1}}
+        - {in: query, name: perPage, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+        - {in: query, name: type, schema: {$ref: '#/components/schemas/ContractType'}}
+        - {in: query, name: status, schema: {type: string}, description: Comma-separated ContractStatus values}
+        - {in: query, name: ownerId, schema: {type: string}}
+        - {in: query, name: overdue, schema: {type: boolean}}
+        - {in: query, name: archived, schema: {type: boolean, default: false}}
+        - {in: query, name: year, schema: {type: integer}}
+        - {in: query, name: q, schema: {type: string}}
+        - {in: query, name: sort, schema: {type: string, default: -updatedAt, pattern: '^-?(updatedAt|performanceDate|nextActionAt|amount|title)$'}}
+      responses:
+        '200':
+          description: Paginated contracts
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PagedResponse'
+                  - type: object
+                    properties:
+                      items: {type: array, items: {$ref: '#/components/schemas/Contract'}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [Contracts]
+      summary: Create a contract (board or admin)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ContractCreate'}
+      responses:
+        '201':
+          description: Created
+          headers: {Location: {schema: {type: string}}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Contract'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/contracts/summary:
+    get:
+      tags: [Contracts]
+      summary: Contract KPI summary for a Madrid calendar year
+      security: [{bearerAuth: []}]
+      parameters:
+        - {in: query, name: year, schema: {type: integer}, description: Defaults to the current year in Europe/Madrid}
+      responses:
+        '200':
+          description: Summary
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContractSummary'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/v1/contracts/{id}:
+    parameters: [{$ref: '#/components/parameters/ContractId'}]
+    get:
+      tags: [Contracts]
+      summary: Get a contract (board or admin)
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Contract
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Contract'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      tags: [Contracts]
+      summary: Merge-patch a contract (board or admin)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ContractPatch'}
+      responses:
+        '200':
+          description: Updated contract
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Contract'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: Version conflict}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+    delete:
+      tags: [Contracts]
+      summary: Archive a contract, or hard-delete it when hard=true (admin)
+      security: [{bearerAuth: []}]
+      parameters:
+        - {in: query, name: hard, schema: {type: boolean, default: false}}
+      responses:
+        '204': {description: Archived or deleted}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/contracts/{id}/advance:
+    parameters: [{$ref: '#/components/parameters/ContractId'}]
+    post:
+      tags: [Contracts]
+      summary: Advance a contract to the next normal status
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AdvanceContractRequest'}
+      responses:
+        '200':
+          description: Updated contract
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Contract'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: Version conflict}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/contracts/{id}/create-event:
+    parameters: [{$ref: '#/components/parameters/ContractId'}]
+    post:
+      tags: [Contracts]
+      summary: Create the linked calendar event
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateEventFromContractRequest'}
+      responses:
+        '200':
+          description: Contract and created event
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CreateEventFromContractResponse'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: Contract already has an event}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
   /api/v1/inventory-items:
     get:
       tags: [Inventory]
@@ -1308,6 +1462,7 @@ components:
     MemberId: {in: path, name: id, required: true, schema: {type: string}}
     EventId: {in: path, name: id, required: true, schema: {type: string}}
     InventoryItemId: {in: path, name: id, required: true, schema: {type: string}}
+    ContractId: {in: path, name: id, required: true, schema: {type: string}}
     AreaId: {in: path, name: id, required: true, schema: {type: string}}
     OrgRoleId: {in: path, name: id, required: true, schema: {type: string}}
   securitySchemes:
@@ -2373,3 +2528,143 @@ components:
         merchSaleValue: {$ref: '#/components/schemas/Money'}
         lowStockCount: {type: integer, minimum: 0}
         uncountedCount: {type: integer, minimum: 0}
+    ContractType:
+      type: string
+      enum: [dipu_catalog, grant, direct, exchange, neighbourhood_party, other]
+    ContractStatus:
+      type: string
+      enum: [to_contact, contacted, proposal_sent, negotiating, confirmed, done, invoiced, paid, discarded]
+    PaymentMethod:
+      type: string
+      enum: [transfer, cash, bizum, other]
+    ContractClient:
+      type: object
+      properties:
+        name: {type: ["string", "null"]}
+        taxId: {type: ["string", "null"]}
+        municipality: {type: ["string", "null"]}
+        address: {type: ["string", "null"]}
+    ContractContact:
+      type: object
+      properties:
+        name: {type: ["string", "null"]}
+        position: {type: ["string", "null"]}
+        phone: {type: ["string", "null"]}
+        email: {type: ["string", "null"]}
+        verifiedAt: {type: ["string", "null"], format: date}
+    ContractGrant:
+      type: object
+      properties:
+        body: {type: ["string", "null"]}
+        call: {type: ["string", "null"]}
+        applicationDeadline: {type: ["string", "null"], format: date}
+        justificationDeadline: {type: ["string", "null"], format: date}
+        requestedAmount: {$ref: '#/components/schemas/Money'}
+        grantedAmount: {$ref: '#/components/schemas/Money'}
+    ContractBilling:
+      type: object
+      properties:
+        invoiceNumber: {type: ["string", "null"]}
+        invoicedAt: {type: ["string", "null"], format: date}
+        paidAt: {type: ["string", "null"], format: date}
+        paymentMethod:
+          anyOf:
+            - $ref: '#/components/schemas/PaymentMethod'
+            - type: "null"
+    ContractCreate:
+      type: object
+      required: [title, type]
+      properties:
+        title: {type: string, maxLength: 200}
+        type: {$ref: '#/components/schemas/ContractType'}
+        status: {$ref: '#/components/schemas/ContractStatus'}
+        client: {$ref: '#/components/schemas/ContractClient'}
+        contact: {$ref: '#/components/schemas/ContractContact'}
+        amount: {$ref: '#/components/schemas/Money'}
+        vatIncluded: {type: boolean, default: false}
+        performanceDate: {type: ["string", "null"], format: date-time}
+        nextAction: {type: ["string", "null"], maxLength: 200}
+        nextActionAt: {type: ["string", "null"], format: date}
+        ownerId: {type: ["string", "null"]}
+        grant: {$ref: '#/components/schemas/ContractGrant'}
+        billing: {$ref: '#/components/schemas/ContractBilling'}
+        discardReason: {type: ["string", "null"]}
+        notes: {type: ["string", "null"]}
+    ContractPatch:
+      type: object
+      required: [version]
+      description: RFC 7386 merge patch. Omit a field to keep it; null clears nullable fields.
+      properties:
+        version: {type: integer, minimum: 1}
+        title: {type: ["string", "null"]}
+        type: {$ref: '#/components/schemas/ContractType'}
+        status: {$ref: '#/components/schemas/ContractStatus'}
+        client: {$ref: '#/components/schemas/ContractClient'}
+        contact: {$ref: '#/components/schemas/ContractContact'}
+        amount: {$ref: '#/components/schemas/Money'}
+        vatIncluded: {type: ["boolean", "null"]}
+        performanceDate: {type: ["string", "null"], format: date-time}
+        nextAction: {type: ["string", "null"]}
+        nextActionAt: {type: ["string", "null"], format: date}
+        ownerId: {type: ["string", "null"]}
+        grant: {$ref: '#/components/schemas/ContractGrant'}
+        billing: {$ref: '#/components/schemas/ContractBilling'}
+        discardReason: {type: ["string", "null"]}
+        notes: {type: ["string", "null"]}
+        archived: {type: ["boolean", "null"]}
+    Contract:
+      allOf:
+        - $ref: '#/components/schemas/ContractCreate'
+        - type: object
+          required: [id, status, vatIncluded, archived, overdue, version, createdAt, updatedAt]
+          properties:
+            id: {type: string}
+            eventId: {type: ["string", "null"]}
+            archived: {type: boolean}
+            overdue: {type: boolean}
+            version: {type: integer, minimum: 1}
+            createdAt: {type: string, format: date-time}
+            updatedAt: {type: string, format: date-time}
+    AdvanceContractRequest:
+      type: object
+      required: [version]
+      properties:
+        version: {type: integer, minimum: 1}
+    CreateEventFromContractRequest:
+      type: object
+      properties:
+        date: {type: ["string", "null"], format: date-time}
+        endDate: {type: ["string", "null"], format: date-time}
+        allDay: {type: ["boolean", "null"]}
+    CreateEventFromContractResponse:
+      type: object
+      required: [contract, event]
+      properties:
+        contract: {$ref: '#/components/schemas/Contract'}
+        event: {$ref: '#/components/schemas/Event'}
+    DipuCatalogSummary:
+      type: object
+      required: [confirmed, limit, total]
+      properties:
+        confirmed: {type: integer, minimum: 0}
+        limit: {type: integer, minimum: 0}
+        total: {type: integer, minimum: 0}
+    ContractStatusSummary:
+      type: object
+      required: [count, amount]
+      properties:
+        count: {type: integer, minimum: 0}
+        amount: {$ref: '#/components/schemas/Money'}
+    ContractSummary:
+      type: object
+      required: [confirmedIncome, openCount, openAmount, pendingPaymentAmount, overdueCount, dipuCatalog, byStatus]
+      properties:
+        confirmedIncome: {$ref: '#/components/schemas/Money'}
+        openCount: {type: integer, minimum: 0}
+        openAmount: {$ref: '#/components/schemas/Money'}
+        pendingPaymentAmount: {$ref: '#/components/schemas/Money'}
+        overdueCount: {type: integer, minimum: 0}
+        dipuCatalog: {$ref: '#/components/schemas/DipuCatalogSummary'}
+        byStatus:
+          type: object
+          additionalProperties: {$ref: '#/components/schemas/ContractStatusSummary'}

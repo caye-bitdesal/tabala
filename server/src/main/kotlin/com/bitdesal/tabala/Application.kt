@@ -25,10 +25,12 @@ import com.bitdesal.tabala.http.installRateLimit
 import com.bitdesal.tabala.http.withRateLimit
 import com.bitdesal.tabala.mapping.UserSelfMapper
 import com.bitdesal.tabala.me.MeExportService
+import com.bitdesal.tabala.contracts.ContractService
 import com.bitdesal.tabala.events.EventService
 import com.bitdesal.tabala.inventory.InventoryService
 import com.bitdesal.tabala.orgchart.OrgChartService
 import com.bitdesal.tabala.routes.registerAuthRoutes
+import com.bitdesal.tabala.routes.registerContractRoutes
 import com.bitdesal.tabala.routes.registerEventRoutes
 import com.bitdesal.tabala.routes.registerInventoryRoutes
 import com.bitdesal.tabala.routes.registerOrgChartRoutes
@@ -103,6 +105,7 @@ fun Application.module(
     val eventService by inject<EventService>()
     val orgChartService by inject<OrgChartService>()
     val inventoryService by inject<InventoryService>()
+    val contractService by inject<ContractService>()
 
     runBlocking {
         bootstrapAdmin.runIfNeeded(config.bootstrapAdminEmail)
@@ -164,6 +167,7 @@ fun Application.module(
                 registerEventRoutes(eventService, tokenBucketStore, config.rateLimitingEnabled)
                 registerOrgChartRoutes(orgChartService)
                 registerInventoryRoutes(inventoryService, tokenBucketStore, config.rateLimitingEnabled)
+                registerContractRoutes(contractService)
                 registerMeRoutes(
                     databaseAccess = databaseAccess,
                     userSelfMapper = userSelfMapper,
