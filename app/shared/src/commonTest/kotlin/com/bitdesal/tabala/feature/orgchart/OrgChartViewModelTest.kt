@@ -61,12 +61,12 @@ class OrgChartViewModelTest {
         assertEquals(1, summary.peopleWithRolesCount)
 
         vm.setPersonQuery("toni")
-        assertEquals("Toni ocupa: Presidència; Tresoreria", vm.state.value.personSummary)
+        assertEquals(OrgChartPersonMatch("Toni", listOf("Presidència", "Tresoreria")), vm.state.value.personMatch)
         assertEquals(setOf("presidencia", "tresoreria"), vm.state.value.highlightedRoleIds)
 
         vm.setVacantOnly(true)
         assertEquals(listOf("Secretaria"), vm.state.value.visibleAreas.flatMap { it.roles }.map { it.name })
-        assertEquals("Toni ocupa: Presidència; Tresoreria", vm.state.value.personSummary)
+        assertEquals(OrgChartPersonMatch("Toni", listOf("Presidència", "Tresoreria")), vm.state.value.personMatch)
 
         repo.failWithConflict = true
         vm.replaceHolders("presidencia", listOf("u1"))

@@ -6,6 +6,7 @@
     <string name="org_chart_kpi_vacant">Vacancies</string>
     <string name="org_chart_kpi_people">People with a role</string>
     <string name="org_chart_filter_person">Filter by person</string>
+    <string name="org_chart_person_summary">%1$s holds: %2$s</string>
     <string name="org_chart_vacant_only">Vacancies only</string>
     <string name="org_chart_assembly">Members' assembly</string>
     <string name="org_chart_vacant">Vacant</string>

@@ -30,7 +30,7 @@ data class OrgChartUiState(
     val summary: OrgChartSummary = OrgChartSummary(),
     val visibleAreas: List<Area> = emptyList(),
     val personQuery: String = "",
-    val personSummary: String? = null,
+    val personMatch: OrgChartPersonMatch? = null,
     val highlightedRoleIds: Set<String> = emptySet(),
     val vacantOnly: Boolean = false,
     val managingAreas: Boolean = false,
@@ -231,7 +231,7 @@ class OrgChartViewModel(
                 summary = projection.summary,
                 visibleAreas = projection.visibleAreas,
                 highlightedRoleIds = projection.highlightedRoleIds,
-                personSummary = projection.personSummary,
+                personMatch = projection.personMatch,
             )
         }
     }

@@ -6,6 +6,7 @@
     <string name="org_chart_kpi_vacant">Vacants</string>
     <string name="org_chart_kpi_people">Persones amb càrrec</string>
     <string name="org_chart_filter_person">Filtra per persona</string>
+    <string name="org_chart_person_summary">%1$s ocupa: %2$s</string>
     <string name="org_chart_vacant_only">Només vacants</string>
     <string name="org_chart_assembly">Assemblea de socis</string>
     <string name="org_chart_vacant">Vacant</string>

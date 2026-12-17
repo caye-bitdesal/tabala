@@ -12,11 +12,16 @@ data class OrgChartSummary(
     val peopleWithRolesCount: Int = 0,
 )
 
+data class OrgChartPersonMatch(
+    val name: String,
+    val roleNames: List<String>,
+)
+
 data class OrgChartProjection(
     val summary: OrgChartSummary = OrgChartSummary(),
     val visibleAreas: List<Area> = emptyList(),
     val highlightedRoleIds: Set<String> = emptySet(),
-    val personSummary: String? = null,
+    val personMatch: OrgChartPersonMatch? = null,
 )
 
 fun projectOrgChart(
@@ -43,11 +48,11 @@ fun projectOrgChart(
         summary = summary,
         visibleAreas = visible,
         highlightedRoleIds = person?.roleIds.orEmpty(),
-        personSummary = person?.summary,
+        personMatch = person?.let { OrgChartPersonMatch(it.name, it.roleNames) },
     )
 }
 
-private data class PersonMatch(val roleIds: Set<String>, val summary: String)
+private data class PersonMatch(val roleIds: Set<String>, val name: String, val roleNames: List<String>)
 
 private fun matchPerson(roles: List<OrgRole>, query: String): PersonMatch? {
     val needle = query.trim()
@@ -65,7 +70,8 @@ private fun matchPerson(roles: List<OrgRole>, query: String): PersonMatch? {
     val held = rolesByHolder.getValue(person.id)
     return PersonMatch(
         roleIds = held.map { it.id }.toSet(),
-        summary = "${person.name} ocupa: ${held.joinToString("; ") { it.name }}",
+        name = person.name,
+        roleNames = held.map { it.name },
     )
 }
 

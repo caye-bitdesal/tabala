@@ -89,7 +89,12 @@ fun OrgChartScreen(me: MeResponse) {
                         isCompact = compact,
                     )
                     FilterRow(state, vm::setPersonQuery, vm::setVacantOnly, compact)
-                    state.personSummary?.let { summary ->
+                    state.personMatch?.let { person ->
+                        val summary = stringResource(
+                            Res.string.org_chart_person_summary,
+                            person.name,
+                            person.roleNames.joinToString("; "),
+                        )
                         Surface(color = TabalaColors.CreamHighlight, shape = RoundedCornerShape(4.dp), modifier = Modifier.fillMaxWidth()) {
                             Text(summary, Modifier.padding(12.dp), color = TabalaColors.Navy, fontWeight = FontWeight.Medium)
                         }
