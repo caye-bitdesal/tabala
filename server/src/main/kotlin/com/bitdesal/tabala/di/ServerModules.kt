@@ -15,7 +15,9 @@ import com.bitdesal.tabala.files.ImagePipeline
 import com.bitdesal.tabala.http.TokenBucketStore
 import com.bitdesal.tabala.events.EventService
 import com.bitdesal.tabala.mapping.EventMapper
+import com.bitdesal.tabala.mapping.OrgChartMapper
 import com.bitdesal.tabala.mapping.UserMapper
+import com.bitdesal.tabala.orgchart.OrgChartService
 import com.bitdesal.tabala.mapping.UserSelfMapper
 import com.bitdesal.tabala.users.AccountAdminService
 import com.bitdesal.tabala.users.UserService
@@ -69,6 +71,8 @@ fun serverModules(
     single<UserSelfLoader> { get<UserSelfMapper>() }
     single { EventMapper(config.publicBaseUrl) }
     single { EventService(get(), get(), get(), get()) }
+    single { OrgChartMapper(config.publicBaseUrl) }
+    single { OrgChartService(get(), get(), get()) }
     single { UserMapper(get(), config.publicBaseUrl) }
     single { UserService(get(), get(), get(), get(), get()) }
     single { AccountAdminService(get(), get(), get(), get(), get()) }
