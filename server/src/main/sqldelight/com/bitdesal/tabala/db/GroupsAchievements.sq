@@ -1,0 +1,142 @@
+listGroupIds:
+SELECT id
+FROM groups
+ORDER BY is_own DESC, name COLLATE NOCASE, id;
+
+findGroupById:
+SELECT *
+FROM groups
+WHERE id = :id;
+
+publishedEventIds:
+SELECT e.id
+FROM events e
+JOIN event_groups eg ON eg.event_id = e.id
+WHERE eg.group_id = :groupId
+  AND e.published = 1
+ORDER BY e.date, e.id;
+
+achievementIdsForGroup:
+SELECT id
+FROM achievements
+WHERE group_id = :groupId
+ORDER BY year DESC, title COLLATE NOCASE, id;
+
+publicMemberIds:
+SELECT id
+FROM users
+WHERE status = 'active'
+  AND consent_public_profile = 1
+  AND (birth_date IS NULL OR birth_date <= :cutoff)
+ORDER BY name COLLATE NOCASE, last_names COLLATE NOCASE, id;
+
+achievementLogoIdsForGroup:
+SELECT logo_file_id
+FROM achievements
+WHERE group_id = :groupId
+  AND logo_file_id IS NOT NULL;
+
+insertGroup:
+INSERT INTO groups (
+    id, name, subtitle, contact, foundation, history,
+    location_latitude, location_longitude,
+    faixa, shirt, trousers, is_own, website,
+    social_instagram, social_facebook, social_x, social_youtube,
+    version, created_at, updated_at
+) VALUES (
+    :id, :name, :subtitle, :contact, :foundation, :history,
+    :latitude, :longitude,
+    :faixa, :shirt, :trousers, :isOwn, :website,
+    :instagram, :facebook, :socialX, :youtube,
+    :version, :createdAt, :updatedAt
+);
+
+updateGroup:
+UPDATE groups SET
+    name = :name,
+    subtitle = :subtitle,
+    contact = :contact,
+    foundation = :foundation,
+    history = :history,
+    location_latitude = :latitude,
+    location_longitude = :longitude,
+    faixa = :faixa,
+    shirt = :shirt,
+    trousers = :trousers,
+    is_own = :isOwn,
+    website = :website,
+    social_instagram = :instagram,
+    social_facebook = :facebook,
+    social_x = :socialX,
+    social_youtube = :youtube,
+    version = :newVersion,
+    updated_at = :updatedAt
+WHERE id = :id
+  AND version = :expectedVersion
+RETURNING id;
+
+deleteGroup:
+DELETE FROM groups
+WHERE id = :id;
+
+updateGroupLogo:
+UPDATE groups
+SET logo_file_id = :logoFileId,
+    version = version + 1,
+    updated_at = :updatedAt
+WHERE id = :id;
+
+updateGroupImage:
+UPDATE groups
+SET image_file_id = :imageFileId,
+    version = version + 1,
+    updated_at = :updatedAt
+WHERE id = :id;
+
+listAchievementIds:
+SELECT id
+FROM achievements
+WHERE (:groupId = '' OR group_id = :groupId)
+  AND (:year = -1 OR year = :year)
+ORDER BY CASE WHEN :ordering = 'year' THEN year END,
+         CASE WHEN :ordering = '-year' THEN year END DESC,
+         CASE WHEN :ordering = 'title' THEN title END COLLATE NOCASE,
+         CASE WHEN :ordering = '-title' THEN title END COLLATE NOCASE DESC,
+         title COLLATE NOCASE,
+         id;
+
+findAchievementById:
+SELECT *
+FROM achievements
+WHERE id = :id;
+
+insertAchievement:
+INSERT INTO achievements (
+    id, title, subtitle, year, group_id, event_id, version, created_at, updated_at
+) VALUES (
+    :id, :title, :subtitle, :year, :groupId, :eventId, :version, :createdAt, :updatedAt
+);
+
+updateAchievement:
+UPDATE achievements SET
+    title = :title,
+    subtitle = :subtitle,
+    year = :year,
+    group_id = :groupId,
+    event_id = :eventId,
+    version = :newVersion,
+    updated_at = :updatedAt
+WHERE id = :id
+  AND version = :expectedVersion
+RETURNING id;
+
+deleteAchievement:
+DELETE FROM achievements
+WHERE id = :id;
+
+updateAchievementLogo:
+UPDATE achievements
+SET logo_file_id = :logoFileId,
+    version = version + 1,
+    updated_at = :updatedAt
+WHERE id = :id;
