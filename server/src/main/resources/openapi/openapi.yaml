@@ -34,6 +34,10 @@ tags:
     description: Colla inventory, variant stock, sales, and protected item images (board and admin).
   - name: Contracts
     description: Performance contracts, Diputació catalog tracking, and linked calendar events (board and admin).
+  - name: Groups
+    description: Own colla and guest groups, clothing colors, logos, and the public group feed.
+  - name: Achievements
+    description: Colla achievements, logos, and the public achievement feed.
 
 paths:
   /api/health:
@@ -1457,12 +1461,339 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
 
+  /api/v1/public/groups:
+    get:
+      tags: [Public, Groups]
+      summary: Public groups (own group first, then name). Cached for 300 seconds.
+      security: []
+      parameters:
+        - {in: query, name: page, schema: {type: integer, minimum: 1, default: 1}}
+        - {in: query, name: perPage, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+      responses:
+        '200':
+          description: Public groups
+          headers:
+            Cache-Control: {schema: {type: string}}
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PagedResponse'
+                  - type: object
+                    properties:
+                      items: {type: array, items: {$ref: '#/components/schemas/GroupPublic'}}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/public/groups/{id}:
+    get:
+      tags: [Public, Groups]
+      summary: Public group detail, including derived ids and RGPD-filtered member ids
+      security: []
+      parameters: [{$ref: '#/components/parameters/GroupId'}]
+      responses:
+        '200':
+          description: Public group
+          headers:
+            Cache-Control: {schema: {type: string}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/GroupPublic'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/public/achievements:
+    get:
+      tags: [Public, Achievements]
+      summary: Public achievements. Cached for 300 seconds.
+      security: []
+      parameters:
+        - {in: query, name: groupId, schema: {type: string}}
+        - {in: query, name: year, schema: {type: integer, minimum: 1000, maximum: 9999}}
+        - {in: query, name: page, schema: {type: integer, minimum: 1, default: 1}}
+        - {in: query, name: perPage, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+        - {in: query, name: sort, schema: {type: string, default: '-year', pattern: '^-?(year|title)$'}}
+      responses:
+        '200':
+          description: Public achievements
+          headers:
+            Cache-Control: {schema: {type: string}}
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PagedResponse'
+                  - type: object
+                    properties:
+                      items: {type: array, items: {$ref: '#/components/schemas/AchievementPublic'}}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/groups:
+    get:
+      tags: [Groups]
+      summary: List groups (member and above). Own group first, then name.
+      security: [{bearerAuth: []}]
+      parameters:
+        - {in: query, name: page, schema: {type: integer, minimum: 1, default: 1}}
+        - {in: query, name: perPage, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+      responses:
+        '200':
+          description: Paginated groups
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PagedResponse'
+                  - type: object
+                    properties:
+                      items: {type: array, items: {$ref: '#/components/schemas/Group'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+    post:
+      tags: [Groups]
+      summary: Create a group (board or admin). A second isOwn group returns 409 duplicate.
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/GroupCreate'}
+      responses:
+        '201':
+          description: Created
+          headers: {Location: {schema: {type: string}}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Group'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: duplicate when another own group already exists}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/groups/{id}:
+    parameters: [{$ref: '#/components/parameters/GroupId'}]
+    get:
+      tags: [Groups]
+      summary: Get a group (member and above)
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Group
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Group'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      tags: [Groups]
+      summary: Merge-patch a group (board or admin)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/GroupPatch'}
+      responses:
+        '200':
+          description: Updated group
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Group'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {description: version_conflict, or duplicate when setting a second own group}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+    delete:
+      tags: [Groups]
+      summary: Delete a guest group (board or admin). The own group returns 409 in_use.
+      security: [{bearerAuth: []}]
+      responses:
+        '204': {description: Deleted}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {description: in_use when the group is the own colla}
+  /api/v1/groups/{id}/logo:
+    parameters: [{$ref: '#/components/parameters/GroupId'}]
+    put:
+      tags: [Groups]
+      summary: Upload a public group logo (board or admin, max 10 MB)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: {type: object, required: [file], properties: {file: {type: string, format: binary}}}
+      responses:
+        '200':
+          description: Logo file ref
+          content: {application/json: {schema: {$ref: '#/components/schemas/FileRef'}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+    delete:
+      tags: [Groups]
+      summary: Remove the group logo (board or admin)
+      security: [{bearerAuth: []}]
+      responses:
+        '204': {description: Removed}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/groups/{id}/image:
+    parameters: [{$ref: '#/components/parameters/GroupId'}]
+    put:
+      tags: [Groups]
+      summary: Upload a public group image (board or admin, max 10 MB)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: {type: object, required: [file], properties: {file: {type: string, format: binary}}}
+      responses:
+        '200':
+          description: Image file ref
+          content: {application/json: {schema: {$ref: '#/components/schemas/FileRef'}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+    delete:
+      tags: [Groups]
+      summary: Remove the group image (board or admin)
+      security: [{bearerAuth: []}]
+      responses:
+        '204': {description: Removed}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/achievements:
+    get:
+      tags: [Achievements]
+      summary: List achievements (member and above). Default sort is -year.
+      security: [{bearerAuth: []}]
+      parameters:
+        - {in: query, name: groupId, schema: {type: string}}
+        - {in: query, name: year, schema: {type: integer, minimum: 1000, maximum: 9999}}
+        - {in: query, name: page, schema: {type: integer, minimum: 1, default: 1}}
+        - {in: query, name: perPage, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+        - {in: query, name: sort, schema: {type: string, default: '-year', pattern: '^-?(year|title)$'}}
+      responses:
+        '200':
+          description: Paginated achievements
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PagedResponse'
+                  - type: object
+                    properties:
+                      items: {type: array, items: {$ref: '#/components/schemas/Achievement'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+    post:
+      tags: [Achievements]
+      summary: Create an achievement (technical, board, or admin)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AchievementCreate'}
+      responses:
+        '201':
+          description: Created
+          headers: {Location: {schema: {type: string}}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Achievement'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/achievements/{id}:
+    parameters: [{$ref: '#/components/parameters/AchievementId'}]
+    get:
+      tags: [Achievements]
+      summary: Get an achievement (member and above)
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Achievement
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Achievement'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      tags: [Achievements]
+      summary: Merge-patch an achievement (technical, board, or admin)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AchievementPatch'}
+      responses:
+        '200':
+          description: Updated achievement
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Achievement'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {description: Version conflict}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+    delete:
+      tags: [Achievements]
+      summary: Delete an achievement and its logo blob (technical, board, or admin)
+      security: [{bearerAuth: []}]
+      responses:
+        '204': {description: Deleted}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/achievements/{id}/logo:
+    parameters: [{$ref: '#/components/parameters/AchievementId'}]
+    put:
+      tags: [Achievements]
+      summary: Upload a public achievement logo (technical, board, or admin, max 10 MB)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: {type: object, required: [file], properties: {file: {type: string, format: binary}}}
+      responses:
+        '200':
+          description: Logo file ref
+          content: {application/json: {schema: {$ref: '#/components/schemas/FileRef'}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+    delete:
+      tags: [Achievements]
+      summary: Remove the achievement logo (technical, board, or admin)
+      security: [{bearerAuth: []}]
+      responses:
+        '204': {description: Removed}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+
 components:
   parameters:
     MemberId: {in: path, name: id, required: true, schema: {type: string}}
     EventId: {in: path, name: id, required: true, schema: {type: string}}
     InventoryItemId: {in: path, name: id, required: true, schema: {type: string}}
     ContractId: {in: path, name: id, required: true, schema: {type: string}}
+    GroupId: {in: path, name: id, required: true, schema: {type: string}}
+    AchievementId: {in: path, name: id, required: true, schema: {type: string}}
     AreaId: {in: path, name: id, required: true, schema: {type: string}}
     OrgRoleId: {in: path, name: id, required: true, schema: {type: string}}
   securitySchemes:
@@ -2528,6 +2859,98 @@ components:
         merchSaleValue: {$ref: '#/components/schemas/Money'}
         lowStockCount: {type: integer, minimum: 0}
         uncountedCount: {type: integer, minimum: 0}
+    GroupCreate:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string}
+        subtitle: {type: ["string", "null"]}
+        contact: {type: ["string", "null"]}
+        foundation: {type: ["integer", "null"], minimum: 1000, maximum: 9999}
+        history: {type: ["string", "null"]}
+        location: {anyOf: [{$ref: '#/components/schemas/GeoPoint'}, {type: 'null'}]}
+        faixa: {type: array, items: {type: string, pattern: '^#[0-9A-Fa-f]{6}$'}}
+        shirt: {type: array, items: {type: string, pattern: '^#[0-9A-Fa-f]{6}$'}}
+        trousers: {type: array, items: {type: string, pattern: '^#[0-9A-Fa-f]{6}$'}}
+        isOwn: {type: boolean, default: false}
+        website: {type: ["string", "null"], format: uri}
+        socialLinks: {anyOf: [{$ref: '#/components/schemas/SocialLinks'}, {type: 'null'}]}
+    GroupPatch:
+      type: object
+      required: [version]
+      description: RFC 7386 merge patch. Omit a field to keep it; null clears nullable fields.
+      properties:
+        version: {type: integer, minimum: 1}
+        name: {type: ["string", "null"]}
+        subtitle: {type: ["string", "null"]}
+        contact: {type: ["string", "null"]}
+        foundation: {type: ["integer", "null"], minimum: 1000, maximum: 9999}
+        history: {type: ["string", "null"]}
+        location: {anyOf: [{$ref: '#/components/schemas/GeoPoint'}, {type: 'null'}]}
+        faixa: {type: ["array", "null"], items: {type: string, pattern: '^#[0-9A-Fa-f]{6}$'}}
+        shirt: {type: ["array", "null"], items: {type: string, pattern: '^#[0-9A-Fa-f]{6}$'}}
+        trousers: {type: ["array", "null"], items: {type: string, pattern: '^#[0-9A-Fa-f]{6}$'}}
+        isOwn: {type: ["boolean", "null"]}
+        website: {type: ["string", "null"], format: uri}
+        socialLinks: {anyOf: [{$ref: '#/components/schemas/SocialLinks'}, {type: 'null'}]}
+    GroupPublic:
+      allOf:
+        - $ref: '#/components/schemas/GroupCreate'
+        - type: object
+          required: [id]
+          properties:
+            id: {type: string}
+            image: {anyOf: [{$ref: '#/components/schemas/FileRef'}, {type: 'null'}]}
+            logo: {anyOf: [{$ref: '#/components/schemas/FileRef'}, {type: 'null'}]}
+            eventIds: {type: array, items: {type: string}}
+            achievementIds: {type: array, items: {type: string}}
+            memberIds: {type: array, items: {type: string}, description: Public adult members on the own group only.}
+    Group:
+      allOf:
+        - $ref: '#/components/schemas/GroupPublic'
+        - type: object
+          required: [version, createdAt, updatedAt]
+          properties:
+            version: {type: integer, minimum: 1}
+            createdAt: {type: string, format: date-time}
+            updatedAt: {type: string, format: date-time}
+    AchievementCreate:
+      type: object
+      required: [title, year]
+      properties:
+        title: {type: string}
+        subtitle: {type: ["string", "null"]}
+        year: {type: integer, minimum: 1000, maximum: 9999}
+        groupId: {type: ["string", "null"]}
+        eventId: {type: ["string", "null"]}
+    AchievementPatch:
+      type: object
+      required: [version]
+      description: RFC 7386 merge patch. Omit a field to keep it; null clears nullable fields.
+      properties:
+        version: {type: integer, minimum: 1}
+        title: {type: ["string", "null"]}
+        subtitle: {type: ["string", "null"]}
+        year: {type: ["integer", "null"], minimum: 1000, maximum: 9999}
+        groupId: {type: ["string", "null"]}
+        eventId: {type: ["string", "null"]}
+    AchievementPublic:
+      allOf:
+        - $ref: '#/components/schemas/AchievementCreate'
+        - type: object
+          required: [id]
+          properties:
+            id: {type: string}
+            logo: {anyOf: [{$ref: '#/components/schemas/FileRef'}, {type: 'null'}]}
+    Achievement:
+      allOf:
+        - $ref: '#/components/schemas/AchievementPublic'
+        - type: object
+          required: [version, createdAt, updatedAt]
+          properties:
+            version: {type: integer, minimum: 1}
+            createdAt: {type: string, format: date-time}
+            updatedAt: {type: string, format: date-time}
     ContractType:
       type: string
       enum: [dipu_catalog, grant, direct, exchange, neighbourhood_party, other]
