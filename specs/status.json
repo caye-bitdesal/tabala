@@ -143,6 +143,14 @@
         "T3": "done",
         "T4": "done"
       }
+    },
+    "spec-groups-achievements": {
+      "note": "Groups and achievements backend plus the public API: own-group guard, derived members, and typed client.",
+      "tasks": {
+        "T1": "done",
+        "T2": "done",
+        "T3": "done"
+      }
     }
   }
 }
