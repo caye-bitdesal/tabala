@@ -9,6 +9,10 @@ import com.bitdesal.tabala.feature.contracts.DefaultContractsRepository
 import com.bitdesal.tabala.feature.calendar.DefaultCalendarRepository
 import com.bitdesal.tabala.feature.inventory.DefaultInventoryRepository
 import com.bitdesal.tabala.feature.inventory.InventoryRepository
+import com.bitdesal.tabala.feature.figures.DefaultFiguresRepository
+import com.bitdesal.tabala.feature.figures.FigureEditorViewModel
+import com.bitdesal.tabala.feature.figures.FiguresRepository
+import com.bitdesal.tabala.feature.figures.FiguresViewModel
 import com.bitdesal.tabala.feature.inventory.InventoryViewModel
 import com.bitdesal.tabala.feature.members.DefaultMembersRepository
 import com.bitdesal.tabala.feature.members.MembersRepository
@@ -82,6 +86,9 @@ fun sharedModules(
         viewModel { SessionsViewModel(api = get()) }
         viewModel { ProfileViewModel(repository = get()) }
         single<MembersRepository> { DefaultMembersRepository(get()) }
+        single<FiguresRepository> { DefaultFiguresRepository(get(), get()) }
+        viewModel { params -> FiguresViewModel(get(), params.get<Collection<String>>()) }
+        viewModel { params -> FigureEditorViewModel(get(), params.get<Collection<String>>(), params.get<String>()) }
         single<OrgChartRepository> { DefaultOrgChartRepository(get()) }
         single<InventoryRepository> { DefaultInventoryRepository(get(), get()) }
         single<ContractsRepository> { DefaultContractsRepository(get()) }

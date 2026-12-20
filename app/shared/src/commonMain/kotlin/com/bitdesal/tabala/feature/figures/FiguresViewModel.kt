@@ -1,0 +1,107 @@
+package com.bitdesal.tabala.feature.figures
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.bitdesal.tabala.api.ErrorCodes
+import com.bitdesal.tabala.api.Permission
+import com.bitdesal.tabala.api.client.ApiClientException
+import com.bitdesal.tabala.model.Figure
+import com.bitdesal.tabala.model.FigureCreate
+import com.bitdesal.tabala.model.PositionType
+import com.bitdesal.tabala.model.enums.FigureStatus
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+enum class FigureError { CONFLICT, DUPLICATE, INVALID, IN_USE, FAILED, IMAGE }
+
+internal fun Exception.figureError(): FigureError {
+    if (this is CancellationException) throw this
+    return when ((this as? ApiClientException)?.errorResponse?.code) {
+        ErrorCodes.VERSION_CONFLICT -> FigureError.CONFLICT
+        ErrorCodes.DUPLICATE -> FigureError.DUPLICATE
+        ErrorCodes.VALIDATION_FAILED -> FigureError.INVALID
+        ErrorCodes.IN_USE -> FigureError.IN_USE
+        ErrorCodes.FILE_TOO_LARGE, ErrorCodes.UNSUPPORTED_MEDIA_TYPE -> FigureError.IMAGE
+        else -> FigureError.FAILED
+    }
+}
+
+data class FiguresUiState(
+    val canWrite: Boolean,
+    val canManageTypes: Boolean,
+    val figures: List<Figure> = emptyList(),
+    val types: List<PositionType> = emptyList(),
+    val query: String = "",
+    val status: FigureStatus? = null,
+    val busy: Boolean = false,
+    val error: FigureError? = null,
+    val createdId: String? = null,
+) {
+    val filtered get() = figures.filter {
+        (status == null || it.status == status) && it.name.contains(query.trim(), ignoreCase = true)
+    }
+}
+
+class FiguresViewModel(private val repository: FiguresRepository, permissions: Collection<String>) : ViewModel() {
+    private val mutable = MutableStateFlow(FiguresUiState(
+        canWrite = Permission.FIGURES_WRITE in permissions,
+        canManageTypes = Permission.POSITION_TYPES_WRITE in permissions,
+    ))
+    val state = mutable.asStateFlow()
+
+    fun search(query: String) = mutable.update { it.copy(query = query) }
+    fun filter(status: FigureStatus?) = mutable.update { it.copy(status = status) }
+    fun clearError() = mutable.update { it.copy(error = null) }
+    fun consumeCreated() = mutable.update { it.copy(createdId = null) }
+
+    fun reload() = run {
+        val figures = repository.list()
+        val types = if (state.value.canManageTypes) repository.types() else emptyList()
+        mutable.update { it.copy(figures = figures, types = types) }
+    }
+
+    fun create(input: FigureCreate) {
+        if (!state.value.canWrite) return
+        run {
+            val created = repository.create(input)
+            mutable.update { it.copy(createdId = created.id) }
+        }
+    }
+
+    fun saveType(type: PositionType?, name: String) {
+        if (!state.value.canManageTypes) return
+        run {
+            val saved = repository.saveType(type, name.trim())
+            mutable.update { current ->
+                val types = current.types.filterNot { it.id == saved.id } + saved
+                current.copy(types = types.sortedBy { it.name.lowercase() })
+            }
+        }
+    }
+
+    fun deleteType(id: String) {
+        if (!state.value.canManageTypes) return
+        run {
+            repository.deleteType(id)
+            mutable.update { current -> current.copy(types = current.types.filterNot { it.id == id }) }
+        }
+    }
+
+    private fun run(action: suspend () -> Unit) {
+        if (state.value.busy) return
+        mutable.update { it.copy(busy = true, error = null) }
+        viewModelScope.launch {
+            try {
+                action()
+            } catch (e: Exception) {
+                val error = e.figureError()
+                mutable.update { it.copy(error = error) }
+            } finally {
+                mutable.update { it.copy(busy = false) }
+            }
+        }
+    }
+}
