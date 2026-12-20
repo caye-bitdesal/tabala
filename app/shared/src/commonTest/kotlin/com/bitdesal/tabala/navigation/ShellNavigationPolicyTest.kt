@@ -12,6 +12,7 @@ import com.bitdesal.tabala.session.AuthUiState
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 
@@ -57,6 +58,30 @@ class ShellNavigationPolicyTest {
         ),
         permissions = permissionsForRole(role).toList(),
     )
+
+    @Test
+    fun `member detail keeps the directory gate and restores the selected id`() {
+        val path = "/members/member-42"
+        val staff = permissionsForRole(AccountRole.TECHNICAL)
+        assertEquals(path, ShellNavigationPolicy.resolvePostAuthRoute("$path?from=email", staff))
+        assertEquals("member-42", ShellNavigationPolicy.memberId(path))
+        assertEquals(ShellRoutes.MEMBERS, ShellNavigationPolicy.sectionPath(path))
+        assertFalse(ShellNavigationPolicy.canAccessRoute(path, permissionsForRole(AccountRole.MEMBER)))
+        assertFalse(ShellNavigationPolicy.canAccessRoute("$path/invalid", staff))
+        assertFalse(ShellNavigationPolicy.canAccessRoute("/members/..", staff))
+    }
+
+    @Test
+    fun `contract detail keeps the contracts gate and restores the selected id`() {
+        val path = "/contracts/contract-42"
+        val board = permissionsForRole(AccountRole.BOARD)
+        assertEquals(path, ShellNavigationPolicy.resolvePostAuthRoute(path, board))
+        assertEquals("contract-42", ShellNavigationPolicy.contractId(path))
+        assertEquals(ShellRoutes.CONTRACTS, ShellNavigationPolicy.sectionPath(path))
+        assertNull(ShellNavigationPolicy.contractId(ShellRoutes.CONTRACTS))
+        assertFalse(ShellNavigationPolicy.canAccessRoute(path, permissionsForRole(AccountRole.MEMBER)))
+        assertFalse(ShellNavigationPolicy.canAccessRoute("$path/extra", board))
+    }
 
     @Test
     fun `member cannot see Contracts, Inventory, Members, Documents, or Config`() {

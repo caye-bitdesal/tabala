@@ -26,6 +26,18 @@ tags:
     description: Authenticated user self-profile, sessions, and avatar management.
   - name: Files
     description: Stored media and document downloads with dynamic RGPD visibility.
+  - name: Events
+    description: Colla calendar (private CRUD, exports, and public feeds).
+  - name: OrgChart
+    description: Organigrama areas, roles, holders, and the public RGPD-filtered chart.
+  - name: Inventory
+    description: Colla inventory, variant stock, sales, and protected item images (board and admin).
+  - name: Contracts
+    description: Performance contracts, Diputació catalog tracking, and linked calendar events (board and admin).
+  - name: Groups
+    description: Own colla and guest groups, clothing colors, logos, and the public group feed.
+  - name: Achievements
+    description: Colla achievements, logos, and the public achievement feed.
 
 paths:
   /api/health:
@@ -568,7 +580,1222 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
+  /api/v1/public/members:
+    get:
+      summary: Active consenting adults only (public cache for 300 seconds)
+      security: []
+      responses:
+        '200':
+          description: Public directory
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/UserPublic'}}
+  /api/v1/public/events:
+    get:
+      tags: [Public, Events]
+      summary: Published events (public cache for 300 seconds)
+      security: []
+      parameters:
+        - {in: query, name: from, schema: {type: string, format: date}}
+        - {in: query, name: to, schema: {type: string, format: date}}
+        - {in: query, name: category, schema: {type: string}, description: CSV of EventCategory values}
+        - {in: query, name: type, schema: {$ref: '#/components/schemas/EventType'}}
+        - {in: query, name: sort, schema: {type: string, default: date, pattern: '^-?date$'}}
+      responses:
+        '200':
+          description: Public events
+          headers:
+            Cache-Control: {schema: {type: string}}
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/EventPublic'}}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/public/events/{id}:
+    get:
+      tags: [Public, Events]
+      summary: Published event detail
+      security: []
+      parameters: [{$ref: '#/components/parameters/EventId'}]
+      responses:
+        '200':
+          description: Public event
+          headers:
+            Cache-Control: {schema: {type: string}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EventPublic'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/public/events.ics:
+    get:
+      tags: [Public, Events]
+      summary: Public iCalendar subscription feed (-2 to +12 months)
+      security: []
+      responses:
+        '200':
+          description: RFC 5545 calendar
+          headers:
+            Cache-Control: {schema: {type: string}}
+          content:
+            text/calendar:
+              schema: {type: string}
+  /api/v1/events:
+    get:
+      tags: [Events]
+      summary: List events (audience-filtered)
+      security: [{bearerAuth: []}]
+      parameters:
+        - {in: query, name: from, schema: {type: string, format: date}}
+        - {in: query, name: to, schema: {type: string, format: date}}
+        - {in: query, name: category, schema: {type: string}}
+        - {in: query, name: status, schema: {$ref: '#/components/schemas/EventStatus'}}
+        - {in: query, name: published, schema: {type: boolean}, description: Staff+ only}
+        - {in: query, name: type, schema: {$ref: '#/components/schemas/EventType'}}
+        - {in: query, name: ownerId, schema: {type: string}}
+        - {in: query, name: sort, schema: {type: string, default: date, pattern: '^-?date$'}}
+      responses:
+        '200':
+          description: Events
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Event'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+    post:
+      tags: [Events]
+      summary: Create event (technical, board or admin)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/EventCreate'}
+      responses:
+        '201':
+          description: Created
+          headers: {Location: {schema: {type: string}}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Event'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/events/export:
+    get:
+      tags: [Events]
+      summary: Export events as JSON or ICS (members visibility)
+      security: [{bearerAuth: []}]
+      parameters:
+        - {in: query, name: from, schema: {type: string, format: date}}
+        - {in: query, name: to, schema: {type: string, format: date}}
+        - {in: query, name: format, schema: {type: string, enum: [json, ics], default: json}}
+      responses:
+        '200':
+          description: Export bytes
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/events/{id}:
+    parameters: [{$ref: '#/components/parameters/EventId'}]
+    get:
+      tags: [Events]
+      summary: Event detail (audience-filtered)
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Event
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Event'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      tags: [Events]
+      summary: Merge patch event (technical, board or admin)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/EventPatch'}
+      responses:
+        '200':
+          description: Updated event
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Event'}
+        '409': {description: Version conflict}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+    delete:
+      tags: [Events]
+      summary: Delete event (technical, board or admin)
+      security: [{bearerAuth: []}]
+      responses:
+        '204': {description: Deleted}
+        '409': {description: Linked documents (in_use)}
+  /api/v1/events/{id}/image:
+    parameters: [{$ref: '#/components/parameters/EventId'}]
+    put:
+      tags: [Events]
+      summary: Upload event image
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: {type: object, required: [file], properties: {file: {type: string, format: binary}}}
+      responses:
+        '200':
+          description: Image file ref
+          content: {application/json: {schema: {$ref: '#/components/schemas/FileRef'}}}
+        '429': {$ref: '#/components/responses/RateLimited'}
+    delete:
+      tags: [Events]
+      summary: Remove event image
+      security: [{bearerAuth: []}]
+      responses:
+        '204': {description: Removed}
+  /api/v1/events/{id}/gallery:
+    parameters: [{$ref: '#/components/parameters/EventId'}]
+    post:
+      tags: [Events]
+      summary: Upload gallery images (max 50 total)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file: {type: string, format: binary}
+      responses:
+        '201':
+          description: Uploaded files
+          content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/FileRef'}}}}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+  /api/v1/events/{id}/gallery/{fileId}:
+    parameters:
+      - {$ref: '#/components/parameters/EventId'}
+      - {in: path, name: fileId, required: true, schema: {type: string}}
+    delete:
+      tags: [Events]
+      summary: Remove a gallery image
+      security: [{bearerAuth: []}]
+      responses:
+        '204': {description: Removed}
+  /api/v1/users:
+    get:
+      summary: Staff directory (technical) or full records (board and admin)
+      security: [{bearerAuth: []}]
+      parameters:
+        - {in: query, name: page, schema: {type: integer, minimum: 1, default: 1}}
+        - {in: query, name: perPage, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+        - {in: query, name: status, schema: {$ref: '#/components/schemas/MemberStatus'}, description: Excludes deleted by default}
+        - {in: query, name: membershipType, schema: {$ref: '#/components/schemas/MembershipType'}}
+        - {in: query, name: isMinor, schema: {type: boolean}}
+        - {in: query, name: hasAccount, schema: {type: boolean}}
+        - {in: query, name: orgRoleId, schema: {type: string}}
+        - {in: query, name: areaId, schema: {type: string}}
+        - {in: query, name: q, schema: {type: string}}
+        - {in: query, name: sort, schema: {type: string, default: name, pattern: '^-?(name|memberNumber|joinedAt|createdAt)$'}}
+      responses:
+        '200':
+          description: Paginated directory
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PagedResponse'
+                  - properties:
+                      items: {type: array, items: {$ref: '#/components/schemas/DirectoryMember'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+    post:
+      summary: Create a member (board or admin; minors require a guardian)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf: [{$ref: '#/components/schemas/MemberInput'}, {required: [name]}]
+      responses:
+        '201':
+          description: Created member
+          headers: {Location: {schema: {type: string}}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/UserBoard'}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: Duplicate member number}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/users/{id}:
+    parameters: [{$ref: '#/components/parameters/MemberId'}]
+    get:
+      summary: Member details filtered by audience
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Staff or board record
+          content: {application/json: {schema: {$ref: '#/components/schemas/DirectoryMember'}}}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      summary: Merge patch member data (board or admin)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/MemberInput'
+                - required: [version]
+                  properties: {version: {type: integer}}
+      responses:
+        '200':
+          description: Updated member
+          content: {application/json: {schema: {$ref: '#/components/schemas/UserBoard'}}}
+        '409': {description: Stale version or duplicate number}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+    delete:
+      summary: Disable member and revoke access (board or admin); hard removal requires admin
+      security: [{bearerAuth: []}]
+      parameters:
+        - {in: query, name: hard, schema: {type: boolean, default: false}}
+      responses:
+        '204': {description: Deleted}
+        '409': {description: Last administrator or linked documents}
+  /api/v1/users/{id}/avatar:
+    parameters: [{$ref: '#/components/parameters/MemberId'}]
+    put:
+      summary: Replace avatar (board or admin; JPEG, PNG or WebP up to 5 MB)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: {type: object, required: [file], properties: {file: {type: string, format: binary}}}
+      responses:
+        '200':
+          description: Avatar
+          content: {application/json: {schema: {$ref: '#/components/schemas/FileRef'}}}
+        '413': {description: File too large}
+        '415': {description: Unsupported image}
+        '429': {$ref: '#/components/responses/RateLimited'}
+    delete:
+      summary: Remove avatar (board or admin)
+      security: [{bearerAuth: []}]
+      responses:
+        '204': {description: Avatar removed}
+  /api/v1/users/{id}/account:
+    parameters: [{$ref: '#/components/parameters/MemberId'}]
+    post:
+      summary: Invite member to the app (admin)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [loginEmail, role]
+              properties:
+                loginEmail: {type: string, format: email}
+                role: {$ref: '#/components/schemas/AccountRole'}
+      responses:
+        '201':
+          description: Invited account
+          content: {application/json: {schema: {$ref: '#/components/schemas/UserAccount'}}}
+        '409': {description: Duplicate account or email}
+    patch:
+      summary: Update access using the member version (admin)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version]
+              properties:
+                version: {type: integer}
+                loginEmail: {type: string, format: email}
+                role: {$ref: '#/components/schemas/AccountRole'}
+                status: {$ref: '#/components/schemas/AccountStatus'}
+      responses:
+        '200':
+          description: Updated account
+          content: {application/json: {schema: {$ref: '#/components/schemas/UserAccount'}}}
+        '409': {description: Last administrator, stale version or duplicate email}
+    delete:
+      summary: Remove account and sessions but keep member (admin)
+      security: [{bearerAuth: []}]
+      responses:
+        '204': {description: Removed account}
+        '409': {description: Last administrator}
+  /api/v1/users/{id}/account/google:
+    parameters: [{$ref: '#/components/parameters/MemberId'}]
+    delete:
+      summary: Unlink Google, revoke sessions and reset invitation (admin)
+      security: [{bearerAuth: []}]
+      responses:
+        '204': {description: Unlinked}
+        '409': {description: Last administrator}
+  /api/v1/users/{id}/anonymize:
+    parameters: [{$ref: '#/components/parameters/MemberId'}]
+    post:
+      summary: Irreversibly erase personal data but keep documents and attendance (admin)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [confirm], properties: {confirm: {type: boolean, const: true}}}
+      responses:
+        '204': {description: Erased}
+        '409': {description: Last administrator}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+
+  /api/v1/public/org-chart:
+    get:
+      tags: [Public, OrgChart]
+      summary: Public organigrama (active adult holders with public profile only)
+      security: []
+      responses:
+        '200':
+          description: Public org chart
+          headers:
+            Cache-Control: {schema: {type: string}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PublicOrgChartResponse'}
+  /api/v1/org-chart:
+    get:
+      tags: [OrgChart]
+      summary: Private organigrama (notes only for board and admin)
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Org chart
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrgChartResponse'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/v1/areas:
+    get:
+      tags: [OrgChart]
+      summary: List areas, board first
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Areas
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Area'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [OrgChart]
+      summary: Create area (board or admin)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AreaCreate'}
+      responses:
+        '201':
+          description: Created
+          headers: {Location: {schema: {type: string}}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Area'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: Duplicate slug or second board area}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/areas/{id}:
+    parameters: [{$ref: '#/components/parameters/AreaId'}]
+    get:
+      tags: [OrgChart]
+      summary: Area with its roles
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Area
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Area'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      tags: [OrgChart]
+      summary: Merge-patch an area (board or admin)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AreaPatch'}
+      responses:
+        '200':
+          description: Updated area
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Area'}
+        '409': {description: Version conflict or duplicate slug or board}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+    delete:
+      tags: [OrgChart]
+      summary: Delete an area with no roles (board area is forbidden)
+      security: [{bearerAuth: []}]
+      responses:
+        '204': {description: Deleted}
+        '409': {description: Area has roles or is the board}
+  /api/v1/org-roles:
+    get:
+      tags: [OrgChart]
+      summary: List org roles, optionally filtered by area
+      security: [{bearerAuth: []}]
+      parameters:
+        - {in: query, name: areaId, schema: {type: string}}
+      responses:
+        '200':
+          description: Roles
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/OrgRole'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [OrgChart]
+      summary: Create an org role (board or admin)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OrgRoleCreate'}
+      responses:
+        '201':
+          description: Created
+          headers: {Location: {schema: {type: string}}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrgRole'}
+        '409': {description: Duplicate name in the area}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/org-roles/{id}:
+    parameters: [{$ref: '#/components/parameters/OrgRoleId'}]
+    get:
+      tags: [OrgChart]
+      summary: Org role with holders and vacant flag
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Role
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrgRole'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      tags: [OrgChart]
+      summary: Merge-patch an org role (board or admin)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OrgRolePatch'}
+      responses:
+        '200':
+          description: Updated role
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrgRole'}
+        '409': {description: Version conflict or duplicate name}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+    delete:
+      tags: [OrgChart]
+      summary: Delete an org role and its holders
+      security: [{bearerAuth: []}]
+      responses:
+        '204': {description: Deleted}
+  /api/v1/org-roles/{id}/holders:
+    parameters: [{$ref: '#/components/parameters/OrgRoleId'}]
+    put:
+      tags: [OrgChart]
+      summary: Replace role holders (board or admin)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OrgRoleHoldersUpdate'}
+      responses:
+        '200':
+          description: Updated role
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrgRole'}
+        '409': {description: Version conflict}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/contracts:
+    get:
+      tags: [Contracts]
+      summary: List contracts (board or admin)
+      security: [{bearerAuth: []}]
+      parameters:
+        - {in: query, name: page, schema: {type: integer, minimum: 1, default: 1}}
+        - {in: query, name: perPage, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+        - {in: query, name: type, schema: {$ref: '#/components/schemas/ContractType'}}
+        - {in: query, name: status, schema: {type: string}, description: Comma-separated ContractStatus values}
+        - {in: query, name: ownerId, schema: {type: string}}
+        - {in: query, name: overdue, schema: {type: boolean}}
+        - {in: query, name: archived, schema: {type: boolean, default: false}}
+        - {in: query, name: year, schema: {type: integer}}
+        - {in: query, name: q, schema: {type: string}}
+        - {in: query, name: sort, schema: {type: string, default: -updatedAt, pattern: '^-?(updatedAt|performanceDate|nextActionAt|amount|title)$'}}
+      responses:
+        '200':
+          description: Paginated contracts
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PagedResponse'
+                  - type: object
+                    properties:
+                      items: {type: array, items: {$ref: '#/components/schemas/Contract'}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [Contracts]
+      summary: Create a contract (board or admin)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ContractCreate'}
+      responses:
+        '201':
+          description: Created
+          headers: {Location: {schema: {type: string}}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Contract'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/contracts/summary:
+    get:
+      tags: [Contracts]
+      summary: Contract KPI summary for a Madrid calendar year
+      security: [{bearerAuth: []}]
+      parameters:
+        - {in: query, name: year, schema: {type: integer}, description: Defaults to the current year in Europe/Madrid}
+      responses:
+        '200':
+          description: Summary
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContractSummary'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/v1/contracts/{id}:
+    parameters: [{$ref: '#/components/parameters/ContractId'}]
+    get:
+      tags: [Contracts]
+      summary: Get a contract (board or admin)
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Contract
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Contract'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      tags: [Contracts]
+      summary: Merge-patch a contract (board or admin)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ContractPatch'}
+      responses:
+        '200':
+          description: Updated contract
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Contract'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: Version conflict}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+    delete:
+      tags: [Contracts]
+      summary: Archive a contract, or hard-delete it when hard=true (admin)
+      security: [{bearerAuth: []}]
+      parameters:
+        - {in: query, name: hard, schema: {type: boolean, default: false}}
+      responses:
+        '204': {description: Archived or deleted}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/contracts/{id}/advance:
+    parameters: [{$ref: '#/components/parameters/ContractId'}]
+    post:
+      tags: [Contracts]
+      summary: Advance a contract to the next normal status
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AdvanceContractRequest'}
+      responses:
+        '200':
+          description: Updated contract
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Contract'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: Version conflict}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/contracts/{id}/create-event:
+    parameters: [{$ref: '#/components/parameters/ContractId'}]
+    post:
+      tags: [Contracts]
+      summary: Create the linked calendar event
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateEventFromContractRequest'}
+      responses:
+        '200':
+          description: Contract and created event
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CreateEventFromContractResponse'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: Contract already has an event}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/inventory-items:
+    get:
+      tags: [Inventory]
+      summary: List inventory items (board or admin)
+      security: [{bearerAuth: []}]
+      parameters:
+        - {in: query, name: page, schema: {type: integer, minimum: 1, default: 1}}
+        - {in: query, name: perPage, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+        - {in: query, name: category, schema: {$ref: '#/components/schemas/InventoryCategory'}}
+        - {in: query, name: lowStock, schema: {type: boolean}}
+        - {in: query, name: forSale, schema: {type: boolean}}
+        - {in: query, name: archived, schema: {type: boolean, default: false}}
+        - {in: query, name: q, schema: {type: string}}
+        - {in: query, name: sort, schema: {type: string, default: name, pattern: '^-?(name|updatedAt|salePrice)$'}}
+      responses:
+        '200':
+          description: Paginated inventory
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PagedResponse'
+                  - type: object
+                    properties:
+                      items: {type: array, items: {$ref: '#/components/schemas/InventoryItem'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+    post:
+      tags: [Inventory]
+      summary: Create an inventory item (board or admin)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/InventoryItemCreate'}
+      responses:
+        '201':
+          description: Created
+          headers: {Location: {schema: {type: string}}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/InventoryItem'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/inventory-items/summary:
+    get:
+      tags: [Inventory]
+      summary: Inventory KPI summary, excluding archived items
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Summary
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/InventorySummary'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/v1/inventory-items/{id}:
+    parameters: [{$ref: '#/components/parameters/InventoryItemId'}]
+    get:
+      tags: [Inventory]
+      summary: Get an inventory item (board or admin)
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Item
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/InventoryItem'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      tags: [Inventory]
+      summary: Merge-patch an inventory item (board or admin)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/InventoryItemPatch'}
+      responses:
+        '200':
+          description: Updated item
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/InventoryItem'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: Version conflict}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+    delete:
+      tags: [Inventory]
+      summary: Archive an item, or hard-delete it when hard=true (admin)
+      security: [{bearerAuth: []}]
+      parameters:
+        - {in: query, name: hard, schema: {type: boolean, default: false}}
+      responses:
+        '204': {description: Archived or deleted}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/inventory-items/{id}/adjust:
+    parameters: [{$ref: '#/components/parameters/InventoryItemId'}]
+    post:
+      tags: [Inventory]
+      summary: Atomically adjust one variant quantity
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/InventoryAdjustRequest'}
+      responses:
+        '200':
+          description: Updated item
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/InventoryItem'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/inventory-items/{id}/sell:
+    parameters: [{$ref: '#/components/parameters/InventoryItemId'}]
+    post:
+      tags: [Inventory]
+      summary: Atomically register a sale
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/InventorySellRequest'}
+      responses:
+        '200':
+          description: Updated item
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/InventoryItem'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/inventory-items/{id}/image:
+    parameters: [{$ref: '#/components/parameters/InventoryItemId'}]
+    put:
+      tags: [Inventory]
+      summary: Upload a protected item image
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: {type: object, required: [file], properties: {file: {type: string, format: binary}}}
+      responses:
+        '200':
+          description: Image file ref
+          content: {application/json: {schema: {$ref: '#/components/schemas/FileRef'}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+    delete:
+      tags: [Inventory]
+      summary: Remove the item image
+      security: [{bearerAuth: []}]
+      responses:
+        '204': {description: Removed}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+
+  /api/v1/public/groups:
+    get:
+      tags: [Public, Groups]
+      summary: Public groups (own group first, then name). Cached for 300 seconds.
+      security: []
+      parameters:
+        - {in: query, name: page, schema: {type: integer, minimum: 1, default: 1}}
+        - {in: query, name: perPage, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+      responses:
+        '200':
+          description: Public groups
+          headers:
+            Cache-Control: {schema: {type: string}}
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PagedResponse'
+                  - type: object
+                    properties:
+                      items: {type: array, items: {$ref: '#/components/schemas/GroupPublic'}}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/public/groups/{id}:
+    get:
+      tags: [Public, Groups]
+      summary: Public group detail, including derived ids and RGPD-filtered member ids
+      security: []
+      parameters: [{$ref: '#/components/parameters/GroupId'}]
+      responses:
+        '200':
+          description: Public group
+          headers:
+            Cache-Control: {schema: {type: string}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/GroupPublic'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/public/achievements:
+    get:
+      tags: [Public, Achievements]
+      summary: Public achievements. Cached for 300 seconds.
+      security: []
+      parameters:
+        - {in: query, name: groupId, schema: {type: string}}
+        - {in: query, name: year, schema: {type: integer, minimum: 1000, maximum: 9999}}
+        - {in: query, name: page, schema: {type: integer, minimum: 1, default: 1}}
+        - {in: query, name: perPage, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+        - {in: query, name: sort, schema: {type: string, default: '-year', pattern: '^-?(year|title)$'}}
+      responses:
+        '200':
+          description: Public achievements
+          headers:
+            Cache-Control: {schema: {type: string}}
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PagedResponse'
+                  - type: object
+                    properties:
+                      items: {type: array, items: {$ref: '#/components/schemas/AchievementPublic'}}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/groups:
+    get:
+      tags: [Groups]
+      summary: List groups (member and above). Own group first, then name.
+      security: [{bearerAuth: []}]
+      parameters:
+        - {in: query, name: page, schema: {type: integer, minimum: 1, default: 1}}
+        - {in: query, name: perPage, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+      responses:
+        '200':
+          description: Paginated groups
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PagedResponse'
+                  - type: object
+                    properties:
+                      items: {type: array, items: {$ref: '#/components/schemas/Group'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+    post:
+      tags: [Groups]
+      summary: Create a group (board or admin). A second isOwn group returns 409 duplicate.
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/GroupCreate'}
+      responses:
+        '201':
+          description: Created
+          headers: {Location: {schema: {type: string}}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Group'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: duplicate when another own group already exists}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/groups/{id}:
+    parameters: [{$ref: '#/components/parameters/GroupId'}]
+    get:
+      tags: [Groups]
+      summary: Get a group (member and above)
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Group
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Group'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      tags: [Groups]
+      summary: Merge-patch a group (board or admin)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/GroupPatch'}
+      responses:
+        '200':
+          description: Updated group
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Group'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {description: version_conflict, or duplicate when setting a second own group}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+    delete:
+      tags: [Groups]
+      summary: Delete a guest group (board or admin). The own group returns 409 in_use.
+      security: [{bearerAuth: []}]
+      responses:
+        '204': {description: Deleted}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {description: in_use when the group is the own colla}
+  /api/v1/groups/{id}/logo:
+    parameters: [{$ref: '#/components/parameters/GroupId'}]
+    put:
+      tags: [Groups]
+      summary: Upload a public group logo (board or admin, max 10 MB)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: {type: object, required: [file], properties: {file: {type: string, format: binary}}}
+      responses:
+        '200':
+          description: Logo file ref
+          content: {application/json: {schema: {$ref: '#/components/schemas/FileRef'}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+    delete:
+      tags: [Groups]
+      summary: Remove the group logo (board or admin)
+      security: [{bearerAuth: []}]
+      responses:
+        '204': {description: Removed}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/groups/{id}/image:
+    parameters: [{$ref: '#/components/parameters/GroupId'}]
+    put:
+      tags: [Groups]
+      summary: Upload a public group image (board or admin, max 10 MB)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: {type: object, required: [file], properties: {file: {type: string, format: binary}}}
+      responses:
+        '200':
+          description: Image file ref
+          content: {application/json: {schema: {$ref: '#/components/schemas/FileRef'}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+    delete:
+      tags: [Groups]
+      summary: Remove the group image (board or admin)
+      security: [{bearerAuth: []}]
+      responses:
+        '204': {description: Removed}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/achievements:
+    get:
+      tags: [Achievements]
+      summary: List achievements (member and above). Default sort is -year.
+      security: [{bearerAuth: []}]
+      parameters:
+        - {in: query, name: groupId, schema: {type: string}}
+        - {in: query, name: year, schema: {type: integer, minimum: 1000, maximum: 9999}}
+        - {in: query, name: page, schema: {type: integer, minimum: 1, default: 1}}
+        - {in: query, name: perPage, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+        - {in: query, name: sort, schema: {type: string, default: '-year', pattern: '^-?(year|title)$'}}
+      responses:
+        '200':
+          description: Paginated achievements
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PagedResponse'
+                  - type: object
+                    properties:
+                      items: {type: array, items: {$ref: '#/components/schemas/Achievement'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+    post:
+      tags: [Achievements]
+      summary: Create an achievement (technical, board, or admin)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AchievementCreate'}
+      responses:
+        '201':
+          description: Created
+          headers: {Location: {schema: {type: string}}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Achievement'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/achievements/{id}:
+    parameters: [{$ref: '#/components/parameters/AchievementId'}]
+    get:
+      tags: [Achievements]
+      summary: Get an achievement (member and above)
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Achievement
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Achievement'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      tags: [Achievements]
+      summary: Merge-patch an achievement (technical, board, or admin)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AchievementPatch'}
+      responses:
+        '200':
+          description: Updated achievement
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Achievement'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {description: Version conflict}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+    delete:
+      tags: [Achievements]
+      summary: Delete an achievement and its logo blob (technical, board, or admin)
+      security: [{bearerAuth: []}]
+      responses:
+        '204': {description: Deleted}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/achievements/{id}/logo:
+    parameters: [{$ref: '#/components/parameters/AchievementId'}]
+    put:
+      tags: [Achievements]
+      summary: Upload a public achievement logo (technical, board, or admin, max 10 MB)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: {type: object, required: [file], properties: {file: {type: string, format: binary}}}
+      responses:
+        '200':
+          description: Logo file ref
+          content: {application/json: {schema: {$ref: '#/components/schemas/FileRef'}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+    delete:
+      tags: [Achievements]
+      summary: Remove the achievement logo (technical, board, or admin)
+      security: [{bearerAuth: []}]
+      responses:
+        '204': {description: Removed}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+
 components:
+  parameters:
+    MemberId: {in: path, name: id, required: true, schema: {type: string}}
+    EventId: {in: path, name: id, required: true, schema: {type: string}}
+    InventoryItemId: {in: path, name: id, required: true, schema: {type: string}}
+    ContractId: {in: path, name: id, required: true, schema: {type: string}}
+    GroupId: {in: path, name: id, required: true, schema: {type: string}}
+    AchievementId: {in: path, name: id, required: true, schema: {type: string}}
+    AreaId: {in: path, name: id, required: true, schema: {type: string}}
+    OrgRoleId: {in: path, name: id, required: true, schema: {type: string}}
   securitySchemes:
     bearerAuth:
       type: http
@@ -759,6 +1986,86 @@ components:
         youtube:
           type: ["string", "null"]
 
+    EventType:
+      type: string
+      enum: [assaig, actuacio, altre]
+    EventCategory:
+      type: string
+      enum: [actuacio, taller, diada, trobada, assaig, reunio, termini, altre]
+    EventStatus:
+      type: string
+      enum: [planned, confirmed, done, cancelled]
+    DressCode:
+      type: string
+      enum: [full, shirt, casual, none]
+    EventPublic:
+      type: object
+      required: [id, name, date, type, category, status]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        date: {type: string, format: date-time}
+        endDate: {type: ["string", "null"], format: date-time}
+        allDay: {type: boolean, default: false}
+        type: {$ref: '#/components/schemas/EventType'}
+        category: {$ref: '#/components/schemas/EventCategory'}
+        status: {$ref: '#/components/schemas/EventStatus'}
+        description: {type: ["string", "null"]}
+        image: {$ref: '#/components/schemas/FileRef'}
+        gallery: {type: array, items: {$ref: '#/components/schemas/FileRef'}}
+        link: {type: ["string", "null"]}
+        location: {$ref: '#/components/schemas/GeoPoint'}
+        locationName: {type: ["string", "null"]}
+        address: {type: ["string", "null"]}
+        figureIds: {type: array, items: {type: string}}
+        groupIds: {type: array, items: {type: string}}
+    EventCreate:
+      type: object
+      required: [name, date, category]
+      properties:
+        name: {type: string}
+        date: {type: string, format: date-time}
+        endDate: {type: ["string", "null"], format: date-time}
+        allDay: {type: boolean, default: false}
+        category: {$ref: '#/components/schemas/EventCategory'}
+        status: {$ref: '#/components/schemas/EventStatus'}
+        published: {type: boolean, default: false}
+        description: {type: ["string", "null"]}
+        link: {type: ["string", "null"]}
+        location: {$ref: '#/components/schemas/GeoPoint'}
+        locationName: {type: ["string", "null"]}
+        address: {type: ["string", "null"]}
+        figureIds: {type: array, items: {type: string}}
+        groupIds: {type: array, items: {type: string}}
+        meetingTime: {type: ["string", "null"], format: date-time}
+        meetingPoint: {type: ["string", "null"]}
+        dressCode: {$ref: '#/components/schemas/DressCode'}
+        ownerId: {type: ["string", "null"]}
+        attendanceOpen: {type: boolean, default: false}
+        notes: {type: ["string", "null"]}
+    EventPatch:
+      allOf:
+        - type: object
+          required: [version]
+          properties:
+            version: {type: integer}
+        - $ref: '#/components/schemas/EventCreate'
+    Event:
+      allOf:
+        - $ref: '#/components/schemas/EventCreate'
+        - type: object
+          required: [id, type, version, createdAt, updatedAt]
+          properties:
+            id: {type: string}
+            type: {$ref: '#/components/schemas/EventType'}
+            image: {$ref: '#/components/schemas/FileRef'}
+            gallery: {type: array, items: {$ref: '#/components/schemas/FileRef'}}
+            contractId: {type: ["string", "null"]}
+            documentIds: {type: array, items: {type: string}}
+            attendanceSummary: {$ref: '#/components/schemas/AttendanceSummary'}
+            version: {type: integer}
+            createdAt: {type: string, format: date-time}
+            updatedAt: {type: string, format: date-time}
     AttendanceSummary:
       type: object
       properties:
@@ -1016,6 +2323,71 @@ components:
         positionTypeId:
           type: string
 
+    UserPublic:
+      type: object
+      required: [id, name]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        lastNames: {type: string}
+        nickname: {type: string}
+        aboutMe: {type: string}
+        avatar: {$ref: '#/components/schemas/FileRef'}
+        orgRoles: {type: array, items: {$ref: '#/components/schemas/OrgRoleSummary'}}
+    UserStaff:
+      allOf:
+        - $ref: '#/components/schemas/UserPublic'
+        - type: object
+          required: [status, version, createdAt, updatedAt]
+          properties:
+            isMinor: {type: boolean}
+            status: {$ref: '#/components/schemas/MemberStatus'}
+            membershipType: {$ref: '#/components/schemas/MembershipType'}
+            joinedAt: {type: string, format: date}
+            heightCm: {type: integer}
+            weightKg: {type: integer}
+            emergencyContact: {$ref: '#/components/schemas/EmergencyContact'}
+            groupId: {type: string}
+            positions: {type: array, items: {$ref: '#/components/schemas/UserPositionSummary'}}
+            version: {type: integer}
+            createdAt: {type: string, format: date-time}
+            updatedAt: {type: string, format: date-time}
+    DirectoryMember:
+      anyOf: [{$ref: '#/components/schemas/UserStaff'}, {$ref: '#/components/schemas/UserBoard'}]
+    UserBoard:
+      allOf:
+        - $ref: '#/components/schemas/UserSelf'
+        - properties:
+            birthDate: {type: string, format: date}
+            documentId: {type: string}
+            memberNumber: {type: integer}
+            leftAt: {type: string, format: date}
+    MemberInput:
+      type: object
+      properties:
+        name: {type: string, maxLength: 80}
+        lastNames: {type: [string, 'null'], maxLength: 120}
+        nickname: {type: [string, 'null'], maxLength: 60}
+        birthDate: {type: [string, 'null'], format: date}
+        documentId: {type: [string, 'null'], maxLength: 20}
+        email: {type: [string, 'null'], format: email}
+        phoneNumber: {type: [string, 'null']}
+        address: {anyOf: [{$ref: '#/components/schemas/PostalAddress'}, {type: 'null'}]}
+        aboutMe: {type: [string, 'null'], maxLength: 2000}
+        status: {enum: [active, inactive, on_leave]}
+        membershipType: {anyOf: [{$ref: '#/components/schemas/MembershipType'}, {type: 'null'}]}
+        memberNumber: {type: [integer, 'null']}
+        joinedAt: {type: [string, 'null'], format: date}
+        leftAt: {type: [string, 'null'], format: date}
+        groupId: {type: [string, 'null']}
+        heightCm: {type: [integer, 'null'], minimum: 50, maximum: 250}
+        weightKg: {type: [integer, 'null'], minimum: 10, maximum: 200}
+        sizes: {anyOf: [{$ref: '#/components/schemas/UserSizes'}, {type: 'null'}]}
+        preferredLocale: {$ref: '#/components/schemas/PreferredLocale'}
+        emergencyContact: {anyOf: [{$ref: '#/components/schemas/EmergencyContact'}, {type: 'null'}]}
+        guardians: {type: array, items: {$ref: '#/components/schemas/UserGuardian'}}
+        consent: {$ref: '#/components/schemas/UserConsentPatch'}
+        notes: {type: [string, 'null']}
     UserSelf:
       type: object
       required: [id, name, status, version, createdAt, updatedAt]
@@ -1235,3 +2607,487 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/SessionSummary"
+
+    AreaKind:
+      type: string
+      enum: [board, area]
+    AreaStatus:
+      type: string
+      enum: [active, developing, inactive]
+    MeetingFrequency:
+      type: string
+      enum: [weekly, biweekly, monthly, as_needed]
+    OrgRole:
+      type: object
+      required: [id, areaId, name, version, createdAt, updatedAt]
+      properties:
+        id: {type: string}
+        areaId: {type: string}
+        name: {type: string}
+        description: {type: ["string", "null"]}
+        isLead: {type: boolean, default: false}
+        order: {type: ["integer", "null"]}
+        holderIds: {type: array, items: {type: string}}
+        holders: {type: array, items: {$ref: '#/components/schemas/OrgRoleHolder'}}
+        vacant: {type: boolean, default: true}
+        version: {type: integer}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    OrgRolePublic:
+      type: object
+      required: [id, areaId, name]
+      properties:
+        id: {type: string}
+        areaId: {type: string}
+        name: {type: string}
+        isLead: {type: boolean, default: false}
+        order: {type: ["integer", "null"]}
+        holders: {type: array, items: {$ref: '#/components/schemas/OrgRoleHolder'}}
+    OrgRoleCreate:
+      type: object
+      required: [areaId, name]
+      properties:
+        areaId: {type: string}
+        name: {type: string}
+        description: {type: ["string", "null"]}
+        isLead: {type: boolean, default: false}
+        order: {type: ["integer", "null"]}
+        holderIds: {type: array, items: {type: string}}
+    OrgRolePatch:
+      type: object
+      required: [version]
+      description: RFC 7386 merge patch. Omit a field to keep it; null clears nullable fields.
+      properties:
+        version: {type: integer}
+        areaId: {type: ["string", "null"]}
+        name: {type: ["string", "null"]}
+        description: {type: ["string", "null"]}
+        isLead: {type: ["boolean", "null"]}
+        order: {type: ["integer", "null"]}
+    OrgRoleHoldersUpdate:
+      type: object
+      required: [holderIds, version]
+      properties:
+        holderIds: {type: array, items: {type: string}}
+        version: {type: integer}
+    Area:
+      type: object
+      required: [id, name, slug, kind, status, version, createdAt, updatedAt]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        slug: {type: string}
+        kind: {$ref: '#/components/schemas/AreaKind'}
+        description: {type: ["string", "null"]}
+        status: {$ref: '#/components/schemas/AreaStatus'}
+        order: {type: ["integer", "null"]}
+        color: {type: ["string", "null"]}
+        whatsappGroup: {type: ["string", "null"]}
+        meetingFrequency:
+          anyOf:
+            - $ref: "#/components/schemas/MeetingFrequency"
+            - type: "null"
+        notes: {type: ["string", "null"], description: Present only for board and admin.}
+        roles: {type: array, items: {$ref: '#/components/schemas/OrgRole'}}
+        version: {type: integer}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    AreaPublic:
+      type: object
+      required: [id, name, slug, kind]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        slug: {type: string}
+        kind: {$ref: '#/components/schemas/AreaKind'}
+        order: {type: ["integer", "null"]}
+        roles: {type: array, items: {$ref: '#/components/schemas/OrgRolePublic'}}
+    AreaCreate:
+      type: object
+      required: [name, slug]
+      properties:
+        name: {type: string}
+        slug: {type: string}
+        kind: {$ref: '#/components/schemas/AreaKind'}
+        description: {type: ["string", "null"]}
+        status: {$ref: '#/components/schemas/AreaStatus'}
+        order: {type: ["integer", "null"]}
+        color: {type: ["string", "null"]}
+        whatsappGroup: {type: ["string", "null"]}
+        meetingFrequency:
+          anyOf:
+            - $ref: "#/components/schemas/MeetingFrequency"
+            - type: "null"
+        notes: {type: ["string", "null"]}
+    AreaPatch:
+      type: object
+      required: [version]
+      description: RFC 7386 merge patch. Omit a field to keep it; null clears nullable fields.
+      properties:
+        version: {type: integer}
+        name: {type: ["string", "null"]}
+        slug: {type: ["string", "null"]}
+        kind:
+          anyOf:
+            - $ref: "#/components/schemas/AreaKind"
+            - type: "null"
+        description: {type: ["string", "null"]}
+        status:
+          anyOf:
+            - $ref: "#/components/schemas/AreaStatus"
+            - type: "null"
+        order: {type: ["integer", "null"]}
+        color: {type: ["string", "null"]}
+        whatsappGroup: {type: ["string", "null"]}
+        meetingFrequency:
+          anyOf:
+            - $ref: "#/components/schemas/MeetingFrequency"
+            - type: "null"
+        notes: {type: ["string", "null"]}
+    OrgChartResponse:
+      type: object
+      required: [areas]
+      properties:
+        areas: {type: array, items: {$ref: '#/components/schemas/Area'}}
+    PublicOrgChartResponse:
+      type: object
+      required: [areas]
+      properties:
+        areas: {type: array, items: {$ref: '#/components/schemas/AreaPublic'}}
+    InventoryCategory:
+      type: string
+      enum: [merch, clothing, technical, other]
+    ItemCondition:
+      type: string
+      enum: [new, good, worn, broken, lost]
+    Money:
+      type: number
+      minimum: 0
+      multipleOf: 0.01
+      description: Euro amount with at most two decimal places.
+    InventoryVariant:
+      type: object
+      required: [label]
+      properties:
+        label: {type: string}
+        quantity: {type: integer, minimum: 0, default: 0}
+        minStock: {type: integer, minimum: 0, default: 0}
+    InventoryItemCreate:
+      type: object
+      required: [name, category, variants]
+      properties:
+        name: {type: string, maxLength: 200}
+        category: {$ref: '#/components/schemas/InventoryCategory'}
+        description: {type: ["string", "null"]}
+        variants: {type: array, minItems: 1, items: {$ref: '#/components/schemas/InventoryVariant'}}
+        forSale: {type: boolean, default: false}
+        salePrice: {$ref: '#/components/schemas/Money'}
+        memberPrice: {$ref: '#/components/schemas/Money'}
+        unitCost: {$ref: '#/components/schemas/Money'}
+        supplier: {type: ["string", "null"]}
+        supplierContact: {type: ["string", "null"]}
+        supplierReference: {type: ["string", "null"]}
+        minOrderQty: {type: ["integer", "null"], minimum: 0}
+        leadTime: {type: ["string", "null"]}
+        lastOrderedAt: {type: ["string", "null"], format: date}
+        condition: {$ref: '#/components/schemas/ItemCondition'}
+        storageLocation: {type: ["string", "null"], maxLength: 200}
+        ownerId: {type: ["string", "null"]}
+        lastCountedAt: {type: ["string", "null"], format: date}
+        notes: {type: ["string", "null"]}
+    InventoryItemPatch:
+      type: object
+      required: [version]
+      description: RFC 7386 merge patch. Omit a field to keep it; null clears nullable fields.
+      properties:
+        version: {type: integer, minimum: 1}
+        name: {type: ["string", "null"]}
+        category: {$ref: '#/components/schemas/InventoryCategory'}
+        description: {type: ["string", "null"]}
+        variants: {type: array, items: {$ref: '#/components/schemas/InventoryVariant'}}
+        forSale: {type: ["boolean", "null"]}
+        salePrice: {$ref: '#/components/schemas/Money'}
+        memberPrice: {$ref: '#/components/schemas/Money'}
+        unitCost: {$ref: '#/components/schemas/Money'}
+        supplier: {type: ["string", "null"]}
+        supplierContact: {type: ["string", "null"]}
+        supplierReference: {type: ["string", "null"]}
+        minOrderQty: {type: ["integer", "null"], minimum: 0}
+        leadTime: {type: ["string", "null"]}
+        lastOrderedAt: {type: ["string", "null"], format: date}
+        condition: {$ref: '#/components/schemas/ItemCondition'}
+        storageLocation: {type: ["string", "null"]}
+        ownerId: {type: ["string", "null"]}
+        lastCountedAt: {type: ["string", "null"], format: date}
+        notes: {type: ["string", "null"]}
+        archived: {type: ["boolean", "null"]}
+    InventoryItem:
+      allOf:
+        - $ref: '#/components/schemas/InventoryItemCreate'
+        - type: object
+          required: [id, variants, totalQuantity, lowStock, unitsSold, revenue, archived, version, createdAt, updatedAt]
+          properties:
+            id: {type: string}
+            image: {$ref: '#/components/schemas/FileRef'}
+            totalQuantity: {type: integer, minimum: 0}
+            lowStock: {type: boolean}
+            unitsSold: {type: integer, minimum: 0}
+            revenue: {$ref: '#/components/schemas/Money'}
+            archived: {type: boolean}
+            version: {type: integer, minimum: 1}
+            createdAt: {type: string, format: date-time}
+            updatedAt: {type: string, format: date-time}
+    InventoryAdjustRequest:
+      type: object
+      required: [variant, delta]
+      properties:
+        variant: {type: string}
+        delta: {type: integer}
+    InventorySellRequest:
+      type: object
+      required: [variant]
+      properties:
+        variant: {type: string}
+        quantity: {type: integer, minimum: 1, default: 1}
+        unitPrice: {$ref: '#/components/schemas/Money'}
+    InventorySummary:
+      type: object
+      required: [itemCount, merchUnits, merchSaleValue, lowStockCount, uncountedCount]
+      properties:
+        itemCount: {type: integer, minimum: 0}
+        merchUnits: {type: integer, minimum: 0}
+        merchSaleValue: {$ref: '#/components/schemas/Money'}
+        lowStockCount: {type: integer, minimum: 0}
+        uncountedCount: {type: integer, minimum: 0}
+    GroupCreate:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string}
+        subtitle: {type: ["string", "null"]}
+        contact: {type: ["string", "null"]}
+        foundation: {type: ["integer", "null"], minimum: 1000, maximum: 9999}
+        history: {type: ["string", "null"]}
+        location: {anyOf: [{$ref: '#/components/schemas/GeoPoint'}, {type: 'null'}]}
+        faixa: {type: array, items: {type: string, pattern: '^#[0-9A-Fa-f]{6}$'}}
+        shirt: {type: array, items: {type: string, pattern: '^#[0-9A-Fa-f]{6}$'}}
+        trousers: {type: array, items: {type: string, pattern: '^#[0-9A-Fa-f]{6}$'}}
+        isOwn: {type: boolean, default: false}
+        website: {type: ["string", "null"], format: uri}
+        socialLinks: {anyOf: [{$ref: '#/components/schemas/SocialLinks'}, {type: 'null'}]}
+    GroupPatch:
+      type: object
+      required: [version]
+      description: RFC 7386 merge patch. Omit a field to keep it; null clears nullable fields.
+      properties:
+        version: {type: integer, minimum: 1}
+        name: {type: ["string", "null"]}
+        subtitle: {type: ["string", "null"]}
+        contact: {type: ["string", "null"]}
+        foundation: {type: ["integer", "null"], minimum: 1000, maximum: 9999}
+        history: {type: ["string", "null"]}
+        location: {anyOf: [{$ref: '#/components/schemas/GeoPoint'}, {type: 'null'}]}
+        faixa: {type: ["array", "null"], items: {type: string, pattern: '^#[0-9A-Fa-f]{6}$'}}
+        shirt: {type: ["array", "null"], items: {type: string, pattern: '^#[0-9A-Fa-f]{6}$'}}
+        trousers: {type: ["array", "null"], items: {type: string, pattern: '^#[0-9A-Fa-f]{6}$'}}
+        isOwn: {type: ["boolean", "null"]}
+        website: {type: ["string", "null"], format: uri}
+        socialLinks: {anyOf: [{$ref: '#/components/schemas/SocialLinks'}, {type: 'null'}]}
+    GroupPublic:
+      allOf:
+        - $ref: '#/components/schemas/GroupCreate'
+        - type: object
+          required: [id]
+          properties:
+            id: {type: string}
+            image: {anyOf: [{$ref: '#/components/schemas/FileRef'}, {type: 'null'}]}
+            logo: {anyOf: [{$ref: '#/components/schemas/FileRef'}, {type: 'null'}]}
+            eventIds: {type: array, items: {type: string}}
+            achievementIds: {type: array, items: {type: string}}
+            memberIds: {type: array, items: {type: string}, description: Public adult members on the own group only.}
+    Group:
+      allOf:
+        - $ref: '#/components/schemas/GroupPublic'
+        - type: object
+          required: [version, createdAt, updatedAt]
+          properties:
+            version: {type: integer, minimum: 1}
+            createdAt: {type: string, format: date-time}
+            updatedAt: {type: string, format: date-time}
+    AchievementCreate:
+      type: object
+      required: [title, year]
+      properties:
+        title: {type: string}
+        subtitle: {type: ["string", "null"]}
+        year: {type: integer, minimum: 1000, maximum: 9999}
+        groupId: {type: ["string", "null"]}
+        eventId: {type: ["string", "null"]}
+    AchievementPatch:
+      type: object
+      required: [version]
+      description: RFC 7386 merge patch. Omit a field to keep it; null clears nullable fields.
+      properties:
+        version: {type: integer, minimum: 1}
+        title: {type: ["string", "null"]}
+        subtitle: {type: ["string", "null"]}
+        year: {type: ["integer", "null"], minimum: 1000, maximum: 9999}
+        groupId: {type: ["string", "null"]}
+        eventId: {type: ["string", "null"]}
+    AchievementPublic:
+      allOf:
+        - $ref: '#/components/schemas/AchievementCreate'
+        - type: object
+          required: [id]
+          properties:
+            id: {type: string}
+            logo: {anyOf: [{$ref: '#/components/schemas/FileRef'}, {type: 'null'}]}
+    Achievement:
+      allOf:
+        - $ref: '#/components/schemas/AchievementPublic'
+        - type: object
+          required: [version, createdAt, updatedAt]
+          properties:
+            version: {type: integer, minimum: 1}
+            createdAt: {type: string, format: date-time}
+            updatedAt: {type: string, format: date-time}
+    ContractType:
+      type: string
+      enum: [dipu_catalog, grant, direct, exchange, neighbourhood_party, other]
+    ContractStatus:
+      type: string
+      enum: [to_contact, contacted, proposal_sent, negotiating, confirmed, done, invoiced, paid, discarded]
+    PaymentMethod:
+      type: string
+      enum: [transfer, cash, bizum, other]
+    ContractClient:
+      type: object
+      properties:
+        name: {type: ["string", "null"]}
+        taxId: {type: ["string", "null"]}
+        municipality: {type: ["string", "null"]}
+        address: {type: ["string", "null"]}
+    ContractContact:
+      type: object
+      properties:
+        name: {type: ["string", "null"]}
+        position: {type: ["string", "null"]}
+        phone: {type: ["string", "null"]}
+        email: {type: ["string", "null"]}
+        verifiedAt: {type: ["string", "null"], format: date}
+    ContractGrant:
+      type: object
+      properties:
+        body: {type: ["string", "null"]}
+        call: {type: ["string", "null"]}
+        applicationDeadline: {type: ["string", "null"], format: date}
+        justificationDeadline: {type: ["string", "null"], format: date}
+        requestedAmount: {$ref: '#/components/schemas/Money'}
+        grantedAmount: {$ref: '#/components/schemas/Money'}
+    ContractBilling:
+      type: object
+      properties:
+        invoiceNumber: {type: ["string", "null"]}
+        invoicedAt: {type: ["string", "null"], format: date}
+        paidAt: {type: ["string", "null"], format: date}
+        paymentMethod:
+          anyOf:
+            - $ref: '#/components/schemas/PaymentMethod'
+            - type: "null"
+    ContractCreate:
+      type: object
+      required: [title, type]
+      properties:
+        title: {type: string, maxLength: 200}
+        type: {$ref: '#/components/schemas/ContractType'}
+        status: {$ref: '#/components/schemas/ContractStatus'}
+        client: {$ref: '#/components/schemas/ContractClient'}
+        contact: {$ref: '#/components/schemas/ContractContact'}
+        amount: {$ref: '#/components/schemas/Money'}
+        vatIncluded: {type: boolean, default: false}
+        performanceDate: {type: ["string", "null"], format: date-time}
+        nextAction: {type: ["string", "null"], maxLength: 200}
+        nextActionAt: {type: ["string", "null"], format: date}
+        ownerId: {type: ["string", "null"]}
+        grant: {$ref: '#/components/schemas/ContractGrant'}
+        billing: {$ref: '#/components/schemas/ContractBilling'}
+        discardReason: {type: ["string", "null"]}
+        notes: {type: ["string", "null"]}
+    ContractPatch:
+      type: object
+      required: [version]
+      description: RFC 7386 merge patch. Omit a field to keep it; null clears nullable fields.
+      properties:
+        version: {type: integer, minimum: 1}
+        title: {type: ["string", "null"]}
+        type: {$ref: '#/components/schemas/ContractType'}
+        status: {$ref: '#/components/schemas/ContractStatus'}
+        client: {$ref: '#/components/schemas/ContractClient'}
+        contact: {$ref: '#/components/schemas/ContractContact'}
+        amount: {$ref: '#/components/schemas/Money'}
+        vatIncluded: {type: ["boolean", "null"]}
+        performanceDate: {type: ["string", "null"], format: date-time}
+        nextAction: {type: ["string", "null"]}
+        nextActionAt: {type: ["string", "null"], format: date}
+        ownerId: {type: ["string", "null"]}
+        grant: {$ref: '#/components/schemas/ContractGrant'}
+        billing: {$ref: '#/components/schemas/ContractBilling'}
+        discardReason: {type: ["string", "null"]}
+        notes: {type: ["string", "null"]}
+        archived: {type: ["boolean", "null"]}
+    Contract:
+      allOf:
+        - $ref: '#/components/schemas/ContractCreate'
+        - type: object
+          required: [id, status, vatIncluded, archived, overdue, version, createdAt, updatedAt]
+          properties:
+            id: {type: string}
+            eventId: {type: ["string", "null"]}
+            archived: {type: boolean}
+            overdue: {type: boolean}
+            version: {type: integer, minimum: 1}
+            createdAt: {type: string, format: date-time}
+            updatedAt: {type: string, format: date-time}
+    AdvanceContractRequest:
+      type: object
+      required: [version]
+      properties:
+        version: {type: integer, minimum: 1}
+    CreateEventFromContractRequest:
+      type: object
+      properties:
+        date: {type: ["string", "null"], format: date-time}
+        endDate: {type: ["string", "null"], format: date-time}
+        allDay: {type: ["boolean", "null"]}
+    CreateEventFromContractResponse:
+      type: object
+      required: [contract, event]
+      properties:
+        contract: {$ref: '#/components/schemas/Contract'}
+        event: {$ref: '#/components/schemas/Event'}
+    DipuCatalogSummary:
+      type: object
+      required: [confirmed, limit, total]
+      properties:
+        confirmed: {type: integer, minimum: 0}
+        limit: {type: integer, minimum: 0}
+        total: {type: integer, minimum: 0}
+    ContractStatusSummary:
+      type: object
+      required: [count, amount]
+      properties:
+        count: {type: integer, minimum: 0}
+        amount: {$ref: '#/components/schemas/Money'}
+    ContractSummary:
+      type: object
+      required: [confirmedIncome, openCount, openAmount, pendingPaymentAmount, overdueCount, dipuCatalog, byStatus]
+      properties:
+        confirmedIncome: {$ref: '#/components/schemas/Money'}
+        openCount: {type: integer, minimum: 0}
+        openAmount: {$ref: '#/components/schemas/Money'}
+        pendingPaymentAmount: {$ref: '#/components/schemas/Money'}
+        overdueCount: {type: integer, minimum: 0}
+        dipuCatalog: {$ref: '#/components/schemas/DipuCatalogSummary'}
+        byStatus:
+          type: object
+          additionalProperties: {$ref: '#/components/schemas/ContractStatusSummary'}

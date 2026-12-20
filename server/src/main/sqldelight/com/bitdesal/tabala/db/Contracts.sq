@@ -1,0 +1,146 @@
+listIds:
+SELECT id
+FROM contracts
+WHERE (:type = '' OR type = :type)
+  AND (:statuses = '' OR instr(:statuses, '|' || status || '|') > 0)
+  AND (:ownerId = '' OR owner_id = :ownerId)
+  AND (
+    :overdue = -1
+    OR (
+      :overdue = 1
+      AND next_action_at IS NOT NULL
+      AND next_action_at < :today
+      AND status NOT IN ('paid', 'discarded')
+      AND archived = 0
+    )
+    OR (
+      :overdue = 0
+      AND (
+        next_action_at IS NULL
+        OR next_action_at >= :today
+        OR status IN ('paid', 'discarded')
+        OR archived != 0
+      )
+    )
+  )
+  AND archived = :archived
+  AND (
+    :applyYear = 0
+    OR (
+      (performance_date IS NOT NULL AND performance_date >= :yearStart AND performance_date < :yearEnd)
+      OR (performance_date IS NULL AND updated_at >= :yearStart AND updated_at < :yearEnd)
+    )
+  )
+  AND (
+    :search = ''
+    OR instr(lower(
+      title || ' ' || coalesce(client_name, '') || ' ' || coalesce(client_municipality, '')
+    ), lower(:search)) > 0
+  )
+ORDER BY CASE WHEN :ordering = 'updatedAt' THEN updated_at END,
+         CASE WHEN :ordering = '-updatedAt' THEN updated_at END DESC,
+         CASE WHEN :ordering = 'performanceDate' THEN performance_date END,
+         CASE WHEN :ordering = '-performanceDate' THEN performance_date END DESC,
+         CASE WHEN :ordering = 'nextActionAt' THEN next_action_at END,
+         CASE WHEN :ordering = '-nextActionAt' THEN next_action_at END DESC,
+         CASE WHEN :ordering = 'amount' THEN amount_cents END,
+         CASE WHEN :ordering = '-amount' THEN amount_cents END DESC,
+         CASE WHEN :ordering = 'title' THEN title END COLLATE NOCASE,
+         CASE WHEN :ordering = '-title' THEN title END COLLATE NOCASE DESC,
+         id;
+
+findById:
+SELECT *
+FROM contracts
+WHERE id = :id;
+
+rowsInYear:
+SELECT type, status, amount_cents, next_action_at
+FROM contracts
+WHERE archived = 0
+  AND (
+    (performance_date IS NOT NULL AND performance_date >= :yearStart AND performance_date < :yearEnd)
+    OR (performance_date IS NULL AND updated_at >= :yearStart AND updated_at < :yearEnd)
+  );
+
+insertContract:
+INSERT INTO contracts (
+  id, title, type, status,
+  client_name, client_tax_id, client_municipality, client_address,
+  contact_name, contact_position, contact_phone, contact_email, contact_verified_at,
+  amount_cents, vat_included, performance_date, next_action_at, next_action, owner_id,
+  grant_body, grant_call, grant_application_deadline, grant_justification_deadline,
+  grant_requested_amount_cents, grant_granted_amount_cents,
+  billing_invoice_number, billing_invoiced_at, billing_paid_at, billing_payment_method,
+  discard_reason, notes, archived, version, created_at, updated_at
+) VALUES (
+  :id, :title, :type, :status,
+  :clientName, :clientTaxId, :clientMunicipality, :clientAddress,
+  :contactName, :contactPosition, :contactPhone, :contactEmail, :contactVerifiedAt,
+  :amountCents, :vatIncluded, :performanceDate, :nextActionAt, :nextAction, :ownerId,
+  :grantBody, :grantCall, :grantApplicationDeadline, :grantJustificationDeadline,
+  :grantRequestedAmountCents, :grantGrantedAmountCents,
+  :billingInvoiceNumber, :billingInvoicedAt, :billingPaidAt, :billingPaymentMethod,
+  :discardReason, :notes, :archived, :version, :createdAt, :updatedAt
+);
+
+updateContract:
+UPDATE contracts SET
+  title = :title,
+  type = :type,
+  status = :status,
+  client_name = :clientName,
+  client_tax_id = :clientTaxId,
+  client_municipality = :clientMunicipality,
+  client_address = :clientAddress,
+  contact_name = :contactName,
+  contact_position = :contactPosition,
+  contact_phone = :contactPhone,
+  contact_email = :contactEmail,
+  contact_verified_at = :contactVerifiedAt,
+  amount_cents = :amountCents,
+  vat_included = :vatIncluded,
+  performance_date = :performanceDate,
+  next_action_at = :nextActionAt,
+  next_action = :nextAction,
+  owner_id = :ownerId,
+  grant_body = :grantBody,
+  grant_call = :grantCall,
+  grant_application_deadline = :grantApplicationDeadline,
+  grant_justification_deadline = :grantJustificationDeadline,
+  grant_requested_amount_cents = :grantRequestedAmountCents,
+  grant_granted_amount_cents = :grantGrantedAmountCents,
+  billing_invoice_number = :billingInvoiceNumber,
+  billing_invoiced_at = :billingInvoicedAt,
+  billing_paid_at = :billingPaidAt,
+  billing_payment_method = :billingPaymentMethod,
+  discard_reason = :discardReason,
+  notes = :notes,
+  archived = :archived,
+  version = :newVersion,
+  updated_at = :updatedAt
+WHERE id = :id
+  AND version = :expectedVersion
+RETURNING id;
+
+linkEvent:
+UPDATE contracts
+SET event_id = :eventId,
+    version = version + 1,
+    updated_at = :updatedAt
+WHERE id = :id
+  AND version = :expectedVersion
+  AND event_id IS NULL
+RETURNING id;
+
+archiveContract:
+UPDATE contracts
+SET archived = 1,
+    version = version + 1,
+    updated_at = :updatedAt
+WHERE id = :id
+  AND archived = 0;
+
+deleteContract:
+DELETE FROM contracts
+WHERE id = :id;

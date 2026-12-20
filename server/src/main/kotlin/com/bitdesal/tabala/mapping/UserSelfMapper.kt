@@ -57,7 +57,7 @@ class UserSelfMapper(
         )
     }
 
-    internal fun readUserSelf(db: TabalaDatabase, userId: String): UserSelf {
+    internal fun readUserSelf(db: TabalaDatabase, userId: String, includeAllGuardians: Boolean = false): UserSelf {
         val q = db.authQueries
         val userRow = q.findUserById(userId).executeAsOneOrNull()
             ?: throw AppException(
@@ -73,7 +73,7 @@ class UserSelfMapper(
         val today = LocalDate(madridToday.year, madridToday.monthValue, madridToday.dayOfMonth)
         val isMinor = FieldValidators.isMinorOnDate(birthDate, today)
 
-        val guardians = if (isMinor) {
+        val guardians = if (isMinor || includeAllGuardians) {
             q.findGuardiansByUserId(userId).executeAsList().map { g ->
                 UserGuardian(
                     name = g.name,

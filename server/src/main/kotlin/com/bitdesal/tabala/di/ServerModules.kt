@@ -13,7 +13,21 @@ import com.bitdesal.tabala.files.FileAccessPolicy
 import com.bitdesal.tabala.files.FileStorageService
 import com.bitdesal.tabala.files.ImagePipeline
 import com.bitdesal.tabala.http.TokenBucketStore
+import com.bitdesal.tabala.contracts.ContractService
+import com.bitdesal.tabala.events.EventService
+import com.bitdesal.tabala.groups.AchievementService
+import com.bitdesal.tabala.groups.GroupService
+import com.bitdesal.tabala.inventory.InventoryService
+import com.bitdesal.tabala.mapping.ContractMapper
+import com.bitdesal.tabala.mapping.EventMapper
+import com.bitdesal.tabala.mapping.GroupAchievementMapper
+import com.bitdesal.tabala.mapping.InventoryMapper
+import com.bitdesal.tabala.mapping.OrgChartMapper
+import com.bitdesal.tabala.mapping.UserMapper
+import com.bitdesal.tabala.orgchart.OrgChartService
 import com.bitdesal.tabala.mapping.UserSelfMapper
+import com.bitdesal.tabala.users.AccountAdminService
+import com.bitdesal.tabala.users.UserService
 import com.bitdesal.tabala.me.MeExportService
 import com.bitdesal.tabala.routes.UserSelfLoader
 import kotlinx.serialization.ExperimentalSerializationApi
@@ -62,6 +76,28 @@ fun serverModules(
         )
     }
     single<UserSelfLoader> { get<UserSelfMapper>() }
+    single { EventMapper(config.publicBaseUrl) }
+    single { EventService(get(), get(), get(), get()) }
+    single { OrgChartMapper(config.publicBaseUrl) }
+    single { OrgChartService(get(), get(), get()) }
+    single { InventoryMapper(config.publicBaseUrl) }
+    single { InventoryService(get(), get(), get(), get()) }
+    single { ContractMapper() }
+    single {
+        ContractService(
+            access = get(),
+            mapper = get(),
+            events = get(),
+            dipuCatalogLimit = get<EnvConfig>().dipuCatalogLimit,
+            clock = get(),
+        )
+    }
+    single { GroupAchievementMapper(config.publicBaseUrl) }
+    single { GroupService(get(), get(), get(), get()) }
+    single { AchievementService(get(), get(), get(), get()) }
+    single { UserMapper(get(), config.publicBaseUrl) }
+    single { UserService(get(), get(), get(), get(), get()) }
+    single { AccountAdminService(get(), get(), get(), get(), get()) }
     single {
         MeExportService(
             databaseAccess = get(),

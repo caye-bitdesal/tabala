@@ -1,0 +1,175 @@
+listIds:
+SELECT i.id
+FROM inventory_items i
+WHERE (:category = '' OR i.category = :category)
+  AND (:forSale = -1 OR i.for_sale = :forSale)
+  AND i.archived = :archived
+  AND (
+    :lowStock = -1
+    OR (:lowStock = 1 AND EXISTS (
+      SELECT 1 FROM inventory_variants v
+      WHERE v.item_id = i.id AND v.quantity <= v.min_stock
+    ))
+    OR (:lowStock = 0 AND NOT EXISTS (
+      SELECT 1 FROM inventory_variants v
+      WHERE v.item_id = i.id AND v.quantity <= v.min_stock
+    ))
+  )
+  AND (
+    :search = ''
+    OR instr(lower(
+      i.name || ' ' || coalesce(i.description, '') || ' ' ||
+      coalesce(i.supplier, '') || ' ' || coalesce(i.storage_location, '')
+    ), lower(:search)) > 0
+  )
+ORDER BY CASE WHEN :ordering = 'name' THEN i.name END COLLATE NOCASE,
+         CASE WHEN :ordering = '-name' THEN i.name END COLLATE NOCASE DESC,
+         CASE WHEN :ordering = 'updatedAt' THEN i.updated_at END,
+         CASE WHEN :ordering = '-updatedAt' THEN i.updated_at END DESC,
+         CASE WHEN :ordering = 'salePrice' THEN i.sale_price_cents END,
+         CASE WHEN :ordering = '-salePrice' THEN i.sale_price_cents END DESC,
+         i.id;
+
+findById:
+SELECT *
+FROM inventory_items
+WHERE id = :id;
+
+variantsForItem:
+SELECT label, quantity, min_stock
+FROM inventory_variants
+WHERE item_id = :itemId
+ORDER BY label COLLATE NOCASE;
+
+insertItem:
+INSERT INTO inventory_items (
+  id, name, category, description, for_sale,
+  sale_price_cents, member_price_cents, unit_cost_cents,
+  supplier, supplier_contact, supplier_reference, min_order_qty, lead_time, last_ordered_at,
+  condition, storage_location, owner_id, last_counted_at, notes,
+  version, created_at, updated_at
+) VALUES (
+  :id, :name, :category, :description, :forSale,
+  :salePriceCents, :memberPriceCents, :unitCostCents,
+  :supplier, :supplierContact, :supplierReference, :minOrderQty, :leadTime, :lastOrderedAt,
+  :condition, :storageLocation, :ownerId, :lastCountedAt, :notes,
+  :version, :createdAt, :updatedAt
+);
+
+updateItem:
+UPDATE inventory_items SET
+  name = :name,
+  category = :category,
+  description = :description,
+  for_sale = :forSale,
+  sale_price_cents = :salePriceCents,
+  member_price_cents = :memberPriceCents,
+  unit_cost_cents = :unitCostCents,
+  supplier = :supplier,
+  supplier_contact = :supplierContact,
+  supplier_reference = :supplierReference,
+  min_order_qty = :minOrderQty,
+  lead_time = :leadTime,
+  last_ordered_at = :lastOrderedAt,
+  condition = :condition,
+  storage_location = :storageLocation,
+  owner_id = :ownerId,
+  last_counted_at = :lastCountedAt,
+  notes = :notes,
+  archived = :archived,
+  version = :newVersion,
+  updated_at = :updatedAt
+WHERE id = :id
+  AND version = :expectedVersion
+RETURNING id;
+
+deleteVariants:
+DELETE FROM inventory_variants
+WHERE item_id = :itemId;
+
+insertVariant:
+INSERT INTO inventory_variants (item_id, label, quantity, min_stock)
+VALUES (:itemId, :label, :quantity, :minStock);
+
+adjustVariantQuantity:
+UPDATE inventory_variants
+SET quantity = quantity + :delta
+WHERE item_id = :itemId
+  AND label = :label
+  AND quantity + :delta >= 0
+RETURNING quantity;
+
+decrementVariantForSale:
+UPDATE inventory_variants
+SET quantity = quantity - :qty
+WHERE item_id = :itemId
+  AND label = :label
+  AND quantity >= :qty
+RETURNING quantity;
+
+applySaleCounters:
+UPDATE inventory_items
+SET units_sold = units_sold + :qty,
+    revenue_cents = revenue_cents + :revenueCents,
+    version = version + 1,
+    updated_at = :updatedAt
+WHERE id = :id;
+
+touchItem:
+UPDATE inventory_items
+SET version = version + 1,
+    updated_at = :updatedAt
+WHERE id = :id;
+
+archiveItem:
+UPDATE inventory_items
+SET archived = 1,
+    version = version + 1,
+    updated_at = :updatedAt
+WHERE id = :id
+  AND archived = 0;
+
+deleteItem:
+DELETE FROM inventory_items
+WHERE id = :id;
+
+updateImageFileId:
+UPDATE inventory_items
+SET image_file_id = :imageFileId,
+    version = version + 1,
+    updated_at = :updatedAt
+WHERE id = :id;
+
+countActiveItems:
+SELECT count(*)
+FROM inventory_items
+WHERE archived = 0;
+
+sumMerchUnits:
+SELECT coalesce(sum(v.quantity), 0)
+FROM inventory_variants v
+JOIN inventory_items i ON i.id = v.item_id
+WHERE i.archived = 0
+  AND i.category = 'merch';
+
+sumMerchSaleValueCents:
+SELECT coalesce(sum(v.quantity * coalesce(i.sale_price_cents, 0)), 0)
+FROM inventory_variants v
+JOIN inventory_items i ON i.id = v.item_id
+WHERE i.archived = 0
+  AND i.category = 'merch';
+
+countLowStock:
+SELECT count(*)
+FROM inventory_items i
+WHERE i.archived = 0
+  AND EXISTS (
+    SELECT 1 FROM inventory_variants v
+    WHERE v.item_id = i.id AND v.quantity <= v.min_stock
+  );
+
+countUncounted:
+SELECT count(*)
+FROM inventory_items
+WHERE archived = 0
+  AND last_counted_at IS NULL;

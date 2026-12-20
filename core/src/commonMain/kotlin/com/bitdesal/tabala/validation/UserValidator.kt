@@ -19,6 +19,7 @@ object UserValidator {
         FieldValidators.validateOptionalPhone(errors, "phoneNumber", input.phoneNumber)
         FieldValidators.validateOptionalText(errors, "aboutMe", input.aboutMe, USER_ABOUT_ME_MAX_LENGTH)
         validateHeight(errors, input.heightCm)
+        validateWeight(errors, input.weightKg)
         validateEmergencyContact(errors, input.emergencyContact)
         validateGuardians(errors, input.birthDate, input.guardians, today)
         return ValidationResult(errors)
@@ -57,6 +58,9 @@ object UserValidator {
         if (input.heightCm is PatchField.Value) {
             validateHeight(errors, input.heightCm.value)
         }
+        if (input.weightKg is PatchField.Value) {
+            validateWeight(errors, input.weightKg.value)
+        }
         if (input.emergencyContact is PatchField.Value) {
             validateEmergencyContact(errors, input.emergencyContact.value)
         }
@@ -84,6 +88,12 @@ object UserValidator {
     private fun validateHeight(errors: MutableMap<String, String>, heightCm: Int?) {
         if (heightCm != null && heightCm !in USER_HEIGHT_MIN_CM..USER_HEIGHT_MAX_CM) {
             errors["heightCm"] = "out_of_range"
+        }
+    }
+
+    private fun validateWeight(errors: MutableMap<String, String>, weightKg: Int?) {
+        if (weightKg != null && weightKg !in USER_WEIGHT_MIN_KG..USER_WEIGHT_MAX_KG) {
+            errors["weightKg"] = "out_of_range"
         }
     }
 

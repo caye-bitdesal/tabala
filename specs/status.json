@@ -24,6 +24,16 @@
     "spec-configuracio"
   ],
   "specs": {
+    "spec-05-members": {
+      "note": "Member directory at /members and /members/{id}, account administration, privacy and public API.",
+      "tasks": {
+        "T1": "done",
+        "T2": "done",
+        "T3": "done",
+        "T4": "done",
+        "T5": "done"
+      }
+    },
     "platform-server-infra": {
       "note": "Ktor foundation: EnvConfig, DatabaseAccess pool, plugins, GET /api/health, ApiErrorResponse en :core.",
       "tasks": {
@@ -105,6 +115,41 @@
         "T7": "done",
         "T8": "done",
         "T9": "done"
+      }
+    },
+    "spec-03-calendar": {
+      "note": "Full Calendari: events CRUD, media, ICS export, public feed, and web month/list UI.",
+      "tasks": {
+        "T1": "done",
+        "T2": "done",
+        "T3": "done",
+        "T4": "done"
+      }
+    },
+    "spec-04-inventory": {
+      "note": "Board inventory: items, variants, atomic adjust and sell, protected images, and the /inventory screen.",
+      "tasks": {
+        "T1": "done",
+        "T2": "done",
+        "T3": "done",
+        "T4": "done"
+      }
+    },
+    "spec-02-contracts": {
+      "note": "Board contracts: Kanban and table, summary, Diputació confirmation, and create-event.",
+      "tasks": {
+        "T1": "done",
+        "T2": "done",
+        "T3": "done",
+        "T4": "done"
+      }
+    },
+    "spec-groups-achievements": {
+      "note": "Groups and achievements backend plus the public API: own-group guard, derived members, and typed client.",
+      "tasks": {
+        "T1": "done",
+        "T2": "done",
+        "T3": "done"
       }
     }
   }

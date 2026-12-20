@@ -47,6 +47,7 @@
 
     <string name="action_cancel">Cancel·la</string>
     <string name="action_save">DESA</string>
+    <string name="action_create">CREA</string>
     <string name="action_retry">Torna-ho a provar</string>
     <string name="action_reload">Recarrega</string>
     <string name="action_close">Tanca</string>

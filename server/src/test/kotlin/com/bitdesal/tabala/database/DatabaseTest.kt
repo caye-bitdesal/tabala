@@ -30,7 +30,7 @@ class DatabaseTest {
             val driver = access.writerDriverForTests()
 
             assertEquals(
-                listOf("1", "2"),
+                listOf("1", "2", "3"),
                 driver.queryStrings("SELECT version FROM flyway_schema_history WHERE success = 1 ORDER BY installed_rank"),
             )
             assertEquals(8L, driver.queryLong("SELECT count(*) FROM areas"))
@@ -61,7 +61,7 @@ class DatabaseTest {
 
         openDatabaseAccess(path).use { access ->
             val driver = access.writerDriverForTests()
-            assertEquals(2L, driver.queryLong("SELECT count(*) FROM flyway_schema_history WHERE success = 1"))
+            assertEquals(3L, driver.queryLong("SELECT count(*) FROM flyway_schema_history WHERE success = 1"))
             assertEquals(8L, driver.queryLong("SELECT count(*) FROM areas"))
             assertEquals(40L, driver.queryLong("SELECT count(*) FROM org_roles"))
             assertEquals(10L, driver.queryLong("SELECT count(*) FROM position_types"))
