@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.bitdesal.tabala.api.ErrorCodes
 import com.bitdesal.tabala.api.Permission
 import com.bitdesal.tabala.api.client.ApiClientException
+import com.bitdesal.tabala.feature.members.MemberImage
 import com.bitdesal.tabala.model.Figure
 import com.bitdesal.tabala.model.FigureCreate
 import com.bitdesal.tabala.model.PositionType
@@ -16,6 +17,15 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 enum class FigureError { CONFLICT, DUPLICATE, INVALID, IN_USE, FAILED, IMAGE }
+
+internal suspend fun FiguresRepository.attach(id: String, selected: MemberImage): Boolean = try {
+    image(id, selected)
+    true
+} catch (cancelled: CancellationException) {
+    throw cancelled
+} catch (_: Exception) {
+    false
+}
 
 internal fun Exception.figureError(): FigureError {
     if (this is CancellationException) throw this
@@ -63,11 +73,12 @@ class FiguresViewModel(private val repository: FiguresRepository, permissions: C
         mutable.update { it.copy(figures = figures, types = types) }
     }
 
-    fun create(input: FigureCreate) {
+    fun create(input: FigureCreate, image: MemberImage?) {
         if (!state.value.canWrite) return
         run {
             val created = repository.create(input)
-            mutable.update { it.copy(createdId = created.id) }
+            val uploadFailed = image != null && !repository.attach(created.id, image)
+            mutable.update { it.copy(createdId = created.id, error = if (uploadFailed) FigureError.IMAGE else null) }
         }
     }
 

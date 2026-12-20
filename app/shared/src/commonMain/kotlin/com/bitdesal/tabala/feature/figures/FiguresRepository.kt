@@ -15,6 +15,7 @@ interface FiguresRepository {
     suspend fun create(input: FigureCreate): Figure
     suspend fun update(original: Figure, input: FigureCreate): Figure
     suspend fun delete(id: String)
+    suspend fun preview(file: FileRef): ByteArray
     suspend fun image(id: String, image: MemberImage?)
     suspend fun replace(id: String, request: PutFigurePositionsRequest): Figure
     suspend fun types(): List<PositionType>
@@ -53,6 +54,7 @@ class DefaultFiguresRepository(
     override suspend fun update(original: Figure, input: FigureCreate) = api.patchFigure(original.id, input.patch(original))
     override suspend fun delete(id: String) = api.deleteFigure(id)
     override suspend fun replace(id: String, request: PutFigurePositionsRequest) = api.putFigurePositions(id, request)
+    override suspend fun preview(file: FileRef) = api.avatarBytes(file, thumbnail = false)
     override suspend fun image(id: String, image: MemberImage?) {
         if (image == null) api.deleteFigureImage(id) else api.uploadFigureImage(id, image.bytes, image.name, image.type)
     }

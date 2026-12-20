@@ -97,7 +97,7 @@ class FigureEditorViewModelTest {
     }
 }
 
-private class FakeFigures : FiguresRepository {
+internal class FakeFigures : FiguresRepository {
     var figure = original
     var request: PutFigurePositionsRequest? = null
     var directoryReads = 0
@@ -121,6 +121,7 @@ private class FakeFigures : FiguresRepository {
     override suspend fun create(input: FigureCreate): Figure = error("Unexpected create")
     override suspend fun update(original: Figure, input: FigureCreate): Figure = error("Unexpected update")
     override suspend fun delete(id: String): Unit = error("Unexpected delete")
+    override suspend fun preview(file: FileRef): ByteArray = error("Unexpected preview")
     override suspend fun image(id: String, image: MemberImage?): Unit = error("Unexpected upload")
     override suspend fun saveType(type: PositionType?, name: String): PositionType = error("Unexpected type write")
     override suspend fun deleteType(id: String): Unit = error("Unexpected type deletion")

@@ -99,7 +99,7 @@ class FigureEditorViewModel(
 
     fun remove() = mutable.update { if (it.editable) it.copy(draft = it.draft - it.selected) else it }
     fun discard() = mutable.update {
-        if (it.editable) it.copy(draft = it.figure?.cells().orEmpty(), error = null) else it
+        if (it.canWrite && !it.busy) it.copy(draft = it.figure?.cells().orEmpty(), error = null) else it
     }
 
     fun save() {
@@ -109,11 +109,20 @@ class FigureEditorViewModel(
         perform { accept(repository.replace(id, input)) }
     }
 
-    fun update(input: FigureCreate) {
+    fun update(input: FigureCreate, image: MemberImage?) {
         val current = state.value
         val figure = current.figure ?: return
-        if (current.editable && !current.dirty) perform { accept(repository.update(figure, input)) }
+        if (current.editable && !current.dirty) perform {
+            val saved = repository.update(figure, input)
+            accept(saved)
+            if (image != null) {
+                if (repository.attach(id, image)) accept(repository.get(id))
+                else mutable.update { it.copy(error = FigureError.IMAGE) }
+            }
+        }
     }
+
+    suspend fun preview(file: FileRef) = repository.preview(file)
 
     fun image(image: MemberImage?) {
         if (!state.value.editable || state.value.dirty) return

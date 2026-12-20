@@ -5,7 +5,7 @@ package com.bitdesal.tabala.platform
 import com.bitdesal.tabala.feature.members.MemberImage
 import kotlin.io.encoding.Base64
 
-private fun selectImage(done: (String, String, String) -> Unit): Unit = js(
+private fun selectImage(maxBytes: Int, done: (String, String, String) -> Unit): Unit = js(
     """(() => {
         const input = document.createElement('input');
         input.type = 'file';
@@ -13,7 +13,7 @@ private fun selectImage(done: (String, String, String) -> Unit): Unit = js(
         input.onchange = () => {
             const file = input.files[0];
             if (!file) return;
-            if (!file.size || file.size > 5242880 || !input.accept.split(',').includes(file.type)) {
+            if (!file.size || file.size > maxBytes || !input.accept.split(',').includes(file.type)) {
                 done('', '', '');
                 return;
             }
@@ -26,8 +26,8 @@ private fun selectImage(done: (String, String, String) -> Unit): Unit = js(
     })()""",
 )
 
-internal actual val memberImagePicker: MemberImagePicker? = MemberImagePicker { result ->
-    selectImage { name, type, data ->
+internal actual val memberImagePicker: MemberImagePicker? = MemberImagePicker { maxBytes, result ->
+    selectImage(maxBytes) { name, type, data ->
         result(if (data.isEmpty()) null else MemberImage(Base64.decode(data), name, type))
     }
 }

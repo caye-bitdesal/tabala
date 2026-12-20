@@ -134,9 +134,12 @@ object ShellNavigationPolicy {
     fun visibleTabs(permissions: Collection<String>): List<ShellTab> =
         visibleSections(permissions).map { it.toShellTab() }
 
+    private val figurePath = Regex("${ShellRoutes.FIGURES}/([A-Za-z0-9_-]+)")
     private val memberPath = Regex("${ShellRoutes.MEMBERS}/([A-Za-z0-9_-]+)")
     private val eventPath = Regex("${ShellRoutes.CALENDAR}/([A-Za-z0-9_-]+)")
     private val contractPath = Regex("${ShellRoutes.CONTRACTS}/([A-Za-z0-9_-]+)")
+
+    fun figureId(route: String): String? = figurePath.matchEntire(normalizePath(route))?.groupValues?.get(1)
 
     fun memberId(route: String): String? = memberPath.matchEntire(normalizePath(route))?.groupValues?.get(1)
 
@@ -147,6 +150,7 @@ object ShellNavigationPolicy {
     fun sectionPath(route: String): String {
         val normalized = normalizePath(route)
         return when {
+            figureId(normalized) != null -> ShellRoutes.FIGURES
             memberId(normalized) != null -> ShellRoutes.MEMBERS
             eventId(normalized) != null -> ShellRoutes.CALENDAR
             contractId(normalized) != null -> ShellRoutes.CONTRACTS
