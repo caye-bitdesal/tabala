@@ -28,6 +28,8 @@ import com.bitdesal.tabala.me.MeExportService
 import com.bitdesal.tabala.contracts.ContractService
 import com.bitdesal.tabala.events.EventService
 import com.bitdesal.tabala.groups.AchievementService
+import com.bitdesal.tabala.figures.FigureService
+import com.bitdesal.tabala.figures.PositionTypeService
 import com.bitdesal.tabala.groups.GroupService
 import com.bitdesal.tabala.inventory.InventoryService
 import com.bitdesal.tabala.orgchart.OrgChartService
@@ -36,7 +38,9 @@ import com.bitdesal.tabala.routes.registerContractRoutes
 import com.bitdesal.tabala.routes.registerEventRoutes
 import com.bitdesal.tabala.routes.registerInventoryRoutes
 import com.bitdesal.tabala.routes.registerOrgChartRoutes
+import com.bitdesal.tabala.routes.registerFigureRoutes
 import com.bitdesal.tabala.routes.registerGroupAchievementRoutes
+import com.bitdesal.tabala.routes.registerPublicFigures
 import com.bitdesal.tabala.routes.registerPublicEvents
 import com.bitdesal.tabala.routes.registerPublicGroups
 import com.bitdesal.tabala.routes.registerPublicOrgChart
@@ -110,6 +114,8 @@ fun Application.module(
     val orgChartService by inject<OrgChartService>()
     val inventoryService by inject<InventoryService>()
     val contractService by inject<ContractService>()
+    val figures by inject<FigureService>()
+    val positionTypes by inject<PositionTypeService>()
     val groupService by inject<GroupService>()
     val achievementService by inject<AchievementService>()
 
@@ -146,6 +152,7 @@ fun Application.module(
             registerPublicEvents(eventService)
             registerPublicOrgChart(orgChartService)
             registerPublicGroups(groupService, achievementService)
+            registerPublicFigures(figures, positionTypes)
             get {
                 call.respond(HttpStatusCode.NoContent)
             }
@@ -175,6 +182,7 @@ fun Application.module(
                 registerOrgChartRoutes(orgChartService)
                 registerInventoryRoutes(inventoryService, tokenBucketStore, config.rateLimitingEnabled)
                 registerContractRoutes(contractService)
+                registerFigureRoutes(figures, positionTypes, tokenBucketStore, config.rateLimitingEnabled)
                 registerGroupAchievementRoutes(
                     groupService,
                     achievementService,

@@ -77,7 +77,7 @@ private fun ApplicationCall.achievementFilter() = AchievementListFilter(
     sort = request.queryParameters["sort"] ?: "-year",
 )
 
-private suspend fun ApplicationCall.receiveImage(store: suspend (PartData.FileItem) -> FileRef): FileRef {
+internal suspend fun ApplicationCall.receiveImage(store: suspend (PartData.FileItem) -> FileRef): FileRef {
     if (!request.contentType().match(ContentType.MultiPart.FormData)) invalid()
     var ref: FileRef? = null
     receiveMultipart().forEachPart { part ->
