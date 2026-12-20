@@ -1,0 +1,74 @@
+listFigureIds:
+SELECT id FROM figures
+WHERE (:statusFilter = '' OR status = :statusFilter)
+  AND (:publicOnly = 0 OR status IS NULL OR status <> 'retired')
+  AND instr(lower(name), lower(:search)) > 0
+ORDER BY name COLLATE NOCASE, id;
+
+figureById:
+SELECT * FROM figures WHERE id = :id;
+
+figureIdByName:
+SELECT id FROM figures WHERE name = :name;
+
+insertFigure:
+INSERT INTO figures (id, name, description, levels, people_required, difficulty, status, first_performed_at,
+                     video_url, created_at, updated_at)
+VALUES (:id, :name, :description, :levels, :people, :difficulty, :status, :firstPerformed, :videoUrl, :now, :now);
+
+updateFigure:
+UPDATE figures SET name = :name, description = :description, levels = :levels, people_required = :people,
+    difficulty = :difficulty, status = :status, first_performed_at = :firstPerformed, video_url = :videoUrl,
+    updated_at = :now, version = version + 1
+WHERE id = :id AND version = :expected RETURNING id;
+
+updateFigureImage:
+UPDATE figures SET image_file_id = :fileId, updated_at = :now, version = version + 1 WHERE id = :id;
+
+deleteFigure:
+DELETE FROM figures WHERE id = :id;
+
+figurePositions:
+SELECT p.id, p.figure_id, p.position_type_id, p.user_id, p.x, p.y, p.z, p.created_at, p.updated_at,
+       visible.id AS public_user_id
+FROM positions AS p
+JOIN position_types AS t ON t.id = p.position_type_id
+LEFT JOIN users AS visible ON visible.id = p.user_id AND visible.status = 'active'
+    AND visible.consent_public_profile = 1 AND (visible.birth_date IS NULL OR visible.birth_date <= :cutoff)
+WHERE p.figure_id = :figureId ORDER BY p.z, p.y, p.x;
+
+assignableIds:
+SELECT id FROM users WHERE status <> 'deleted' AND id IN :ids;
+
+bumpFigureVersion:
+UPDATE figures SET version = version + 1, updated_at = :now
+WHERE id = :id AND version = :expected RETURNING id;
+
+clearPositions:
+DELETE FROM positions WHERE figure_id = :figureId;
+
+insertPosition:
+INSERT INTO positions (id, figure_id, position_type_id, user_id, x, y, z, created_at, updated_at)
+VALUES (:id, :figureId, :typeId, :userId, :x, :y, :z, :created, :now);
+
+allPositionTypes:
+SELECT * FROM position_types ORDER BY name COLLATE NOCASE, id;
+
+positionTypeById:
+SELECT * FROM position_types WHERE id = :id;
+
+positionTypeIdByName:
+SELECT id FROM position_types WHERE name = :name;
+
+insertPositionType:
+INSERT INTO position_types (id, name, created_at, updated_at) VALUES (:id, :name, :now, :now);
+
+updatePositionType:
+UPDATE position_types SET name = :name, version = version + 1, updated_at = :now
+WHERE id = :id AND version = :expected RETURNING id;
+
+positionTypeUsage:
+SELECT count(*) FROM positions WHERE position_type_id = :id;
+
+deletePositionType:
+DELETE FROM position_types WHERE id = :id;
