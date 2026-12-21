@@ -4,8 +4,9 @@
 
 | | |
 |---|---|
-| Versión | 1.3 (24/11/2026): alineación con repo Tabala (SQLDelight, módulos `:core`…); junta puede editar figuras; clarificaciones API/RGPD/deploy |
-| Modelo de datos | v0.2 (este documento sustituye a `backend/data-model/data-model.json` v0.1 donde haya diferencias) |
+| Versión | 1.4 (21/12/2026): figuras en tres capas — **plantilla** (`FigureTemplate`), **repertorio** (`Figure`) y **alineación** por evento (`Lineup`); API y UI actualizadas (§5.10–§5.11) |
+| Versión anterior | 1.3 (24/11/2026): alineación con repo Tabala (SQLDelight, módulos `:core`…); junta puede editar figuras; clarificaciones API/RGPD/deploy |
+| Modelo de datos | v0.3 (extiende v0.2 con plantillas y alineaciones; ver §5.10–§5.11). Sustituye a `backend/data-model/data-model.json` v0.1 donde haya diferencias. |
 | Idioma del código | Inglés (nombres de clases, campos, endpoints, valores de enumerados) |
 | Idiomas de la interfaz | Valencià (por defecto), Castellano y English (§7.5) |
 | Dominios | `api.muixerangadelx.com` (API) · `admin.muixerangadelx.com` (webapp de gestión) |
@@ -48,7 +49,7 @@ La **Muixeranga d'Elx** es una asociación cultural de Elx (unas 50 personas) qu
   | SPEC-03 | Calendari | Ensayos, actuaciones, talleres, diades y plazos; exportación JSON e iCalendar. |
   | SPEC-04 | Inventari | Merchandising, indumentaria y material de la colla. |
   | SPEC-05 | Membres | Personas de la colla, sus datos, consentimientos y cargos. |
-  | SPEC-06 | Figures | Repertorio de figuras y posiciones de cada persona (**entrega 3**, §11). |
+  | SPEC-06 | Figures | Repertorio, **plantilles** (estructura) y **alineacions** (repartiment per esdeveniment) (**entrega 3**, §11). |
   | SPEC-07 | Assistència | Confirmación de asistencia a ensayos y actuaciones (**entrega 3**). |
   | SPEC-08 | Documents | Actas, facturas, seguros, consentimientos firmados (**entrega 3**). |
 
@@ -59,7 +60,7 @@ La **Muixeranga d'Elx** es una asociación cultural de Elx (unas 50 personas) qu
 
 ### 1.2 Fuera de alcance (versión 1)
 
-Notificaciones (correo, push, WhatsApp), acceso con contraseña propia o con otros proveedores, pagos, historial de cambios/auditoría, alineaciones por actuación y plan automático con IA (propuesta 4 de la directiva), directorio de asociaciones (propuesta 7), cuotas de socios, apps móviles. El diseño **DEBE** permitir añadirlos después sin romper la API (ver §11).
+Notificaciones (correo, push, WhatsApp), acceso con contraseña propia o con otros proveedores, pagos, historial de cambios/auditoría, plan automático de ensayo con IA (propuesta 4 de la directiva), directorio de asociaciones (propuesta 7), cuotas de socios, apps móviles. Las **alineaciones por evento** (`Lineup`, §5.11) **sí** forman parte de la v1.4. El diseño **DEBE** permitir añadir el resto después sin romper la API (ver §11).
 
 ---
 
@@ -276,7 +277,9 @@ L = leer · C = crear · U = modificar · D = borrar/archivar · «propio» = so
 | `inventory-items` | — | — | — | L C U D | L C U D |
 | `groups` | L | L | L | L C U D | L C U D |
 | `achievements` | L | L | L C U D | L C U D | L C U D |
-| `figures`, `positions` | L (personas filtradas) | L | L C U D | L C U D | L C U D |
+| `figures` (repertorio) | L (estructura pública vía plantilla) | L | L C U D | L C U D | L C U D |
+| `figure-templates`, `template-slots` | L (solo estructura) | L | L C U D | L C U D | L C U D |
+| `lineups`, asignaciones | L (personas filtradas) | L | L C U D | L C U D | L C U D |
 | `position-types` | L | L | L C U D | L | L C U D |
 | `documents` | — | — | — | L C U D | L C U D |
 
@@ -404,7 +407,7 @@ Todas las personas de la colla, tengan cuenta o no (la xicalla normalmente no ti
 | `notes` | text | | `self` en `/me` y export propio; `board` y `admin` en ficha de junta | Notas sobre la persona. La persona **puede** verlas en su perfil y en `GET /me/export`. El resto de roles no las ven en fichas ajenas salvo `board`/`admin`. |
 | `groupId` | ref Group | | members | Por defecto, la colla propia. |
 | `orgRoles` | lista `{orgRoleId, name, areaId, areaName}` | calc. | members | Cargos que ocupa (desde `OrgRole.holderIds`). |
-| `positions` | lista `{positionId, figureId, positionTypeId}` | calc. | staff | Sus posiciones en figuras (fase 2). |
+| `positions` | lista `{lineupId, figureId, positionTypeId, eventId}` | calc. | staff | Alineaciones **futuras o en curso** (`events.date` ≥ hoy − 1 día) donde la persona tiene `userId` en un slot (§5.11). |
 
 `consent`: `dataProcessing` (bool, acepta la política de privacidad), `publicProfile` (bool, puede salir en la web), `imageRights` (bool), `whatsapp` (bool), `signedAt` (datetime), `signedBy` (string, quién firmó: la persona o su tutor). Todos `false` por defecto.
 
@@ -549,43 +552,79 @@ Lectura y escritura: `board`, `admin`.
 
 `title` (oblig.), `subtitle`, `year` (oblig.), `logo` (file), `groupId` (ref Group), `eventId` (ref Event, opcional).
 
-### 5.10 Figure, PositionType y Position (SPEC-06, fase 2)
+### 5.10 Figures: plantilla, repertorio y tipos de posición (SPEC-06)
 
-**Figure.** Lectura: `members` y pública (personas filtradas). Escritura: `technical`, `board`, `admin`.
+Tres conceptos separados:
 
-`name` (oblig., único), `description`, `levels` (1–8, altures), `peopleRequired`, `difficulty` (1–5), `status` (FigureStatus), `firstPerformedAt` (date), `image` (file, esquema o foto), `videoUrl` (url, visibilidad members). Calculado: `positions` (lista de Position de la figura).
+1. **`FigureTemplate` (plantilla)** — estructura reutilizable (p. ej. «Pilar de 3»: tres persones apilades al centre i quatre a la pinya). **Sin** asignación de personas.
+2. **`Figure` (repertorio)** — la figura como pieza del repertorio (nombre de catálogo, estado, historial). Enlaza opcionalmente la plantilla canónica.
+3. **`Lineup` (alineación)** — reparto concreto para un **evento** (§5.11).
 
-**PositionType** (tipo de posición: Baix, Mans, Segon, Xicalla…), editable desde la webapp. Campos: `name` (oblig., único, máx. 60). Borrado restringido mientras alguna posición lo use (409 `in_use`). Datos iniciales en §12.2.
+**PositionType** (Baix, Mans, Segon, Xicalla…). Campos: `name` (oblig., único, máx. 60). Escritura de tipos: solo `technical` y `admin`. Borrado con `409 in_use` si algún `template_slot` o `lineup_position` lo referencia. Datos iniciales en §12.2.
 
-**Position** (un lugar de una figura). Escritura: `technical`, `board`, `admin`.
+**FigureTemplate.** Lectura: `members` y pública (solo estructura, sin personas). Escritura: `technical`, `board`, `admin`.
+
+`name` (oblig., único), `description`, `levels` (1–8), `peopleRequired`, `difficulty` (1–5), `image` (file, esquema o foto). Calculado: `slots` (lista de `TemplateSlot`).
+
+**TemplateSlot** (un lugar en la plantilla). Sin `userId`.
 
 | Campo | Tipo | Oblig. | Notas |
 |---|---|---|---|
-| `figureId` | ref Figure | sí | Al borrar la figura se borran sus posiciones. |
+| `templateId` | ref FigureTemplate | sí | CASCADE al borrar plantilla. |
 | `positionTypeId` | ref PositionType | sí | |
-| `userId` | ref User | | Persona en esa posición; `null` = sin asignar. Al borrar la persona → `null`. |
-| `x`, `y`, `z` | integer | sí | Ver supuesto abajo. |
+| `x`, `y`, `z` | integer | sí | Misma cuadrícula que §5.11 (rango −20…20 / 0…8). |
 
-Restricciones: una persona como mucho una vez por figura (`figureId`+`userId` único cuando `userId` no es nulo); dos posiciones no pueden tener las mismas `x,y,z` en la misma figura.
+Restricciones en plantilla: `UNIQUE (template_id, x, y, z)`.
 
-> **Supuesto pendiente de confirmar:** `x`, `y` son casillas de una cuadrícula en el suelo con origen `(0,0)` en el centro de la figura (`x` positivo a la derecha del público, `y` positivo alejándose del público); `z` es el nivel de altura (0 = suelo/pinya, 1 = primer piso…). Rango −20…20 para `x`,`y` y 0…8 para `z`.
+**Figure (repertorio).** Lectura: `members` y pública. Escritura: `technical`, `board`, `admin`.
 
-En la API pública, `userId` se devuelve `null` si la persona es menor o no tiene perfil público.
+`name` (oblig., único), `description`, `status` (FigureStatus), `firstPerformedAt` (date), `image` (file, opcional; foto de actuación distinta del esquema), `videoUrl` (url, solo members), `defaultTemplateId` (ref FigureTemplate, opcional). Calculado en lectura: `defaultTemplate` (con `slots`) si existe.
 
-### 5.11 Document (SPEC-08, fase 2)
+La API pública de figuras del repertorio **no** incluye alineaciones ni personas; solo metadatos y la estructura de `defaultTemplate` (slots sin personas).
+
+> **Cuadrícula (`x`, `y`, `z`):** origen `(0,0)` en el centro de la figura (`x` positivo a la derecha del público, `y` positivo alejándose del público); `z` = nivel (0 = pinya/terra). Mismas reglas en plantilla y en copia de alineación.
+
+### 5.11 Lineup — alineación por evento (SPEC-06)
+
+**Lineup.** Reparto de personas sobre una plantilla **congelada** para un evento concreto. Lectura: `members` (personas filtradas RGPD). Escritura: `technical`, `board`, `admin`.
+
+| Campo | Tipo | Oblig. | Notas |
+|---|---|---|---|
+| `eventId` | ref Event | sí | |
+| `figureId` | ref Figure | sí | Pieza de repertorio (p. ej. «Pilar de 3»). |
+| `templateId` | ref FigureTemplate | sí | Plantilla usada al crear; informativa si la plantilla cambia después. |
+| `name` | string máx. 200 | | Etiqueta opcional («Assaig gener», «Actuació matí»). |
+
+**LineupPosition** (slot en la alineación). Al **crear** la alineación el servidor **copia** todos los `template_slots` → `lineup_positions` (mismos `x,y,z` y `positionTypeId`, `userId = null`). Después, **`PUT` de asignaciones solo cambia `userId`**; no se admiten cambios de geometría por API (para otro reparto geométrico: nueva plantilla o nueva alineación).
+
+| Campo | Tipo | Oblig. | Notas |
+|---|---|---|---|
+| `lineupId` | ref Lineup | sí | |
+| `templateSlotId` | ref TemplateSlot | | Trazabilidad; puede ser `null` si el slot de plantilla se borró. |
+| `positionTypeId` | ref PositionType | sí | Copiado de la plantilla. |
+| `userId` | ref User | | Persona asignada; `null` = sin asignar. Al borrar persona → `null`. |
+| `x`, `y`, `z` | integer | sí | Copiados de la plantilla al crear. |
+
+Restricciones: `UNIQUE (lineup_id, x, y, z)`; una persona como mucho una vez por alineación (`lineup_id`, `user_id` único cuando `userId` no es nulo).
+
+En la API privada, `userId` en alineaciones sigue las reglas RGPD de visibilidad staff. En la **API pública** no hay endpoints de alineaciones en v1.4.
+
+`Event.figureIds` sigue indicando figuras previstas o realizadas; al crear una alineación el servidor **añade** `figureId` a `event_figures` si aún no está.
+
+### 5.12 Document (SPEC-08, fase 2)
 
 Lectura y escritura: `board`, `admin`.
 
 `title` (oblig., máx. 200), `kind` (DocumentKind, oblig.), `date` (date), `file` (oblig.; PDF, imágenes u Office; máx. 50 MB; **protegido**), `eventId` (ref Event, opcional), `userId` (ref User, opcional; p. ej. su consentimiento firmado con `kind = consent`), `notes`.
 
-### 5.12 Attendance (SPEC-07, fase 2)
+### 5.13 Attendance (SPEC-07, fase 2)
 
 `eventId` (oblig.), `userId` (oblig.), `status` (AttendanceStatus, oblig.), `comment` (máx. 200, visibilidad staff), `answeredAt` (solo lectura). Único por (`eventId`, `userId`).
 
 - Un `member` solo puede poner `yes`, `no` o `maybe` en su propia asistencia, y solo si `event.attendanceOpen = true` y el evento no ha empezado.
 - `attended` y `absent` los ponen `technical` o `board` después del evento.
 
-### 5.13 Diagrama de entidades
+### 5.14 Diagrama de entidades
 
 ```mermaid
 erDiagram
@@ -594,6 +633,7 @@ erDiagram
     User }o--o| Group : "groupId"
     User }o--o| User : "guardians.userId"
     Event }o--o{ Figure : "figureIds"
+    Event ||--o{ Lineup : "eventId"
     Event }o--o{ Group : "groupIds"
     Event }o--o| User : "ownerId"
     Contract }o--o| Event : "eventId"
@@ -601,9 +641,14 @@ erDiagram
     InventoryItem }o--o| User : "ownerId"
     Achievement }o--o| Group : "groupId"
     Achievement }o--o| Event : "eventId"
-    Position }o--|| Figure : "figureId"
-    Position }o--|| PositionType : "positionTypeId"
-    Position }o--o| User : "userId"
+    Figure }o--o| FigureTemplate : "defaultTemplateId"
+    FigureTemplate ||--o{ TemplateSlot : "templateId"
+    TemplateSlot }o--|| PositionType : "positionTypeId"
+    Lineup }o--|| Figure : "figureId"
+    Lineup }o--|| FigureTemplate : "templateId"
+    Lineup ||--o{ LineupPosition : "lineupId"
+    LineupPosition }o--|| PositionType : "positionTypeId"
+    LineupPosition }o--o| User : "userId"
     Document }o--o| Event : "eventId"
     Document }o--o| User : "userId"
     Attendance }o--|| Event : "eventId"
@@ -794,8 +839,12 @@ Los permisos de cada uno siguen la matriz de §4.4.
 |---|---|
 | `/groups`, `/groups/{id}` (+ `…/logo`, `…/image`) | CRUD. |
 | `/achievements`, `/achievements/{id}` (+ `…/logo`) | CRUD. |
-| `/figures`, `/figures/{id}` (+ `…/image`) | CRUD (fase 2). |
-| `GET /figures/{id}/positions` · `PUT /figures/{id}/positions` | `PUT` sustituye todas las posiciones de la figura de una vez (lo que guarda el editor visual), en una transacción, validando las restricciones de §5.10. |
+| `/figure-templates`, `/figure-templates/{id}` (+ `…/image`) | CRUD plantillas (SPEC-06). |
+| `GET /figure-templates/{id}/slots` · `PUT /figure-templates/{id}/slots` | `PUT` sustituye todos los slots de la plantilla (editor visual de **estructura**), con `version` y reglas de §5.10. |
+| `/figures`, `/figures/{id}` (+ `…/image`) | CRUD repertorio (metadatos + `defaultTemplateId`). |
+| `GET /events/{eventId}/lineups` · `POST /events/{eventId}/lineups` | Listar y crear alineaciones (copia slots de plantilla). |
+| `/lineups/{id}` · `DELETE /lineups/{id}` | Detalle y borrado. |
+| `PUT /lineups/{id}/positions` | Body `{version, assignments: [{slotId, userId?}]}` — solo asignaciones (§5.11). |
 | `/position-types`, `/position-types/{id}` | CRUD (fase 2). |
 | `/documents`, `/documents/{id}` | CRUD; `POST` con `multipart/form-data` (metadatos + fichero). Filtros: `kind`, `eventId`, `userId`, `year` (fase 2). |
 
@@ -812,7 +861,7 @@ Para la web Astro y cualquier cliente. Solo lectura, con cabecera `Cache-Control
 | `GET /public/org-chart` | Organigrama con todos los cargos; en `holders` solo las personas públicas (el resto se omite, sin indicar cuántas faltan). |
 | `GET /public/groups` · `GET /public/groups/{id}` | Grupos. |
 | `GET /public/achievements` | Logros. |
-| `GET /public/figures` · `GET /public/figures/{id}` | Figuras no retiradas, con posiciones; `userId` solo de personas públicas (fase 2). |
+| `GET /public/figures` · `GET /public/figures/{id}` | Figuras de repertorio no retiradas, con estructura de `defaultTemplate` (slots **sin** personas). Sin `videoUrl`. |
 | `GET /public/position-types` | Tipos de posición (fase 2). |
 
 Ejemplo de evento público (formato compatible con el de Tabala, ampliado):
@@ -934,8 +983,10 @@ Rutas del **front de gestión** (`https://admin.muixerangadelx.com`, módulo `we
 | `/inventory` | Inventari | SPEC-04 inventario | Autenticado | `inventory:read` |
 | `/members` | Membres | SPEC-05 personas | Autenticado | `users:read` |
 | `/members/{id}` | Membres | SPEC-05 ficha miembro | Autenticado | `users:read` |
-| `/figures` | Figures | SPEC-06 figuras | Autenticado | `figures:read` |
-| `/figures/{id}` | Figures | SPEC-06 editor / detalle | Autenticado | `figures:read` |
+| `/figures` | Figures | SPEC-06 repertorio | Autenticado | `figures:read` |
+| `/figures/{id}` | Figures | SPEC-06 ficha repertorio | Autenticado | `figures:read` |
+| `/figures/templates` | Figures | SPEC-06 llista de plantilles | Autenticado | `figures:read` |
+| `/figures/templates/{id}` | Figures | SPEC-06 editor de plantilla (estructura) | Autenticado | `figures:read` |
 | `/documents` | Documents | SPEC-08 documentos | Autenticado | `documents:read` |
 | `/settings` | Configuració | Grups, logros, ajustes (`spec-configuracio`) | Autenticado | `config:write` **o** `achievements:write` (`technical` ve logros) |
 | `/my-profile` | El meu perfil | Perfil y consentimientos propios | Autenticado | Siempre (self) |
@@ -1004,9 +1055,11 @@ En versiones tempranas del shell se usaron segmentos en catalán. No forman part
 - Cifras: miembros activos, con cuenta, menores, con perfil público.
 
 **Figures (SPEC-06, entrega 3)**
-- Lista de figuras con estado y altures.
-- **Editor visual** de posiciones: cuadrícula por niveles (`z`), arrastrar para colocar, elegir tipo de posición y persona (con aviso si la persona ya está en otra posición de la misma figura). Guardar = `PUT /figures/{id}/positions`.
-- (`technical`/`board`) Crear y editar figuras y posiciones. (`technical`/`admin`) Gestión de tipos de posición.
+- Pestañas o segmentos **Repertori** y **Plantilles** (rutas `/figures` y `/figures/templates`).
+- **Plantilla:** editor visual de estructura (cuadrícula por `z`, tipo de posición por celda; **sin** personas). Guardar = `PUT /figure-templates/{id}/slots`.
+- **Repertorio:** lista y ficha de la figura (estado, dates, vídeo, enllaç a plantilla per defecte); crear/editar metadatos i `defaultTemplateId`.
+- **Calendari — detalle de evento:** bloc **Alineacions**: crear alineación desde figura + plantilla (`POST /events/{id}/lineups`); editor con la misma cuadrícula pero geometría fija y selector de **persona** por slot; guardar = `PUT /lineups/{id}/positions`.
+- (`technical`/`board`) Crear/editar plantillas, repertorio y alineaciones. (`technical`/`admin`) Gestión de tipos de posición.
 
 **Documents (SPEC-08, fase 2)** — lista filtrable, subida y descarga.
 
@@ -1174,7 +1227,7 @@ Si la compilación `wasmJs` necesita servir los `.wasm` con `Content-Type: appli
    - rotación del token de renovación y revocación de la sesión al reutilizar uno ya usado;
    - la cookie lleva `HttpOnly`, `Secure` y `SameSite=Strict`; `/auth/refresh` con un `Origin` no permitido → 403;
    - `BOOTSTRAP_ADMIN_EMAIL` crea la primera cuenta `admin` solo si no hay ninguna.
-4. **Reglas de negocio:** cálculo del catálogo Dipu en el resumen (§5.7), `adjust` sin cantidades negativas, restricciones de posiciones (§5.10), conflicto de `version`, archivado en lugar de borrado, `published` forzado a `false` en reuniones y plazos.
+4. **Reglas de negocio:** cálculo del catálogo Dipu en el resumen (§5.7), `adjust` sin cantidades negativas, restricciones de plantillas y alineaciones (§5.10–§5.11), conflicto de `version`, archivado en lugar de borrado, `published` forzado a `false` en reuniones y plazos.
 5. **Validación compartida:** las mismas reglas de `shared/validation` probadas en `commonTest`.
 6. **OpenAPI:** un test recorre las rutas registradas en Ktor y comprueba que todas están en `openapi.yaml` y viceversa.
 7. **Fechas:** filtros `from`/`to` en hora de Madrid, incluidos los días de cambio de hora (último domingo de marzo y de octubre).
@@ -1203,8 +1256,8 @@ Cobertura mínima orientativa del módulo `server`: 80 % de líneas en `auth`, `
 |---|---|
 | **1 — Base** | Repositorio, módulo `shared`, backend con acceso por Google Sign-In y sesiones propias (invitaciones, renovación, cierre de sesiones), `/me`, `/api/health`, matriz de permisos, migraciones con datos iniciales (§12), OpenAPI, despliegue automático. Webapp: acceso, navegación, perfil propio. |
 | **2 — Secciones principales** | SPEC-01 Organigrama, SPEC-03 Calendari (con exportación JSON/ICS y API pública), SPEC-05 Membres, SPEC-02 Contractacions, SPEC-04 Inventari. API pública para Astro: `events`, `members`, `org-chart`, `groups`, `achievements` (figuras públicas en entrega 3). |
-| **3 — Figuras y documentos** | SPEC-06 Figures (editor visual), SPEC-07 Assistència, SPEC-08 Documents, grupos y logros en la webapp. |
-| **Futuro (fuera de alcance)** | Tokens de API personales para scripts y otros proveedores de acceso (§4.7); alineaciones por actuación (`Lineup`: evento + figura + posiciones) y plan de ensayo con IA; directorio de asociaciones y contactos externos enlazado a contrataciones; cuotas de socios; objetivos de la colla con revisión bimestral; historial de cambios; permisos por cargo; apps Android/iOS con el mismo módulo `shared`; notificaciones. |
+| **3 — Figuras y documentos** | SPEC-06 Figures (plantilles, repertori, alineacions per esdeveniment + editors visuals), SPEC-07 Assistència, SPEC-08 Documents, grupos y logros en la webapp. |
+| **Futuro (fuera de alcance)** | Tokens de API personales para scripts y otros proveedores de acceso (§4.7); plan de ensayo automático con IA; directorio de asociaciones y contactos externos enlazado a contrataciones; cuotas de socios; objetivos de la colla con revisión bimestral; historial de cambios; permisos por cargo; apps Android/iOS con el mismo módulo `shared`; notificaciones. |
 
 Cada fase termina con todos los tests en verde y desplegada en el servidor.
 

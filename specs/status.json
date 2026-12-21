@@ -145,12 +145,16 @@
       }
     },
     "spec-06-figures": {
-      "note": "Figures, transactional position editing, role-scoped position types, public projections and the web grid editor.",
+      "note": "v1.4 model: figure templates (structure), repertoire figures, event lineups (assignments). T1–T4 shipped legacy combined model; T5–T8 implement migration and split UI.",
       "tasks": {
         "T1": "done",
         "T2": "done",
         "T3": "done",
-        "T4": "done"
+        "T4": "done",
+        "T5": "todo",
+        "T6": "todo",
+        "T7": "todo",
+        "T8": "todo"
       }
     },
     "spec-groups-achievements": {
