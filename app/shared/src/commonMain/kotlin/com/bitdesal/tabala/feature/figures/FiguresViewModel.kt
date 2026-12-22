@@ -85,7 +85,7 @@ class FiguresViewModel(
     fun clearError() = mutable.update { it.copy(error = null) }
     fun consumeCreated() = mutable.update { it.copy(createdId = null, createdTemplateId = null) }
 
-    fun reload() = run {
+    fun reload() = perform {
         val figures = repository.list()
         val catalog = templates.list()
         val types = if (state.value.canManageTypes) repository.types() else emptyList()
@@ -94,7 +94,7 @@ class FiguresViewModel(
 
     fun create(input: FigureCreate, image: MemberImage?) {
         if (!state.value.canWrite) return
-        run {
+        perform {
             val created = repository.create(input)
             val uploadFailed = image != null && !repository.attach(created.id, image)
             mutable.update { it.copy(createdId = created.id, error = if (uploadFailed) FigureError.IMAGE else null) }
@@ -103,7 +103,7 @@ class FiguresViewModel(
 
     fun createTemplate(input: FigureTemplateCreate, image: MemberImage?) {
         if (!state.value.canWrite) return
-        run {
+        perform {
             val created = templates.create(input)
             val uploadFailed = image != null && !templates.attachTemplate(created.id, image)
             mutable.update {
@@ -114,7 +114,7 @@ class FiguresViewModel(
 
     fun saveType(type: PositionType?, name: String) {
         if (!state.value.canManageTypes) return
-        run {
+        perform {
             val saved = repository.saveType(type, name.trim())
             mutable.update { current ->
                 val types = current.types.filterNot { it.id == saved.id } + saved
@@ -125,13 +125,13 @@ class FiguresViewModel(
 
     fun deleteType(id: String) {
         if (!state.value.canManageTypes) return
-        run {
+        perform {
             repository.deleteType(id)
             mutable.update { current -> current.copy(types = current.types.filterNot { it.id == id }) }
         }
     }
 
-    private fun run(action: suspend () -> Unit) {
+    private fun perform(action: suspend () -> Unit) {
         if (state.value.busy) return
         mutable.update { it.copy(busy = true, error = null) }
         viewModelScope.launch {
