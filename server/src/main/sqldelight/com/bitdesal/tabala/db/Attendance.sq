@@ -1,0 +1,113 @@
+findEventWindow:
+SELECT
+  id,
+  date,
+  all_day,
+  attendance_open
+FROM events
+WHERE id = :eventId;
+
+findUserStatus:
+SELECT status
+FROM users
+WHERE id = :userId;
+
+findByEventAndUser:
+SELECT
+  a.id AS id,
+  a.event_id AS event_id,
+  a.user_id AS user_id,
+  a.status AS status,
+  a.comment AS comment,
+  a.answered_at AS answered_at,
+  a.created_at AS created_at,
+  a.updated_at AS updated_at,
+  u.name AS user_name,
+  u.last_names AS user_last_names,
+  u.nickname AS user_nickname,
+  u.avatar_file_id AS user_avatar_file_id
+FROM attendance a
+INNER JOIN users u ON u.id = a.user_id
+WHERE a.event_id = :eventId
+  AND a.user_id = :userId;
+
+listByEvent:
+SELECT
+  a.id AS id,
+  a.event_id AS event_id,
+  a.user_id AS user_id,
+  a.status AS status,
+  a.comment AS comment,
+  a.answered_at AS answered_at,
+  a.created_at AS created_at,
+  a.updated_at AS updated_at,
+  u.name AS user_name,
+  u.last_names AS user_last_names,
+  u.nickname AS user_nickname,
+  u.avatar_file_id AS user_avatar_file_id
+FROM attendance a
+INNER JOIN users u ON u.id = a.user_id
+WHERE a.event_id = :eventId
+ORDER BY u.name COLLATE NOCASE, u.last_names COLLATE NOCASE, a.user_id;
+
+upsertSelf:
+INSERT INTO attendance(
+  id,
+  event_id,
+  user_id,
+  status,
+  comment,
+  answered_at,
+  created_at,
+  updated_at
+) VALUES (
+  :id,
+  :eventId,
+  :userId,
+  :status,
+  :comment,
+  :answeredAt,
+  :createdAt,
+  :updatedAt
+)
+ON CONFLICT(event_id, user_id) DO UPDATE SET
+  status = excluded.status,
+  comment = excluded.comment,
+  answered_at = excluded.answered_at,
+  updated_at = excluded.updated_at;
+
+upsertStaff:
+INSERT INTO attendance(
+  id,
+  event_id,
+  user_id,
+  status,
+  comment,
+  answered_at,
+  created_at,
+  updated_at
+) VALUES (
+  :id,
+  :eventId,
+  :userId,
+  :status,
+  :comment,
+  :answeredAt,
+  :createdAt,
+  :updatedAt
+)
+ON CONFLICT(event_id, user_id) DO UPDATE SET
+  status = excluded.status,
+  comment = excluded.comment,
+  answered_at = coalesce(attendance.answered_at, excluded.answered_at),
+  updated_at = excluded.updated_at;
+
+countsByEvent:
+SELECT
+  sum(CASE WHEN status = 'yes' THEN 1 ELSE 0 END) AS yes_count,
+  sum(CASE WHEN status = 'no' THEN 1 ELSE 0 END) AS no_count,
+  sum(CASE WHEN status = 'maybe' THEN 1 ELSE 0 END) AS maybe_count,
+  sum(CASE WHEN status = 'attended' THEN 1 ELSE 0 END) AS attended_count,
+  sum(CASE WHEN status = 'absent' THEN 1 ELSE 0 END) AS absent_count
+FROM attendance
+WHERE event_id = :eventId;
