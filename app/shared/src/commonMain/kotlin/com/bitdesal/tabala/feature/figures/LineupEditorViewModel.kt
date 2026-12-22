@@ -76,9 +76,13 @@ class LineupEditorViewModel(
     fun confirmMove(move: Boolean) = mutable.update { current ->
         val pending = current.pending ?: return@update current
         if (!move) return@update current.copy(pending = null)
-        val origin = current.draft.getValue(pending.from).copy(userId = null)
-        val target = current.draft.getValue(current.selected).copy(userId = pending.userId)
-        current.copy(draft = current.draft + (pending.from to origin) + (current.selected to target), pending = null)
+        val fromOccupant = current.draft[pending.from] ?: return@update current.copy(pending = null)
+        val toOccupant = current.draft[current.selected] ?: return@update current.copy(pending = null)
+        current.copy(
+            draft = current.draft + (pending.from to fromOccupant.copy(userId = null)) +
+                (current.selected to toOccupant.copy(userId = pending.userId)),
+            pending = null,
+        )
     }
 
     fun discard() = mutable.update {
