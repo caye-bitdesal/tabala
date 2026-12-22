@@ -39,6 +39,7 @@ object FileOwnerTypes {
     const val GROUP = "group"
     const val ACHIEVEMENT = "achievement"
     const val FIGURE = "figure"
+    const val FIGURE_TEMPLATE = "figure_template"
     const val INVENTORY_ITEM = "inventory_item"
     const val DOCUMENT = "document"
 }

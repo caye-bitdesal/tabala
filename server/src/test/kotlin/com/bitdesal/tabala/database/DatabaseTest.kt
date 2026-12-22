@@ -5,8 +5,12 @@ import app.cash.sqldelight.db.SqlDriver
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
+import org.flywaydb.core.Flyway
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
+import org.sqlite.SQLiteConfig
+import org.sqlite.SQLiteDataSource
+import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -30,7 +34,7 @@ class DatabaseTest {
             val driver = access.writerDriverForTests()
 
             assertEquals(
-                listOf("1", "2", "3"),
+                listOf("1", "2", "3", "4"),
                 driver.queryStrings("SELECT version FROM flyway_schema_history WHERE success = 1 ORDER BY installed_rank"),
             )
             assertEquals(8L, driver.queryLong("SELECT count(*) FROM areas"))
@@ -61,7 +65,7 @@ class DatabaseTest {
 
         openDatabaseAccess(path).use { access ->
             val driver = access.writerDriverForTests()
-            assertEquals(3L, driver.queryLong("SELECT count(*) FROM flyway_schema_history WHERE success = 1"))
+            assertEquals(4L, driver.queryLong("SELECT count(*) FROM flyway_schema_history WHERE success = 1"))
             assertEquals(8L, driver.queryLong("SELECT count(*) FROM areas"))
             assertEquals(40L, driver.queryLong("SELECT count(*) FROM org_roles"))
             assertEquals(10L, driver.queryLong("SELECT count(*) FROM position_types"))
@@ -81,7 +85,14 @@ class DatabaseTest {
             assertTrue("refresh_tokens" in tables)
             assertTrue("org_roles" in tables)
             assertTrue("org_role_holders" in tables)
+            assertTrue("figure_templates" in tables)
+            assertTrue("template_slots" in tables)
+            assertTrue("lineups" in tables)
+            assertTrue("lineup_positions" in tables)
+            assertFalse("positions" in tables)
             assertFalse("area_members" in tables)
+            assertTrue("default_template_id" in driver.tableColumns("figures"))
+            assertFalse("levels" in driver.tableColumns("figures"))
 
             val userColumns = driver.tableColumns("users")
             assertFalse("board_role" in userColumns)
@@ -184,18 +195,9 @@ class DatabaseTest {
     }
 
     @Test
-    fun `should enforce positions foreign keys uniqueness and coordinate bounds`() {
+    fun `should enforce template slot and lineup position uniqueness and coordinate bounds`() {
         openDatabaseAccess(databasePath()).use { access ->
             val driver = access.writerDriverForTests()
-
-            assertFailsWith<Exception> {
-                driver.executeSql(
-                    """
-                    INSERT INTO positions (id, figure_id, position_type_id, x, y, z, created_at, updated_at)
-                    VALUES ('p-missing-fig', 'missing', 'segon', 0, 0, 0, '$TIMESTAMP', '$TIMESTAMP')
-                    """.trimIndent(),
-                )
-            }
 
             driver.executeSql(
                 """
@@ -214,26 +216,38 @@ class DatabaseTest {
 
             driver.executeSql(
                 """
-                INSERT INTO positions (id, figure_id, position_type_id, x, y, z, created_at, updated_at)
-                VALUES ('p-min', 'fig-1', 'bases', -20, 20, 0, '$TIMESTAMP', '$TIMESTAMP')
+                INSERT INTO figure_templates (id, name, created_at, updated_at)
+                VALUES ('tpl-1', 'Pilar de 3', '$TIMESTAMP', '$TIMESTAMP')
+                """.trimIndent(),
+            )
+            assertFailsWith<Exception> {
+                driver.executeSql(
+                    """
+                    INSERT INTO template_slots (id, template_id, position_type_id, x, y, z, created_at, updated_at)
+                    VALUES ('s-missing', 'missing', 'segon', 0, 0, 0, '$TIMESTAMP', '$TIMESTAMP')
+                    """.trimIndent(),
+                )
+            }
+            driver.executeSql(
+                """
+                INSERT INTO template_slots (id, template_id, position_type_id, x, y, z, created_at, updated_at)
+                VALUES ('s-min', 'tpl-1', 'bases', -20, 20, 0, '$TIMESTAMP', '$TIMESTAMP')
                 """.trimIndent(),
             )
             driver.executeSql(
                 """
-                INSERT INTO positions (id, figure_id, position_type_id, x, y, z, created_at, updated_at)
-                VALUES ('p-max', 'fig-1', 'xicalla', 20, -20, 8, '$TIMESTAMP', '$TIMESTAMP')
+                INSERT INTO template_slots (id, template_id, position_type_id, x, y, z, created_at, updated_at)
+                VALUES ('s-max', 'tpl-1', 'xicalla', 20, -20, 8, '$TIMESTAMP', '$TIMESTAMP')
                 """.trimIndent(),
             )
-
             assertFailsWith<Exception> {
                 driver.executeSql(
                     """
-                    INSERT INTO positions (id, figure_id, position_type_id, x, y, z, created_at, updated_at)
-                    VALUES ('p-dup-xyz', 'fig-1', 'segon', -20, 20, 0, '$TIMESTAMP', '$TIMESTAMP')
+                    INSERT INTO template_slots (id, template_id, position_type_id, x, y, z, created_at, updated_at)
+                    VALUES ('s-dup-xyz', 'tpl-1', 'segon', -20, 20, 0, '$TIMESTAMP', '$TIMESTAMP')
                     """.trimIndent(),
                 )
             }
-
             listOf(
                 Triple(-21, 0, 0),
                 Triple(21, 0, 0),
@@ -245,12 +259,92 @@ class DatabaseTest {
                 assertFailsWith<Exception> {
                     driver.executeSql(
                         """
-                        INSERT INTO positions (id, figure_id, position_type_id, x, y, z, created_at, updated_at)
-                        VALUES ('p-oob-$idx', 'fig-1', 'segon', $x, $y, $z, '$TIMESTAMP', '$TIMESTAMP')
+                        INSERT INTO template_slots (id, template_id, position_type_id, x, y, z, created_at, updated_at)
+                        VALUES ('s-oob-$idx', 'tpl-1', 'segon', $x, $y, $z, '$TIMESTAMP', '$TIMESTAMP')
                         """.trimIndent(),
                     )
                 }
             }
+
+            driver.executeSql(
+                """
+                INSERT INTO events (id, name, date, type, category, created_at, updated_at)
+                VALUES ('ev-1', 'Assaig', '$TIMESTAMP', 'assaig', 'assaig', '$TIMESTAMP', '$TIMESTAMP')
+                """.trimIndent(),
+            )
+            driver.executeSql(
+                """
+                INSERT INTO lineups (id, event_id, figure_id, template_id, created_at, updated_at)
+                VALUES ('lu-1', 'ev-1', 'fig-1', 'tpl-1', '$TIMESTAMP', '$TIMESTAMP')
+                """.trimIndent(),
+            )
+            driver.executeSql(
+                """
+                INSERT INTO lineup_positions (id, lineup_id, template_slot_id, position_type_id, x, y, z, created_at, updated_at)
+                VALUES ('lp-1', 'lu-1', 's-min', 'bases', -20, 20, 0, '$TIMESTAMP', '$TIMESTAMP')
+                """.trimIndent(),
+            )
+            assertFailsWith<Exception> {
+                driver.executeSql(
+                    """
+                    INSERT INTO lineup_positions (id, lineup_id, position_type_id, x, y, z, created_at, updated_at)
+                    VALUES ('lp-dup', 'lu-1', 'segon', -20, 20, 0, '$TIMESTAMP', '$TIMESTAMP')
+                    """.trimIndent(),
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `should migrate legacy figure positions into templates and drop positions`() {
+        val path = databasePath()
+        File(path).absoluteFile.parentFile?.mkdirs()
+        val sqlite = SQLiteConfig().apply { enforceForeignKeys(true) }
+        val dataSource = SQLiteDataSource(sqlite).apply { setUrl("jdbc:sqlite:$path") }
+        Flyway.configure().dataSource(dataSource).target("3").load().migrate()
+
+        dataSource.connection.use { connection ->
+            connection.createStatement().use { statement ->
+                statement.execute(
+                    """
+                    INSERT INTO figures (id, name, description, levels, people_required, difficulty, created_at, updated_at)
+                    VALUES ('fig-legacy', 'Pilar de 3', 'estructura', 3, 7, 2, '$TIMESTAMP', '$TIMESTAMP')
+                    """.trimIndent(),
+                )
+                statement.execute(
+                    """
+                    INSERT INTO figures (id, name, created_at, updated_at)
+                    VALUES ('fig-empty', 'Sense posicions', '$TIMESTAMP', '$TIMESTAMP')
+                    """.trimIndent(),
+                )
+                statement.execute(
+                    """
+                    INSERT INTO positions (id, figure_id, position_type_id, x, y, z, created_at, updated_at)
+                    VALUES
+                        ('p-base', 'fig-legacy', 'bases', 0, 0, 0, '$TIMESTAMP', '$TIMESTAMP'),
+                        ('p-top', 'fig-legacy', 'xicalla', 0, 0, 2, '$TIMESTAMP', '$TIMESTAMP')
+                    """.trimIndent(),
+                )
+            }
+        }
+
+        Flyway.configure().dataSource(dataSource).load().migrate()
+
+        openDatabaseAccess(path).use { access ->
+            val driver = access.writerDriverForTests()
+            assertEquals(
+                listOf("1", "2", "3", "4"),
+                driver.queryStrings("SELECT version FROM flyway_schema_history WHERE success = 1 ORDER BY installed_rank"),
+            )
+            val tables = driver.queryStrings("SELECT name FROM sqlite_master WHERE type = 'table'").toSet()
+            assertFalse("positions" in tables)
+            assertEquals(1L, driver.queryLong("SELECT count(*) FROM figure_templates"))
+            assertEquals(2L, driver.queryLong("SELECT count(*) FROM template_slots WHERE template_id = 'fig-legacy-tpl'"))
+            assertEquals("fig-legacy-tpl", driver.queryString("SELECT default_template_id FROM figures WHERE id = 'fig-legacy'"))
+            assertNull(driver.queryString("SELECT default_template_id FROM figures WHERE id = 'fig-empty'"))
+            assertEquals("Pilar de 3", driver.queryString("SELECT name FROM figure_templates WHERE id = 'fig-legacy-tpl'"))
+            assertEquals(3L, driver.queryLong("SELECT levels FROM figure_templates WHERE id = 'fig-legacy-tpl'"))
+            assertEquals(0L, driver.queryLong("SELECT count(*) FROM lineups"))
         }
     }
 

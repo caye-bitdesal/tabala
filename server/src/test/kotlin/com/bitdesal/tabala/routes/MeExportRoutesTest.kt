@@ -128,10 +128,15 @@ class MeExportRoutesTest {
                 driver.execute(
                     null,
                     """
-                    INSERT INTO positions (id, figure_id, position_type_id, user_id, x, y, z, created_at, updated_at)
-                    VALUES
-                        ('pos-minor', 'fig-1', 'bases', 'u-minor', 0, 0, 0, '$ts', '$ts'),
-                        ('pos-other', 'fig-1', 'bases', 'u-other', 1, 0, 0, '$ts', '$ts')
+                    INSERT INTO figure_templates (id, name, version, created_at, updated_at)
+                    VALUES ('tpl-1', 'Alta de 4', 1, '$ts', '$ts')
+                    """.trimIndent(),
+                    0,
+                )
+                driver.execute(
+                    null,
+                    """
+                    UPDATE figures SET default_template_id = 'tpl-1' WHERE id = 'fig-1'
                     """.trimIndent(),
                     0,
                 )
@@ -142,6 +147,24 @@ class MeExportRoutesTest {
                     """
                     INSERT INTO events (id, name, date, type, category, status, version, created_at, updated_at)
                     VALUES ('ev-1', 'Assaig general', '2026-08-20T18:00:00.000Z', 'assaig', 'assaig', 'confirmed', 1, '$ts', '$ts')
+                    """.trimIndent(),
+                    0,
+                )
+                driver.execute(
+                    null,
+                    """
+                    INSERT INTO lineups (id, event_id, figure_id, template_id, version, created_at, updated_at)
+                    VALUES ('lu-1', 'ev-1', 'fig-1', 'tpl-1', 1, '$ts', '$ts')
+                    """.trimIndent(),
+                    0,
+                )
+                driver.execute(
+                    null,
+                    """
+                    INSERT INTO lineup_positions (id, lineup_id, position_type_id, user_id, x, y, z, created_at, updated_at)
+                    VALUES
+                        ('pos-minor', 'lu-1', 'bases', 'u-minor', 0, 0, 0, '$ts', '$ts'),
+                        ('pos-other', 'lu-1', 'bases', 'u-other', 1, 0, 0, '$ts', '$ts')
                     """.trimIndent(),
                     0,
                 )

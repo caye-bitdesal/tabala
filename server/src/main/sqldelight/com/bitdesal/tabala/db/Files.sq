@@ -117,6 +117,13 @@ SELECT
 FROM figures
 WHERE id = :figureId;
 
+findTemplateFileRef:
+SELECT
+    id,
+    image_file_id
+FROM figure_templates
+WHERE id = :templateId;
+
 findInventoryItemFileRef:
 SELECT
     id,

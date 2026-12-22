@@ -133,13 +133,14 @@ Migraciones Flyway generadas desde SQLDelight (`server/src/main/sqldelight/migra
   - **Identidad y autenticación:** `users`, `user_accounts`, `google_identities`, `sessions`, `refresh_tokens`, `user_guardians`
   - **Organigrama:** `areas`, `org_roles`, `org_role_holders`
   - **Operaciones:** `events`, `event_gallery`, `event_figures`, `event_groups`, `attendance`, `contracts`, `inventory_items`, `inventory_variants`, `documents`
-  - **Colla y repertorio:** `groups`, `achievements`, `figures`, `position_types`, `positions`
+  - **Colla y repertorio:** `groups`, `achievements`, `figures`, `position_types`, `positions` (legacy; ver v0.3)
 - **`V2__seed.sqm`** — datos iniciales (§12.1–§12.2): 1 colla propia («Muixeranga d'Elx»), 8 áreas (`junta` + 7 áreas de trabajo), 40 cargos (`org_roles`) y 10 tipos de posición (`position_types`). No inserta personas ni titulares.
+- **`V3__figure_templates_lineups.sqm`** (SPEC-06 v1.4) — añade `figure_templates`, `template_slots`, `lineups`, `lineup_positions`; `figures.default_template_id`; migra filas de `positions` → plantillas; elimina `positions`.
 
 ---
 
 ## Referencias
 
 - [AGENTS.md](../AGENTS.md) — stack y convenciones de código
-- [docs/especificacion-tecnica.md](./especificacion-tecnica.md) — especificación de producto y técnica (v1.3, modelo v0.2)
+- [docs/especificacion-tecnica.md](./especificacion-tecnica.md) — especificación de producto y técnica (v1.4, modelo v0.3 en figuras)
 - [docs/decisiones.md](./decisiones.md) — decisiones de implementación

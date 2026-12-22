@@ -1,6 +1,6 @@
 # Decisiones de implementación
 
-Fuente de producto: [especificacion-tecnica.md](./especificacion-tecnica.md) (v1.3). Cuando la spec no detalla algo o se acuerda un ajuste concreto con producto, se anota aquí.
+Fuente de producto: [especificacion-tecnica.md](./especificacion-tecnica.md) (v1.4). Cuando la spec no detalla algo o se acuerda un ajuste concreto con producto, se anota aquí.
 
 ## Módulos y paquete (§3.0 de la spec)
 
@@ -19,7 +19,7 @@ Fuente de producto: [especificacion-tecnica.md](./especificacion-tecnica.md) (v1
 - **SQLDelight + Flyway** (no Exposed).
 - Sustituir `V1__initial_schema.sqm` (0.1) por esquema **v0.2** (`V1` + `V2__seed.sqm`) antes de producción (greenfield, sin datos reales).
 - Pool SQLite (NFR-03): 1 conexión escritora dedicada (transacciones) + conexiones de lectura concurrentes en modo WAL con `foreign_keys = ON` y `busy_timeout = 5000`.
-- Posiciones de figuras (§5.10): fijar en SQLite `UNIQUE (figure_id, x, y, z)` y `CHECK (x BETWEEN -20 AND 20 AND y BETWEEN -20 AND 20 AND z BETWEEN 0 AND 8)`.
+- Slots de plantilla y posiciones de alineación (§5.10–§5.11): `UNIQUE (template_id, x, y, z)` y `UNIQUE (lineup_id, x, y, z)`; `CHECK (x BETWEEN -20 AND 20 AND y BETWEEN -20 AND 20 AND z BETWEEN 0 AND 8)` en ambas tablas. La tabla legacy `positions` (figura+persona combinada) se elimina en migración `V3__figure_templates_lineups`.
 
 ## Autenticación
 
@@ -34,7 +34,9 @@ Fuente de producto: [especificacion-tecnica.md](./especificacion-tecnica.md) (v1
 - **`MemberStatus`:** sustituir `former` por `deleted` (`active`, `inactive`, `on_leave`, `deleted`; etiqueta valenciana `"Eliminat"`).
 - **`POST /api/v1/contracts/{id}/create-event`:** si `contract.performanceDate` es `null`, exige `date` (y opcionalmente `endDate`/`allDay`) en el cuerpo JSON; si falta → `422 validation_failed`.
 - **`POST /api/v1/documents`:** `multipart/form-data` con campos de formulario sueltos (`title`, `kind`, `date`, `eventId`, `userId`, `notes`) + parte `file` (más sencillo para Ktor Client y futuros clientes Android).
-- **`PUT /api/v1/figures/{id}/positions`:** exige `version` de la figura para concurrencia optimista (`409 version_conflict` si difiere).
+- **`PUT /api/v1/figure-templates/{id}/slots`:** exige `version` de la plantilla (`409 version_conflict`). Sin `userId` en el cuerpo.
+- **`PUT /api/v1/lineups/{id}/positions`:** body `{version, assignments}` — solo `userId` por `slotId`; exige `version` de la alineación.
+- **Figures (producto, v1.4):** tres capas — `FigureTemplate` (estructura), `Figure` (repertorio + `defaultTemplateId`), `Lineup` (reparto por evento, snapshot de slots al crear).
 - **Miniaturas de ficheros (`FileRef.thumbUrl`):** ruta dedicada `GET /api/v1/files/{id}/thumb/{filename}` con las mismas reglas de visibilidad que `GET /api/v1/files/{id}/{filename}`. En la webapp, los ficheros protegidos (avatares privados, fotos de inventario, documentos) se descargan vía Ktor Client con `Authorization: Bearer` (a memoria / `Blob`).
 - **Swagger UI (`GET /api/v1/docs`):** abierto públicamente por defecto como documentación estática (con "Try it out" deshabilitado o sin consultar datos reales sin Bearer propio; `ENABLE_API_DOCS` permite apagarlo si se desea).
 
@@ -45,7 +47,7 @@ Fuente de producto: [especificacion-tecnica.md](./especificacion-tecnica.md) (v1
 3. **Menores en organigrama privado:** cualquier `member` autenticado puede ver titulares menores; nunca en `/public/*`.
 4. **Menor con cuenta:** `/me` para el menor; ficha completa solo `board`/`admin`; tutores `member` sin acceso especial.
 5. **Baja (`DELETE /users/{id}`):** marca `status = deleted`, quita a la persona de `org_role_holders` y desactiva automáticamente su cuenta (`account.status = disabled` + revoca todas sus sesiones), conservando datos personales e históricos por si vuelve.
-6. **Anonimización (`POST /users/{id}/anonymize`):** borra datos identificables (`name = "Persona eliminada"`, `status = deleted`, elimina cuenta, vínculo Google, sesiones, tutores y avatar, quita de `org_role_holders`, pone `userId = null` en `positions`), pero mantiene el registro `User`, sus `documents` y sus `attendance` para preservar el histórico.
+6. **Anonimización (`POST /users/{id}/anonymize`):** borra datos identificables (`name = "Persona eliminada"`, `status = deleted`, elimina cuenta, vínculo Google, sesiones, tutores y avatar, quita de `org_role_holders`, pone `userId = null` en `lineup_positions`), pero mantiene el registro `User`, sus `documents` y sus `attendance` para preservar el histórico.
 
 ## Idioma de la webapp (§7.5)
 

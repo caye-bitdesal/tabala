@@ -38,6 +38,7 @@ import androidx.navigation.compose.rememberNavController
 import com.bitdesal.tabala.api.MeResponse
 import com.bitdesal.tabala.feature.calendar.CalendarScreen
 import com.bitdesal.tabala.feature.contracts.ContractsScreen
+import com.bitdesal.tabala.feature.figures.FiguresScreen
 import com.bitdesal.tabala.feature.inventory.InventoryScreen
 import com.bitdesal.tabala.feature.members.MembersScreen
 import com.bitdesal.tabala.feature.orgchart.OrgChartScreen
@@ -225,6 +226,15 @@ private fun AuthenticatedShellHost(
 
     val latestMe by rememberUpdatedState(me)
     // Detail is a drawer over the same directory entry. Keep filters and scroll position on Back.
+    var figuresRoute by remember(startDestination) {
+        mutableStateOf(
+            if (ShellNavigationPolicy.sectionPath(startDestination) == ShellRoutes.FIGURES) {
+                startDestination
+            } else {
+                ShellRoutes.FIGURES
+            },
+        )
+    }
     var memberId by remember(startDestination) { mutableStateOf(ShellNavigationPolicy.memberId(startDestination)) }
     var calendarEventId by remember(startDestination) { mutableStateOf(ShellNavigationPolicy.eventId(startDestination)) }
     var contractId by remember(startDestination) { mutableStateOf(ShellNavigationPolicy.contractId(startDestination)) }
@@ -236,6 +246,9 @@ private fun AuthenticatedShellHost(
                 poppedPath = poppedPath,
                 historyController = historyController,
                 onNavigateAuthenticated = { targetRoute ->
+                    if (ShellNavigationPolicy.sectionPath(targetRoute) == ShellRoutes.FIGURES) {
+                        figuresRoute = targetRoute
+                    }
                     memberId = ShellNavigationPolicy.memberId(targetRoute)
                     calendarEventId = ShellNavigationPolicy.eventId(targetRoute)
                     contractId = ShellNavigationPolicy.contractId(targetRoute)
@@ -260,8 +273,11 @@ private fun AuthenticatedShellHost(
         val nextMemberId = ShellNavigationPolicy.memberId(resolved)
         val nextEventId = ShellNavigationPolicy.eventId(resolved)
         val nextContractId = ShellNavigationPolicy.contractId(resolved)
-        val detailChanged = memberId != nextMemberId || calendarEventId != nextEventId || contractId != nextContractId
+        val nextFiguresRoute = if (ShellNavigationPolicy.sectionPath(resolved) == ShellRoutes.FIGURES) resolved else figuresRoute
+        val detailChanged = memberId != nextMemberId || calendarEventId != nextEventId ||
+            contractId != nextContractId || figuresRoute != nextFiguresRoute
         if (navController.currentDestination?.route != section || detailChanged) {
+            figuresRoute = nextFiguresRoute
             memberId = nextMemberId
             calendarEventId = nextEventId
             contractId = nextContractId
@@ -312,6 +328,10 @@ private fun AuthenticatedShellHost(
                     } else if (section == ShellSection.ORG_CHART) {
                         if (ShellNavigationPolicy.canAccessRoute(section.route, latestMe.permissions)) {
                             OrgChartScreen(latestMe)
+                        }
+                    } else if (section == ShellSection.FIGURES) {
+                        if (ShellNavigationPolicy.canAccessRoute(section.route, latestMe.permissions)) {
+                            FiguresScreen(latestMe, ShellNavigationPolicy.figuresDestination(figuresRoute), ::navigateTo)
                         }
                     } else if (section == ShellSection.INVENTORY) {
                         if (ShellNavigationPolicy.canAccessRoute(section.route, latestMe.permissions)) {

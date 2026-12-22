@@ -9,8 +9,10 @@ import com.bitdesal.tabala.model.GroupCreate
 import com.bitdesal.tabala.model.InventoryItemCreate
 import com.bitdesal.tabala.model.InventorySellRequest
 import com.bitdesal.tabala.model.InventoryVariant
-import com.bitdesal.tabala.model.PositionInput
-import com.bitdesal.tabala.model.PutFigurePositionsRequest
+import com.bitdesal.tabala.model.LineupAssignment
+import com.bitdesal.tabala.model.PutLineupAssignmentsRequest
+import com.bitdesal.tabala.model.PutTemplateSlotsRequest
+import com.bitdesal.tabala.model.TemplateSlotInput
 import com.bitdesal.tabala.model.UserCreate
 import com.bitdesal.tabala.model.UserGuardian
 import com.bitdesal.tabala.model.enums.ContractStatus
@@ -148,32 +150,50 @@ class ValidatorsTest {
     }
 
     @Test
-    fun `FigureValidator verifies position bounds, unique coordinates, and unique user per figure`() {
-        val invalidPositions = PutFigurePositionsRequest(
+    fun `FigureValidator verifies template slot bounds and unique coordinates`() {
+        val invalidSlots = PutTemplateSlotsRequest(
             version = 1,
-            positions = listOf(
-                PositionInput(positionTypeId = "baix", userId = "u-1", x = 0, y = 0, z = 0),
-                PositionInput(positionTypeId = "mans", userId = "u-1", x = 0, y = 0, z = 0),
-                PositionInput(positionTypeId = "segon", userId = "u-2", x = 21, y = -21, z = 9),
+            slots = listOf(
+                TemplateSlotInput(positionTypeId = "baix", x = 0, y = 0, z = 0),
+                TemplateSlotInput(positionTypeId = "mans", x = 0, y = 0, z = 0),
+                TemplateSlotInput(positionTypeId = "segon", x = 21, y = -21, z = 9),
             ),
         )
-        val result = FigureValidator.validatePutPositions(invalidPositions)
+        val result = FigureValidator.validatePutSlots(invalidSlots)
         assertFalse(result.isValid)
-        assertEquals("duplicate_coordinates", result.errors["positions[1].coords"])
-        assertEquals("duplicate_user", result.errors["positions[1].userId"])
-        assertEquals("out_of_range", result.errors["positions[2].x"])
-        assertEquals("out_of_range", result.errors["positions[2].y"])
-        assertEquals("out_of_range", result.errors["positions[2].z"])
+        assertEquals("duplicate_coordinates", result.errors["slots[1].coords"])
+        assertEquals("out_of_range", result.errors["slots[2].x"])
+        assertEquals("out_of_range", result.errors["slots[2].y"])
+        assertEquals("out_of_range", result.errors["slots[2].z"])
 
-        val validPositions = PutFigurePositionsRequest(
+        val validSlots = PutTemplateSlotsRequest(
             version = 1,
-            positions = listOf(
-                PositionInput(positionTypeId = "baix", userId = "u-1", x = -20, y = 20, z = 0),
-                PositionInput(positionTypeId = "mans", userId = null, x = 0, y = 0, z = 8),
-                PositionInput(positionTypeId = "mans", userId = null, x = 1, y = 0, z = 8),
+            slots = listOf(
+                TemplateSlotInput(positionTypeId = "baix", x = -20, y = 20, z = 0),
+                TemplateSlotInput(positionTypeId = "mans", x = 0, y = 0, z = 8),
+                TemplateSlotInput(positionTypeId = "mans", x = 1, y = 0, z = 8),
             ),
         )
-        assertTrue(FigureValidator.validatePutPositions(validPositions).isValid)
+        assertTrue(FigureValidator.validatePutSlots(validSlots).isValid)
+    }
+
+    @Test
+    fun `FigureValidator rejects duplicate lineup assignments`() {
+        val invalid = PutLineupAssignmentsRequest(
+            version = 1,
+            assignments = listOf(
+                LineupAssignment("lp-1", "u-1"),
+                LineupAssignment("lp-2", "u-1"),
+            ),
+        )
+        val result = FigureValidator.validatePutAssignments(invalid)
+        assertFalse(result.isValid)
+        assertEquals("duplicate_user", result.errors["assignments[1].userId"])
+        assertTrue(
+            FigureValidator.validatePutAssignments(
+                PutLineupAssignmentsRequest(1, listOf(LineupAssignment("lp-1", "u-1"), LineupAssignment("lp-2"))),
+            ).isValid,
+        )
     }
 
     @Test

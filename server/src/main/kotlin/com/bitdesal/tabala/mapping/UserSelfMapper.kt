@@ -96,7 +96,7 @@ class UserSelfMapper(
             )
         }
 
-        val positions = q.findPositionsByUserId(userId).executeAsList().map { p ->
+        val positions = q.findPositionsByUserId(userId, clock.instant().toString()).executeAsList().map { p ->
             UserPositionSummary(
                 positionId = p.position_id,
                 figureId = p.figure_id,

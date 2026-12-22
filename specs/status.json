@@ -144,6 +144,19 @@
         "T4": "done"
       }
     },
+    "spec-06-figures": {
+      "note": "v1.4 model: figure templates (structure), repertoire figures, event lineups (assignments). T1–T4 shipped legacy combined model; T5–T8 implement migration and split UI.",
+      "tasks": {
+        "T1": "done",
+        "T2": "done",
+        "T3": "done",
+        "T4": "done",
+        "T5": "todo",
+        "T6": "todo",
+        "T7": "todo",
+        "T8": "todo"
+      }
+    },
     "spec-groups-achievements": {
       "note": "Groups and achievements backend plus the public API: own-group guard, derived members, and typed client.",
       "tasks": {

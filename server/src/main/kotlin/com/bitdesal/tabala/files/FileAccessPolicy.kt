@@ -57,6 +57,7 @@ class FileAccessPolicy(
         FileOwnerTypes.GROUP -> evaluateGroupFile(db, storedFile)
         FileOwnerTypes.ACHIEVEMENT -> evaluateAchievementFile(db, storedFile)
         FileOwnerTypes.FIGURE -> evaluateFigureFile(db, storedFile, principal)
+        FileOwnerTypes.FIGURE_TEMPLATE -> evaluateTemplateFile(db, storedFile)
         FileOwnerTypes.INVENTORY_ITEM -> evaluateInventoryItemFile(db, storedFile, principal)
         FileOwnerTypes.DOCUMENT -> evaluateDocumentFile(db, storedFile, principal)
         else -> FileAccessDecision.Denied
@@ -169,6 +170,16 @@ class FileAccessPolicy(
         } else {
             FileAccessDecision.Denied
         }
+    }
+
+    private fun evaluateTemplateFile(
+        db: TabalaDatabase,
+        storedFile: Stored_files,
+    ): FileAccessDecision {
+        if (storedFile.field_ != FileFields.IMAGE) return FileAccessDecision.Denied
+        val template = db.filesQueries.findTemplateFileRef(storedFile.owner_id).executeAsOneOrNull()
+            ?: return FileAccessDecision.Denied
+        return if (template.image_file_id == storedFile.id) FileAccessDecision.Public else FileAccessDecision.Denied
     }
 
     private fun evaluateInventoryItemFile(

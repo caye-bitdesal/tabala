@@ -1,11 +1,11 @@
 {
-  "feature_name": "SPEC-06 Figures & Posicions",
+  "feature_name": "SPEC-06 Figures, Plantilles & Alineacions",
   "feature_slug": "spec-06-figures",
   "project_profile": "tabala",
   "parent_package": "com.bitdesal.tabala.feature.figures",
   "scaffold": "MainScaffold",
-  "summary": "Full **Figures** repertoire & visual position editor (Fase 3): CRUD `/api/v1/figures` + image, transactional `PUT /api/v1/figures/{id}/positions` with optimistic `figure.version` & strict `(-20..20, 0..8)` coordinate bounds, CRUD `/api/v1/position-types` (`technical`/`admin` only), RGPD-filtered `/api/v1/public/figures*` + `/public/position-types`, and web visual grid editor by height level `z`. **Server + web (wasmJs) + Astro public API**.",
-  "overview": "Fase 3 repertoire slice covering muixeranga figures, their 3D position placements (`x, y, z`), editable position types, public repertoire endpoints, and the interactive grid editor.\n\n**Source of truth:** `docs/especificacion-tecnica.md` v1.3 §4.4, §5.10, §6.1.1, §6.7 (figuras), §6.8 (`/public/figures*`, `/public/position-types`), §7.4 (Figures), §12.2 · `docs/decisiones.md`.\n\n**Prerequisites**\n- `platform-schema-v02` (`figures` with `name UNIQUE`, `positions` with `UNIQUE(figure_id, x, y, z)`, `UNIQUE(figure_id, user_id)`, and `CHECK(x BETWEEN -20 AND 20 AND y BETWEEN -20 AND 20 AND z BETWEEN 0 AND 8)`, `position_types` with 10 seeded types).\n- `platform-core-contract` (`Figure*`, `Position*`, `PutFigurePositionsRequest(version, positions)`, `PositionType*`, `FigureValidator`).\n- `platform-server-auth`, `platform-files` (figure image upload), `spec-05-members` (member lookup for position assignment), `platform-web-shell`, `platform-openapi-deploy`.\n\n**Key business, permission & RGPD rules (`decisiones.md` & §5.10)**\n- **Split write permissions (§4.4 / §6.1.1):**\n  - `figures` and `positions`: read by `member`+ (and public); write (`POST`/`PATCH`/`DELETE /figures*`, `PUT /figures/{id}/positions`, image) by **`technical`, `board`, `admin`**.\n  - `position-types`: read by `member`+ (and public); write (`POST`/`PATCH`/`DELETE /position-types*`) by **`technical` and `admin` ONLY** (`board` receives `403`!). Deleting a `PositionType` still referenced by any `Position` returns `409 in_use` (`ON DELETE RESTRICT`).\n- **Transactional `PUT /api/v1/figures/{id}/positions` (`decisiones.md`):** body `PutFigurePositionsRequest(version: Int, positions: List<PositionInput>)`. Checks `figures.version == request.version` (`409 version_conflict` with current figure + positions if stale), validates all positions in one pass (`x,y ∈ -20..20`, `z ∈ 0..8`, no duplicate `(x,y,z)` → `409 duplicate` / `422`, no duplicate non-null `userId` in the same figure → `409 duplicate` / `422`, every `positionTypeId` exists, every non-null `userId` exists and is not `deleted`), atomically replaces all `positions` for `figureId` (preserving client-supplied `id` if already owned by the figure or generating UUIDv7), and increments `figures.version`.\n- **Public API filtering (§5.10, §6.8):**\n  - `GET /api/v1/public/figures` and `/public/figures/{id}` (`Cache-Control: public, max-age=300`): exclude `status = retired` (`404` on `/public/figures/{id}` if retired), omit `videoUrl` (visibility `members`), and map `Position.userId = null` whenever the assigned person is a minor, non-`active`, or has `consent.publicProfile == false`.\n  - `GET /api/v1/public/position-types`: returns all position types with `Cache-Control: public, max-age=300`.\n\n**Acceptance (slice)**\n- `./gradlew :server:test :app:shared:jvmTest :app:webApp:compileKotlinWasmJs` passes.\n- Permission matrix test explicitly confirms `board` can edit figures/positions (`200`/`201`) but gets **`403`** on `POST`/`PATCH`/`DELETE /position-types*`, whereas `technical` and `admin` succeed.\n- `PUT /figures/{id}/positions` rejects stale `version` (`409 version_conflict`), out-of-range coords (`422`), duplicate `(x,y,z)`, and duplicate `userId` without partial writes (transactional rollback).\n- `GET /api/v1/public/figures` omits `retired` figures, omits `videoUrl`, and sets `userId = null` for minors and non-public members.\n- Web UI at `/figures` renders figure list + detail + visual grid editor by level `z` (`0..8`) with drag/click placement, person duplicate warning, `position-types` management modal (visible only with `position-types:write`), and `409` reload handling.\n- `OpenApiRouteSyncTest` passes.",
+  "summary": "Repertori de **figures**, **plantilles** (estructura reutilitzable: tipus de posició + graella `x,y,z` sense persones) i **alineacions** per esdeveniment (plantilla + repartiment de persones). CRUD `/api/v1/figure-templates` + `PUT …/slots`, CRUD repertori `/api/v1/figures` (metadades + `defaultTemplateId`), CRUD `/api/v1/lineups` + `PUT …/positions` (només `userId` per slot, geometria immutable respecte la plantilla en crear), `position-types`, API pública del repertori (estructura via plantilla per defecte, sense cast), i editors visuals (plantilla = graella estructura; alineació = mateixa graella + assignació de membres). **Migració V3** des del model combinat inicial (`figures` + `positions`). **Server + web (wasmJs) + Astro**.",
+  "overview": "Fase 3 repertoire slice with **three layers** (Option A):\n\n1. **`FigureTemplate` (plantilla)** — e.g. «Pilar de 3»: diagram/foto, `levels`, and **`template_slots`** (`positionTypeId` + `x,y,z`). No member assignments. Edited with the same visual grid editor (structure only).\n2. **`Figure` (repertori)** — catalogue entry («Pilar de 3» as a piece): `status`, `firstPerformedAt`, `videoUrl`, optional `image`, and optional **`defaultTemplateId`** pointing at the canonical structure. **No** embedded `positions` on the figure row.\n3. **`Lineup` (alineació)** — concrete cast for one **`eventId`**, linked to a **`figureId`** (repertoire) and **`templateId`** (snapshot source). **`lineup_positions`** copy slot geometry at creation (`templateSlotId`, `x,y,z`, `positionTypeId`) and store **`userId`** per slot. Editing a lineup **only changes assignments** (`userId`); geometry stays aligned with the slots copied at create (re-create lineup to pick a newer template revision).\n\n**Source of truth:** `docs/especificacion-tecnica.md` v1.4 §4.4, §5.10–§5.11, §6.1.1, §6.7–§6.8, §7.4, §12.2 · `docs/decisiones.md`.\n\n**Prerequisites**\n- `platform-schema-v02` baseline (`figures`, legacy `positions`, `position_types`, `events`, `event_figures`).\n- Initial SPEC-06 slice (tasks **T1–T4**, combined figure+positions) shipped on branch `spec/spec-06-figures`; **T5+ refactors** to this model.\n- `platform-core-contract`, `platform-server-auth`, `platform-files`, `spec-05-members`, `spec-03-calendar` (event detail hosts lineups), `platform-web-shell`, `platform-openapi-deploy`.\n\n**Key business, permission & RGPD rules**\n- **Permissions (§4.4 / §6.1.1):**\n  - `figure-templates` + `template-slots`: same as figures — read `member`+; write `technical`, `board`, `admin`.\n  - `figures` (repertoire metadata): same as today.\n  - `lineups` + assignments: read `member`+ (assignments filtered like former figure positions); write `technical`, `board`, `admin`.\n  - `position-types`: write **`technical` / `admin` only** (`board` → `403`). `409 in_use` if referenced by any `template_slot` or `lineup_position`.\n- **Transactional `PUT /api/v1/figure-templates/{id}/slots`:** body `{version, slots: [{id?, positionTypeId, x, y, z}]}` — no `userId`. Same bounds and duplicate rules as legacy figure positions; increments `figure_templates.version`.\n- **Transactional `PUT /api/v1/lineups/{id}/positions`:** body `{version, assignments: [{slotId, userId?}]}` where each `slotId` is a `lineup_positions.id` owned by the lineup. Validates unique non-null `userId` per lineup, member exists / not `deleted`, optimistic `lineup.version`.\n- **`POST /api/v1/lineups`:** `{eventId, figureId, templateId?}`. If `templateId` omitted, use `figures.default_template_id` (`422` if missing). Copies all `template_slots` → `lineup_positions`. Adds `figureId` to `event_figures` if not already linked.\n- **Template edits do not mutate existing lineups** (snapshot on create).\n- **Public API:** `GET /public/figures*` returns repertoire fields + **default template slots** (structure only, never `userId`). No public lineup endpoints in v1.4.\n- **User.positions (staff):** derived from **upcoming** lineups (`events.date >= now`) or latest lineup per figure — spec in §5.4.\n\n**Migration V3 (`V3__figure_templates_lineups.sqm`)**\n- Create `figure_templates`, `template_slots`, `lineups`, `lineup_positions`.\n- Add `figures.default_template_id`.\n- For each existing `figures` row with `positions`: create `figure_template` (same name or `{name} (plantilla)` if name collision), copy coords/types to `template_slots`, set `default_template_id`.\n- Drop table `positions` after migration (greenfield/dev DBs only per Flyway policy; production adds forward-only migration).\n\n**Acceptance (full slice)**\n- `./gradlew :server:test :app:shared:jvmTest :app:webApp:compileKotlinWasmJs` passes.\n- `board` edits templates/figures/lineups; `403` on position-type writes.\n- `PUT …/lineups/{id}/positions` does not allow changing `x,y,z` via API.\n- Public figures expose template structure without people.\n- Web: `/figures/templates`, `/figures/templates/{id}`, repertoire `/figures` + `/figures/{id}`, lineups on `/calendar/{id}`.\n- `OpenApiRouteSyncTest` passes.",
   "client_scope": {
     "preset": "server_web",
     "server": true,
@@ -24,31 +24,43 @@
     "desktopApp": ":app:desktopApp",
     "iosApp": null
   },
-  "shared_ui_policy": "All figures UI, grid editor, ViewModels, and repositories live in `:app:shared` `commonMain`. `:app:webApp` hosts wasm only. Android/desktop/JS out of v1 scope.",
-  "out_of_scope": "- Per-event lineups (`Lineup`) and AI rehearsal planner (§11 future phase).\n- Attendance (`spec-07-attendance`).\n- Android, desktop, JS, iOS clients.",
+  "shared_ui_policy": "All figures/templates/lineups UI, shared grid component, ViewModels, and repositories live in `:app:shared` `commonMain`. Event lineup panel composable may live under `feature.calendar` but calls `FiguresRepository` / `LineupsRepository`.",
+  "out_of_scope": "- AI rehearsal planner (§11 future).\n- Attendance (`spec-07-attendance`).\n- Per-lineup coordinate overrides (geometry frozen after lineup create; use a new template or new lineup).\n- Android, desktop, JS, iOS clients.",
   "external_systems": [
     {
       "name": "Astro (muixerangadelx.com)",
-      "role": "Consumes `GET /api/v1/public/figures`, `/public/figures/{id}`, and `/public/position-types`."
+      "role": "Consumes `GET /api/v1/public/figures`, `/public/figures/{id}` (structure via default template), and `/public/position-types`."
     }
   ],
   "auth": {
-    "client": "Bearer JWT via `SessionManager`. Figures tab needs `figures:read`; figure & position editing needs `figures:write`; position-types management needs `position-types:write` (`technical`/`admin` only).",
-    "server": "Private read: `member`+. Write figures/positions: `technical`, `board`, `admin`. Write position-types: `technical`, `admin` ONLY (`403` for `board` and `member`). Public routes: anonymous."
+    "client": "Bearer JWT. `figures:read` for all figures/templates/lineups views; `figures:write` for template, repertoire, and lineup edits; `position-types:write` for types dialog (`technical`/`admin` only).",
+    "server": "Private read: `member`+. Write templates/figures/lineups: `technical`, `board`, `admin`. Write position-types: `technical`, `admin` ONLY. Public routes: anonymous."
   },
   "data_model_refs": [
-    "docs/especificacion-tecnica.md §4.4, §5.10, §6.1.1, §6.7, §6.8, §7.4, §12.2",
+    "docs/especificacion-tecnica.md §4.4, §5.10–§5.11, §6.1.1, §6.7–§6.8, §7.4, §12.2",
     "docs/decisiones.md",
     "specs/platform-schema-v02",
-    "specs/platform-files"
+    "specs/platform-files",
+    "specs/spec-03-calendar"
   ],
   "images": [],
   "components": [
     {
+      "name": "V3__figure_templates_lineups.sqm",
+      "location": "server/src/main/sqldelight/migrations/V3__figure_templates_lineups.sqm",
+      "decision": "create",
+      "usage": "DDL for `figure_templates`, `template_slots`, `lineups`, `lineup_positions`; `figures.default_template_id`; data migration from `positions`; drop `positions`.",
+      "notes": "Run `:server:generateMainTabalaDatabaseMigrations` after edit.",
+      "layer": "server",
+      "module": ":server",
+      "sourceSet": "main",
+      "clients": ["server"]
+    },
+    {
       "name": "Figures.sq",
       "location": "server/src/main/sqldelight/com/bitdesal/tabala/db/Figures.sq",
-      "decision": "create",
-      "usage": "SQLDelight queries for `figures`, `positions` (joined with `users` + `position_types` for RGPD filtering), `position_types`, usage count for `409 in_use`, and version-checked figure updates.",
+      "decision": "modify",
+      "usage": "Queries for templates, slots, lineups, lineup positions, repertoire figures, position_types; remove legacy figure `positions` queries.",
       "notes": "",
       "layer": "server",
       "module": ":server",
@@ -56,10 +68,10 @@
       "clients": ["server"]
     },
     {
-      "name": "FigureService + PositionTypeService",
+      "name": "FigureService + FigureTemplateService + LineupService + PositionTypeService",
       "location": "server/src/main/kotlin/com/bitdesal/tabala/figures/",
-      "decision": "create",
-      "usage": "CRUD figures (unique name `409 duplicate`, image upload/delete via `FileStorageService`), transactional `replacePositions(figureId, version, positions)` validating bounds `-20..20`/`0..8`, unique `(x,y,z)`, unique `userId`, and existing refs; CRUD position-types with `409 in_use` on delete.",
+      "decision": "modify",
+      "usage": "Split services: template CRUD + `replaceSlots`, repertoire CRUD (no positions), lineup CRUD + `replaceAssignments`, position-types with extended `in_use` checks.",
       "notes": "",
       "layer": "server",
       "module": ":server",
@@ -69,8 +81,8 @@
     {
       "name": "FigureMapper",
       "location": "server/src/main/kotlin/com/bitdesal/tabala/mapping/FigureMapper.kt",
-      "decision": "create",
-      "usage": "Maps `Figure` (`members` audience incl. `videoUrl` + all assigned `userId`) and `FigurePublic` (omits `videoUrl`, nulls `userId` for minors/inactive/non-public members).",
+      "decision": "modify",
+      "usage": "Maps repertoire `Figure`, `FigureTemplate`, `Lineup`, public figure + embedded default template slots (RGPD on lineup assignments only).",
       "notes": "",
       "layer": "server",
       "module": ":server",
@@ -78,10 +90,10 @@
       "clients": ["server"]
     },
     {
-      "name": "FigureRoutes",
+      "name": "FigureRoutes (+ lineups nested under events)",
       "location": "server/src/main/kotlin/com/bitdesal/tabala/routes/FigureRoutes.kt",
-      "decision": "create",
-      "usage": "Mounts all 15 private + public routes for figures, positions, and position-types with split role guards.",
+      "decision": "modify",
+      "usage": "Register template, lineup, repertoire routes; remove `PUT /figures/{id}/positions`; add `GET /events/{id}/lineups`, `POST /events/{id}/lineups`.",
       "notes": "",
       "layer": "server",
       "module": ":server",
@@ -91,8 +103,8 @@
     {
       "name": "MuixerangaApi (figures extension)",
       "location": "core/src/commonMain/kotlin/com/bitdesal/tabala/api/client/FiguresApi.kt",
-      "decision": "create",
-      "usage": "Client methods for figures CRUD, image upload/delete, `getFigurePositions`, `putFigurePositions(id, PutFigurePositionsRequest)`, and position-types CRUD.",
+      "decision": "modify",
+      "usage": "Client for templates, slots, repertoire figures, lineups, assignments; deprecate `putFigurePositions`.",
       "notes": "",
       "layer": "core",
       "module": ":core",
@@ -100,10 +112,21 @@
       "clients": ["web"]
     },
     {
-      "name": "FiguresRepository + FiguresViewModel + FigureEditorViewModel",
+      "name": "FigureDtos.kt (+ Template/Lineup types)",
+      "location": "core/src/commonMain/kotlin/com/bitdesal/tabala/model/FigureDtos.kt",
+      "decision": "modify",
+      "usage": "`FigureTemplate`, `TemplateSlot`, `Lineup`, `LineupPosition`, `PutTemplateSlotsRequest`, `PutLineupAssignmentsRequest`; repertoire `Figure` loses inline positions list (uses `defaultTemplate` + optional summary).",
+      "notes": "",
+      "layer": "core",
+      "module": ":core",
+      "sourceSet": "commonMain",
+      "clients": ["server", "web"]
+    },
+    {
+      "name": "TemplatesRepository + LineupsRepository + FiguresRepository",
       "location": "app/shared/src/commonMain/kotlin/com/bitdesal/tabala/feature/figures/",
-      "decision": "create",
-      "usage": "Manages figure list/filters, position-types CRUD, local draft grid state per level `z` (`0..8`) with duplicate-person detection before save, `PUT /figures/{id}/positions` with `version`, and `409` reload recovery.",
+      "decision": "modify",
+      "usage": "Split persistence; lineup assignment save with version conflict handling.",
       "notes": "",
       "layer": "viewmodel",
       "module": ":app:shared",
@@ -111,10 +134,32 @@
       "clients": ["web"]
     },
     {
-      "name": "FiguresScreen + FigureEditorScreen + PositionTypesDialog",
+      "name": "TemplateEditorViewModel + LineupEditorViewModel + FiguresViewModel",
       "location": "app/shared/src/commonMain/kotlin/com/bitdesal/tabala/feature/figures/",
-      "decision": "create",
-      "usage": "Routes `/figures` and `/figures/{id}`: `KpiFilterStrip`, figure cards with `status` & `levels`, interactive level selector (`z = 0..8`) + scrollable grid (`x,y ∈ -20..20`) supporting both drag-and-drop (desktop) and tap-to-place (mobile/touch), inspector panel to pick `positionType` and member (warning if member already placed in this figure), and `PositionTypesDialog` gated by `position-types:write`.",
+      "decision": "modify",
+      "usage": "Template grid draft (structure); lineup grid (read-only geometry + member picker); repertoire list without combined position editor.",
+      "notes": "",
+      "layer": "viewmodel",
+      "module": ":app:shared",
+      "sourceSet": "commonMain",
+      "clients": ["web"]
+    },
+    {
+      "name": "FigureGrid (shared)",
+      "location": "app/shared/src/commonMain/kotlin/com/bitdesal/tabala/feature/figures/FigureGrid.kt",
+      "decision": "modify",
+      "usage": "Reused for template editor (full edit) and lineup editor (`readOnlyGeometry = true`, assignments only).",
+      "notes": "",
+      "layer": "ui",
+      "module": ":app:shared",
+      "sourceSet": "commonMain",
+      "clients": ["web"]
+    },
+    {
+      "name": "TemplatesScreen + TemplateEditorScreen + FiguresScreen + LineupPanel",
+      "location": "app/shared/src/commonMain/kotlin/com/bitdesal/tabala/feature/figures/",
+      "decision": "modify",
+      "usage": "Routes `/figures/templates`, `/figures/templates/{id}`, `/figures`, `/figures/{id}`; `LineupPanel` embedded in calendar event detail.",
       "notes": "",
       "layer": "ui",
       "module": ":app:shared",
@@ -122,133 +167,170 @@
       "clients": ["web"]
     }
   ],
-  "structure": "Vertical slice flow:\n\n```text\nWeb /figures & /figures/{id}\n  → FiguresViewModel / FigureEditorViewModel → FiguresRepository → MuixerangaApi\n  ↕ JSON + Multipart (Bearer)\nServer FigureRoutes → FigureService / PositionTypeService (+ FileStorageService) → FigureMapper → Figures.sq\n  ↑\nAstro public site → GET /api/v1/public/figures, /public/figures/{id}, /public/position-types\n```",
+  "structure": "Three-layer flow:\n\n```text\nWeb /figures/templates/{id}  → TemplateEditorViewModel → template slots PUT\nWeb /figures/{id}            → repertoire metadata + link to default template\nWeb /calendar/{eventId}      → LineupPanel → LineupEditorViewModel → assignments PUT\n  ↕\nServer FigureRoutes → FigureTemplateService | FigureService | LineupService → Figures.sq\nAstro → GET /public/figures/{id} (default template slots, no cast)\n```",
   "sections": [
     {
-      "title": "Transactional positions replace & optimistic locking (`decisiones.md`)",
-      "description": "`PUT /api/v1/figures/{id}/positions` receives `{version, positions: [{id?, positionTypeId, userId?, x, y, z}]}`.",
-      "behavior": "Inside `DatabaseAccess.writeTransaction`: check `figures.version == request.version` (`409 version_conflict` with current figure if mismatch); validate every position (`x,y ∈ -20..20`, `z ∈ 0..8`, unique `(x,y,z)`, unique non-null `userId`, existing `positionTypeId` and active/non-deleted `userId`); delete old rows and insert new set; increment `figures.version`; return updated positions + new `version`."
+      "title": "Template slots replace & optimistic locking",
+      "description": "`PUT /api/v1/figure-templates/{id}/slots` receives `{version, slots: [{id?, positionTypeId, x, y, z}]}`.",
+      "behavior": "Same validation as legacy figure positions (bounds, unique coords, valid types) but **rejects any `userId`**. Transactionally replaces slots; increments template `version`. Deleting a template blocked while referenced as `figures.default_template_id` or by lineups (`409 in_use`)."
+    },
+    {
+      "title": "Lineup snapshot on create",
+      "description": "`POST /api/v1/lineups` or `POST /api/v1/events/{eventId}/lineups` with `{figureId, templateId?}`.",
+      "behavior": "Resolves template; inserts `lineups` row; copies each `template_slot` to `lineup_positions` preserving `template_slot_id`, `x,y,z`, `positionTypeId`; initial `userId` null. Returns lineup with positions for the assignment editor."
+    },
+    {
+      "title": "Lineup assignments only",
+      "description": "`PUT /api/v1/lineups/{id}/positions` receives `{version, assignments: [{slotId, userId?}]}`.",
+      "behavior": "Every `slotId` must belong to the lineup. Duplicate non-null `userId` → `409 duplicate`. Does not accept coordinate changes. Increments `lineups.version`."
     },
     {
       "title": "Visual grid editor UX (§7.4)",
-      "description": "Editor displays level tabs `Piso z` (`0 = Pinya/terra`, `1..levels`), a zoomable/pannable grid centered on `(0,0)` with coordinates `x,y ∈ -20..20`, and a side/bottom inspector.",
-      "behavior": "Supports both drag-and-drop and click/tap-to-place so it stays usable on mobile touch screens (≥360 px). Selecting a member who is already assigned to another cell in the same figure displays a warning in the active language (§7.5) and offers to move them from the previous cell."
+      "description": "Shared grid: level tabs `z`, pan/zoom, drag/tap. Template mode: pick type per cell. Lineup mode: types/coords read-only; inspector picks member with duplicate warning within the lineup.",
+      "behavior": "Mobile-friendly (≥360 px). Localized warnings (§7.5). `409 version_conflict` reload pattern unchanged."
     }
   ],
   "endpoints": [
     {
-      "name": "List figures",
+      "name": "List figure templates",
+      "method": "GET",
+      "path": "/api/v1/figure-templates",
+      "notes": "`member`+. Filters: `q`. Sort `name`. Includes slot count.",
+      "implemented_on": "server",
+      "consumed_by": ["web"],
+      "auth": "bearer"
+    },
+    {
+      "name": "Get figure template",
+      "method": "GET",
+      "path": "/api/v1/figure-templates/{id}",
+      "notes": "`member`+. Includes `slots`.",
+      "implemented_on": "server",
+      "consumed_by": ["web"],
+      "auth": "bearer"
+    },
+    {
+      "name": "Create figure template",
+      "method": "POST",
+      "path": "/api/v1/figure-templates",
+      "notes": "`technical`/`board`/`admin`. `201` + `Location`. Unique name.",
+      "implemented_on": "server",
+      "consumed_by": ["web"],
+      "auth": "bearer"
+    },
+    {
+      "name": "Update figure template",
+      "method": "PATCH",
+      "path": "/api/v1/figure-templates/{id}",
+      "notes": "RFC 7386 + `version`.",
+      "implemented_on": "server",
+      "consumed_by": ["web"],
+      "auth": "bearer"
+    },
+    {
+      "name": "Delete figure template",
+      "method": "DELETE",
+      "path": "/api/v1/figure-templates/{id}",
+      "notes": "`409 in_use` if default for a figure or referenced by lineups.",
+      "implemented_on": "server",
+      "consumed_by": ["web"],
+      "auth": "bearer"
+    },
+    {
+      "name": "Upload / delete template image",
+      "method": "PUT",
+      "path": "/api/v1/figure-templates/{id}/image",
+      "notes": "Also `DELETE`. Max 10 MB.",
+      "implemented_on": "server",
+      "consumed_by": ["web"],
+      "auth": "bearer"
+    },
+    {
+      "name": "Replace template slots",
+      "method": "PUT",
+      "path": "/api/v1/figure-templates/{id}/slots",
+      "notes": "Body `{version, slots}`. Transactional; no `userId`.",
+      "implemented_on": "server",
+      "consumed_by": ["web"],
+      "auth": "bearer"
+    },
+    {
+      "name": "List repertoire figures",
       "method": "GET",
       "path": "/api/v1/figures",
-      "notes": "`member`+. Filters: `status`, `q`. Default sort `name`.",
+      "notes": "`member`+. Filters: `status`, `q`. Includes `defaultTemplateId` summary.",
       "implemented_on": "server",
       "consumed_by": ["web"],
       "auth": "bearer"
     },
     {
-      "name": "Get figure",
+      "name": "Get repertoire figure",
       "method": "GET",
       "path": "/api/v1/figures/{id}",
-      "notes": "`member`+. Includes derived `positions` and `videoUrl`.",
+      "notes": "Metadata + nested `defaultTemplate` (slots) when set. No legacy `positions`.",
       "implemented_on": "server",
       "consumed_by": ["web"],
       "auth": "bearer"
     },
     {
-      "name": "Create figure",
+      "name": "Create / update / delete repertoire figure",
       "method": "POST",
       "path": "/api/v1/figures",
-      "notes": "`technical`/`board`/`admin`. `201` + `Location`. `409 duplicate` if `name` exists.",
+      "notes": "Also `PATCH`, `DELETE`, image routes. `defaultTemplateId` optional on create.",
       "implemented_on": "server",
       "consumed_by": ["web"],
       "auth": "bearer"
     },
     {
-      "name": "Update figure",
-      "method": "PATCH",
-      "path": "/api/v1/figures/{id}",
-      "notes": "`technical`/`board`/`admin`. RFC 7386 with `version`.",
-      "implemented_on": "server",
-      "consumed_by": ["web"],
-      "auth": "bearer"
-    },
-    {
-      "name": "Delete figure",
-      "method": "DELETE",
-      "path": "/api/v1/figures/{id}",
-      "notes": "`technical`/`board`/`admin`. `204`; cascades `positions`, cleans stored image.",
-      "implemented_on": "server",
-      "consumed_by": ["web"],
-      "auth": "bearer"
-    },
-    {
-      "name": "Upload / delete figure image",
-      "method": "PUT",
-      "path": "/api/v1/figures/{id}/image",
-      "notes": "Also `DELETE /api/v1/figures/{id}/image`. `technical`/`board`/`admin`. Max 10 MB; upload rate limit.",
-      "implemented_on": "server",
-      "consumed_by": ["web"],
-      "auth": "bearer"
-    },
-    {
-      "name": "List figure positions",
+      "name": "List lineups for event",
       "method": "GET",
-      "path": "/api/v1/figures/{id}/positions",
-      "notes": "`member`+. Ordered by `z, y, x`.",
+      "path": "/api/v1/events/{eventId}/lineups",
+      "notes": "`member`+. Each lineup includes figure name + assignment count.",
       "implemented_on": "server",
       "consumed_by": ["web"],
       "auth": "bearer"
     },
     {
-      "name": "Replace figure positions",
-      "method": "PUT",
-      "path": "/api/v1/figures/{id}/positions",
-      "notes": "`technical`/`board`/`admin`. Body `{version, positions}`. Transactional; validates bounds `-20..20`/`0..8`, unique `(x,y,z)`, unique `userId`, optimistic `version`.",
-      "implemented_on": "server",
-      "consumed_by": ["web"],
-      "auth": "bearer"
-    },
-    {
-      "name": "List position types",
-      "method": "GET",
-      "path": "/api/v1/position-types",
-      "notes": "`member`+. Default sort `name`.",
-      "implemented_on": "server",
-      "consumed_by": ["web"],
-      "auth": "bearer"
-    },
-    {
-      "name": "Create position type",
+      "name": "Create lineup for event",
       "method": "POST",
+      "path": "/api/v1/events/{eventId}/lineups",
+      "notes": "Body `{figureId, templateId?}`. Snapshots template slots.",
+      "implemented_on": "server",
+      "consumed_by": ["web"],
+      "auth": "bearer"
+    },
+    {
+      "name": "Get / delete lineup",
+      "method": "GET",
+      "path": "/api/v1/lineups/{id}",
+      "notes": "Also `DELETE`. Includes positions with `userId` (members audience).",
+      "implemented_on": "server",
+      "consumed_by": ["web"],
+      "auth": "bearer"
+    },
+    {
+      "name": "Replace lineup assignments",
+      "method": "PUT",
+      "path": "/api/v1/lineups/{id}/positions",
+      "notes": "Body `{version, assignments: [{slotId, userId?}]}`. Geometry immutable.",
+      "implemented_on": "server",
+      "consumed_by": ["web"],
+      "auth": "bearer"
+    },
+    {
+      "name": "Position types CRUD",
+      "method": "GET",
       "path": "/api/v1/position-types",
-      "notes": "`technical`/`admin` ONLY (`403` for `board`). `201` + `Location`.",
+      "notes": "Unchanged split permissions; `in_use` includes template_slots + lineup_positions.",
       "implemented_on": "server",
       "consumed_by": ["web"],
       "auth": "bearer"
     },
     {
-      "name": "Update position type",
-      "method": "PATCH",
-      "path": "/api/v1/position-types/{id}",
-      "notes": "`technical`/`admin` ONLY. RFC 7386 with `version`.",
-      "implemented_on": "server",
-      "consumed_by": ["web"],
-      "auth": "bearer"
-    },
-    {
-      "name": "Delete position type",
-      "method": "DELETE",
-      "path": "/api/v1/position-types/{id}",
-      "notes": "`technical`/`admin` ONLY. `204`, or `409 in_use` if referenced by any position.",
-      "implemented_on": "server",
-      "consumed_by": ["web"],
-      "auth": "bearer"
-    },
-    {
-      "name": "Public figures list",
+      "name": "Public figures",
       "method": "GET",
       "path": "/api/v1/public/figures",
-      "notes": "Anonymous, `Cache-Control: public, max-age=300`. Non-retired only; no `videoUrl`; `userId = null` for non-public/minors.",
+      "notes": "Non-retired; default template slots only; no `videoUrl`; never exposes lineup casts.",
       "implemented_on": "server",
       "consumed_by": [],
       "auth": "none"
@@ -257,7 +339,7 @@
       "name": "Public figure detail",
       "method": "GET",
       "path": "/api/v1/public/figures/{id}",
-      "notes": "Anonymous, `Cache-Control: public, max-age=300`. `404` if `retired`.",
+      "notes": "Embedded public template slots (structure).",
       "implemented_on": "server",
       "consumed_by": [],
       "auth": "none"
@@ -266,23 +348,19 @@
       "name": "Public position types",
       "method": "GET",
       "path": "/api/v1/public/position-types",
-      "notes": "Anonymous, `Cache-Control: public, max-age=300`.",
+      "notes": "Unchanged.",
       "implemented_on": "server",
       "consumed_by": [],
       "auth": "none"
     }
   ],
-  "persistence": "Uses SQLite v0.2 `figures`, `positions`, `position_types`, `users`, and `stored_files` via `Figures.sq`. No new migrations.",
+  "persistence": "SQLite v0.3 extension: `figure_templates`, `template_slots`, `lineups`, `lineup_positions`, `figures.default_template_id`; drop `positions`. Uses `V3__figure_templates_lineups.sqm` + `Figures.sq`.",
   "tasks": [
     {
       "id": "T1",
-      "title": "Figures.sq + FigureService + PositionTypeService + FigureMapper",
-      "spec": "Implement SQLDelight queries, `FigureService` (CRUD, image via `FileStorageService`, transactional `replacePositions` with `figure.version`, coord bounds `-20..20`/`0..8`, unique `(x,y,z)` & `userId`), `PositionTypeService` (CRUD + `409 in_use`), and `FigureMapper` (private vs RGPD-filtered public).",
-      "acceptance_criteria": [
-        "`PUT /figures/{id}/positions` rolls back atomically on duplicate coords, duplicate `userId`, or out-of-range coords",
-        "Stale `version` returns `409 version_conflict` with current figure",
-        "Deleting an in-use `PositionType` returns `409 in_use`"
-      ],
+      "title": "(shipped) Legacy Figures.sq + combined figure positions",
+      "spec": "Initial slice: single `Figure` with embedded `positions`. Superseded by T5–T9; keep tests until migration lands.",
+      "acceptance_criteria": ["Delivered on `spec/spec-06-figures`"],
       "dependencies": [],
       "components": ["Figures.sq", "FigureService + PositionTypeService", "FigureMapper"],
       "target": "server",
@@ -291,11 +369,9 @@
     },
     {
       "id": "T2",
-      "title": "FigureRoutes + OpenAPI + permission & RGPD tests",
-      "spec": "Register all 15 routes (including `DELETE .../image`), update `openapi.yaml`, and add `:server:test` suite verifying split permissions (`board` writes figures/positions, gets `403` on position-types writes; `technical` writes both; `member` read-only), and public RGPD filtering (retired `404`, no `videoUrl`, `userId = null` for minors/non-public).",
-      "acceptance_criteria": [
-        "`./gradlew :server:test` passes including `OpenApiRouteSyncTest`"
-      ],
+      "title": "(shipped) Legacy FigureRoutes + OpenAPI",
+      "spec": "15-route baseline including `PUT /figures/{id}/positions`.",
+      "acceptance_criteria": ["Delivered"],
       "dependencies": ["T1"],
       "components": ["FigureRoutes"],
       "target": "server",
@@ -304,11 +380,9 @@
     },
     {
       "id": "T3",
-      "title": "MuixerangaApi figures + Repository + ViewModels",
-      "spec": "Add client methods in `:core` and build `FiguresRepository`, `FiguresViewModel`, and `FigureEditorViewModel` in `:app:shared` (grid draft manipulation, duplicate-member warning/move logic, optimistic `version` save, and `409` reload).",
-      "acceptance_criteria": [
-        "`jvmTest` verifies duplicate person detection, coordinate validation, and `PUT` payload construction"
-      ],
+      "title": "(shipped) Legacy client + ViewModels",
+      "spec": "Combined grid editor ViewModels.",
+      "acceptance_criteria": ["Delivered"],
       "dependencies": ["T2"],
       "components": ["MuixerangaApi (figures extension)", "FiguresRepository + FiguresViewModel + FigureEditorViewModel"],
       "target": "shared",
@@ -317,14 +391,66 @@
     },
     {
       "id": "T4",
-      "title": "FiguresScreen + visual grid FigureEditorScreen + PositionTypesDialog + navigation",
-      "spec": "Wire `/figures` and `/figures/{id}` in `AppNavigation`: figure list + summary banner, figure detail + visual level-by-level grid editor (drag + tap-to-place), figure form with image upload, and `PositionTypesDialog` gated by `position-types:write`.",
-      "acceptance_criteria": [
-        "`./gradlew :app:shared:jvmTest :app:webApp:compileKotlinWasmJs` passes",
-        "`board` sees figure edit controls but not `position-types` edit controls"
-      ],
+      "title": "(shipped) Legacy Figures UI",
+      "spec": "`/figures` + combined editor.",
+      "acceptance_criteria": ["Delivered"],
       "dependencies": ["T3"],
       "components": ["FiguresScreen + FigureEditorScreen + PositionTypesDialog"],
+      "target": "shared",
+      "module": ":app:shared",
+      "clients_affected": ["web"]
+    },
+    {
+      "id": "T5",
+      "title": "V3 migration + Figures.sq template/lineup queries",
+      "spec": "Add `V3__figure_templates_lineups.sqm`, migrate legacy `positions` → templates + `default_template_id`, drop `positions`. Extend `Figures.sq` for templates, slots, lineups, lineup_positions.",
+      "acceptance_criteria": [
+        "`DatabaseTest` applies V3 and asserts migrated slot counts",
+        "Flyway migration generates without editing applied SQL files"
+      ],
+      "dependencies": ["T4"],
+      "components": ["V3__figure_templates_lineups.sqm", "Figures.sq"],
+      "target": "server",
+      "module": ":server",
+      "clients_affected": ["server"]
+    },
+    {
+      "id": "T6",
+      "title": "Template + lineup services, routes, OpenAPI, tests",
+      "spec": "Implement `FigureTemplateService`, `LineupService`, refactor `FigureService` (repertoire only). Register new routes; remove `PUT /figures/{id}/positions`. Permission + RGPD + snapshot tests.",
+      "acceptance_criteria": [
+        "`./gradlew :server:test` green including `OpenApiRouteSyncTest`",
+        "Lineup assignment PUT rejects unknown `slotId` and duplicate `userId`"
+      ],
+      "dependencies": ["T5"],
+      "components": ["FigureService + FigureTemplateService + LineupService + PositionTypeService", "FigureMapper", "FigureRoutes (+ lineups nested under events)"],
+      "target": "server",
+      "module": ":server",
+      "clients_affected": ["server", "web"]
+    },
+    {
+      "id": "T7",
+      "title": ":core DTOs + MuixerangaApi + repositories + ViewModels",
+      "spec": "Add template/lineup DTOs and API methods; split repositories/ViewModels; shared `FigureGrid` modes.",
+      "acceptance_criteria": [
+        "`jvmTest` covers assignment payload, template slot validation, and template snapshot assumptions"
+      ],
+      "dependencies": ["T6"],
+      "components": ["FigureDtos.kt (+ Template/Lineup types)", "MuixerangaApi (figures extension)", "TemplatesRepository + LineupsRepository + FiguresRepository", "TemplateEditorViewModel + LineupEditorViewModel + FiguresViewModel", "FigureGrid (shared)"],
+      "target": "shared",
+      "module": ":app:shared",
+      "clients_affected": ["web"]
+    },
+    {
+      "id": "T8",
+      "title": "Web UI: templates, repertoire, lineups on calendar",
+      "spec": "Routes `/figures/templates`, `/figures/templates/{id}`, refactor `/figures` + `/figures/{id}`; `LineupPanel` on `/calendar/{id}`; navigation + i18n (ca/es/en). Remove combined position editor from repertoire detail.",
+      "acceptance_criteria": [
+        "`./gradlew :app:shared:jvmTest :app:webApp:compileKotlinWasmJs` passes",
+        "`board` can manage templates and lineups but not position-types CRUD"
+      ],
+      "dependencies": ["T7"],
+      "components": ["TemplatesScreen + TemplateEditorScreen + FiguresScreen + LineupPanel"],
       "target": "shared",
       "module": ":app:shared",
       "clients_affected": ["web"]

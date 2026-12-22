@@ -20,6 +20,7 @@ kotlin-js-store/
 
 # Local server database
 server/data/
+data/files/
 
 # Custom data
 .cursor/

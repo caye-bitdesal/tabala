@@ -238,12 +238,15 @@ ORDER BY a.sort_order ASC, r.sort_order ASC, r.name ASC;
 
 findPositionsByUserId:
 SELECT
-    p.id AS position_id,
-    p.figure_id,
-    p.position_type_id
-FROM positions p
-WHERE p.user_id = :userId
-ORDER BY p.figure_id ASC, p.z ASC, p.y ASC, p.x ASC;
+    lp.id AS position_id,
+    l.figure_id,
+    lp.position_type_id
+FROM lineup_positions lp
+INNER JOIN lineups l ON l.id = lp.lineup_id
+INNER JOIN events e ON e.id = l.event_id
+WHERE lp.user_id = :userId
+  AND e.date >= :now
+ORDER BY l.figure_id ASC, lp.z ASC, lp.y ASC, lp.x ASC;
 
 findConsentDataProcessingByUserId:
 SELECT consent_data_processing

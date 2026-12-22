@@ -140,7 +140,7 @@ class ContractFixturesRoundTripTest {
             TabalaJson.decodeFromString<AchievementPublic>(TabalaJson.encodeToString(achievementPublic)),
         )
 
-        val figureCreate = FigureCreate(name = "Pinet", levels = 3, difficulty = 2, status = FigureStatus.LEARNING)
+        val figureCreate = FigureCreate(name = "Pinet", defaultTemplateId = "tpl-1", status = FigureStatus.LEARNING)
         assertEquals(figureCreate, TabalaJson.decodeFromString<FigureCreate>(TabalaJson.encodeToString(figureCreate)))
 
         val figurePatch = FigurePatch(version = 4, videoUrl = PatchField.Null)
