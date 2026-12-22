@@ -1,0 +1,18 @@
+<resources>
+    <string name="attendance_my_response">Mi respuesta</string>
+    <string name="attendance_comment_label">Comentario (opcional)</string>
+    <string name="attendance_comment_hint">P. ej. llego 15 minutos tarde</string>
+    <string name="attendance_comment_counter">%1$d / %2$d</string>
+    <string name="attendance_save_comment">Guardar comentario</string>
+    <string name="attendance_saved">Respuesta guardada</string>
+    <string name="attendance_closed_notice">La confirmación de asistencia está cerrada para este evento.</string>
+    <string name="attendance_started_notice">El plazo de confirmación ha finalizado porque el evento ya ha comenzado.</string>
+    <string name="attendance_roll_call_title">Pasar lista</string>
+    <string name="attendance_roll_call_search">Buscar miembro</string>
+    <string name="attendance_roll_call_empty">No hay miembros para mostrar.</string>
+    <string name="attendance_no_response">Sin respuesta</string>
+    <string name="attendance_error_closed">La confirmación de asistencia está cerrada.</string>
+    <string name="attendance_error_started">El evento ya ha comenzado y no se puede modificar la respuesta.</string>
+    <string name="attendance_error_invalid">Revisa el comentario (máximo 200 caracteres).</string>
+    <string name="attendance_error_failed">No se ha podido actualizar la asistencia.</string>
+</resources>

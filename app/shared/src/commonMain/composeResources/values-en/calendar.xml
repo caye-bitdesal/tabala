@@ -43,7 +43,6 @@
     <string name="calendar_publish_warning">Meetings and deadlines are never published on the website.</string>
     <string name="calendar_detail_contract">Linked contract</string>
     <string name="calendar_detail_attendance">Attendance</string>
-    <string name="calendar_detail_attendance_slot">Attendance confirmation (coming soon)</string>
     <string name="calendar_error_conflict">Someone else updated this event. Data has been reloaded.</string>
     <string name="calendar_error_in_use">Cannot delete: linked documents exist.</string>
     <string name="calendar_error_failed">The action could not be completed.</string>

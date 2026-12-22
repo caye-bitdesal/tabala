@@ -18,6 +18,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitdesal.tabala.api.MeResponse
+import com.bitdesal.tabala.feature.attendance.EventAttendanceSection
 import com.bitdesal.tabala.feature.figures.LineupPanel
 import com.bitdesal.tabala.feature.members.MemberChoice
 import com.bitdesal.tabala.i18n.LocalLanguage
@@ -484,8 +485,11 @@ internal fun EventDetailSheet(
         if (event.published == true) {
             Text(stringResource(Res.string.calendar_public_badge), color = TabalaColors.Red)
         }
-        Text(stringResource(Res.string.calendar_detail_attendance), style = MaterialTheme.typography.titleSmall)
-        Text(stringResource(Res.string.calendar_detail_attendance_slot), style = MaterialTheme.typography.bodySmall)
+        EventAttendanceSection(
+            me = me,
+            detail = detail,
+            onAttendanceChanged = vm::refreshDetail,
+        )
         LineupPanel(me, event.id)
         if (state.canSeeBoard && event.contractId != null) {
             TextButton(onClick = { /* contracts slice */ }) {

@@ -1,0 +1,18 @@
+<resources>
+    <string name="attendance_my_response">My response</string>
+    <string name="attendance_comment_label">Comment (optional)</string>
+    <string name="attendance_comment_hint">E.g. arriving 15 minutes late</string>
+    <string name="attendance_comment_counter">%1$d / %2$d</string>
+    <string name="attendance_save_comment">Save comment</string>
+    <string name="attendance_saved">Response saved</string>
+    <string name="attendance_closed_notice">Attendance confirmation is closed for this event.</string>
+    <string name="attendance_started_notice">The confirmation window has closed because the event has already started.</string>
+    <string name="attendance_roll_call_title">Roll call</string>
+    <string name="attendance_roll_call_search">Search member</string>
+    <string name="attendance_roll_call_empty">No members to display.</string>
+    <string name="attendance_no_response">No response</string>
+    <string name="attendance_error_closed">Attendance confirmation is closed.</string>
+    <string name="attendance_error_started">The event has already started and your response can no longer be changed.</string>
+    <string name="attendance_error_invalid">Check the comment (maximum 200 characters).</string>
+    <string name="attendance_error_failed">Could not update attendance.</string>
+</resources>

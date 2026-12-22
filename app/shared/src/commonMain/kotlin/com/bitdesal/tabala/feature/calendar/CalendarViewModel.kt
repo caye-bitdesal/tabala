@@ -154,6 +154,24 @@ class CalendarViewModel(
         if (selectedId == id) mutable.update { it.copy(events = events, detail = detail) }
     }
 
+    fun refreshDetail() {
+        val id = selectedId
+        if (id != null) {
+            viewModelScope.launch {
+                try {
+                    val detail = repository.get(id)
+                    if (selectedId == id) {
+                        mutable.update { it.copy(detail = detail) }
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // Keep existing detail on transient background refresh error.
+                }
+            }
+        }
+    }
+
     private fun runOperation(replaceInFlight: Boolean = false, action: suspend () -> Unit) {
         if (mutable.value.busy && !replaceInFlight) return
         if (replaceInFlight) loading?.cancel()

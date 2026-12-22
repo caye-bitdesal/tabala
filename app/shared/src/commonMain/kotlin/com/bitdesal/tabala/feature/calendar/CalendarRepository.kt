@@ -2,6 +2,7 @@ package com.bitdesal.tabala.feature.calendar
 
 import com.bitdesal.tabala.api.TabalaJson
 import com.bitdesal.tabala.api.client.*
+import com.bitdesal.tabala.model.AttendanceSummary
 import com.bitdesal.tabala.model.Event
 import com.bitdesal.tabala.model.EventCreate
 import com.bitdesal.tabala.model.EventMember
@@ -28,12 +29,16 @@ data class CalendarImage(val bytes: ByteArray, val name: String, val type: Strin
 sealed class CalendarEventDetail {
     abstract val event: CalendarEvent
     abstract val source: EventDetailSource
+    abstract val attendanceOpen: Boolean
+    abstract val attendanceSummary: AttendanceSummary?
 
     data class Staff(
         val full: Event,
         override val event: CalendarEvent,
     ) : CalendarEventDetail() {
         override val source: EventDetailSource = EventDetailSource.STAFF
+        override val attendanceOpen: Boolean get() = full.attendanceOpen
+        override val attendanceSummary: AttendanceSummary? get() = full.attendanceSummary
     }
 
     data class Member(
@@ -41,6 +46,8 @@ sealed class CalendarEventDetail {
         override val event: CalendarEvent,
     ) : CalendarEventDetail() {
         override val source: EventDetailSource = EventDetailSource.MEMBER
+        override val attendanceOpen: Boolean get() = full.attendanceOpen
+        override val attendanceSummary: AttendanceSummary? get() = full.attendanceSummary
     }
 }
 

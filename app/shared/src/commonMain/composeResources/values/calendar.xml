@@ -43,7 +43,6 @@
     <string name="calendar_publish_warning">Les reunions i terminis no es publiquen mai a la web.</string>
     <string name="calendar_detail_contract">Contracte vinculat</string>
     <string name="calendar_detail_attendance">Assistència</string>
-    <string name="calendar_detail_attendance_slot">Confirmació d’assistència (properament)</string>
     <string name="calendar_error_conflict">Algú ha modificat l’esdeveniment. S’ha recarregat la informació.</string>
     <string name="calendar_error_in_use">No es pot esborrar: hi ha documents vinculats.</string>
     <string name="calendar_error_failed">No s’ha pogut completar l’acció.</string>
