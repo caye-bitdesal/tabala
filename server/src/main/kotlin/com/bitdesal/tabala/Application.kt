@@ -1,5 +1,6 @@
 package com.bitdesal.tabala
 
+import com.bitdesal.tabala.attendance.AttendanceService
 import com.bitdesal.tabala.auth.AccountLinkingService
 import com.bitdesal.tabala.auth.BootstrapAdmin
 import com.bitdesal.tabala.auth.GoogleIdTokenService
@@ -35,6 +36,7 @@ import com.bitdesal.tabala.figures.PositionTypeService
 import com.bitdesal.tabala.groups.GroupService
 import com.bitdesal.tabala.inventory.InventoryService
 import com.bitdesal.tabala.orgchart.OrgChartService
+import com.bitdesal.tabala.routes.registerAttendanceRoutes
 import com.bitdesal.tabala.routes.registerAuthRoutes
 import com.bitdesal.tabala.routes.registerContractRoutes
 import com.bitdesal.tabala.routes.registerEventRoutes
@@ -113,6 +115,7 @@ fun Application.module(
     val fileStorageService by inject<FileStorageService>()
     val fileAccessPolicy by inject<FileAccessPolicy>()
     val eventService by inject<EventService>()
+    val attendanceService by inject<AttendanceService>()
     val orgChartService by inject<OrgChartService>()
     val inventoryService by inject<InventoryService>()
     val contractService by inject<ContractService>()
@@ -183,6 +186,7 @@ fun Application.module(
                 )
                 registerUserRoutes(users, accounts, tokenBucketStore, config.rateLimitingEnabled)
                 registerEventRoutes(eventService, tokenBucketStore, config.rateLimitingEnabled)
+                registerAttendanceRoutes(attendanceService)
                 registerOrgChartRoutes(orgChartService)
                 registerInventoryRoutes(inventoryService, tokenBucketStore, config.rateLimitingEnabled)
                 registerContractRoutes(contractService)
