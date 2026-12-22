@@ -108,6 +108,7 @@ private fun CreateLineupDialog(
 private fun LineupEditorDialog(vm: LineupEditorViewModel, canWrite: Boolean, delete: () -> Unit, close: () -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     val lineup = state.lineup
+    LaunchedEffect(vm) { vm.reload() }
     AlertDialog(
         onDismissRequest = close,
         title = { Text(lineup?.figureName ?: stringResource(Res.string.fig_lineups)) },
