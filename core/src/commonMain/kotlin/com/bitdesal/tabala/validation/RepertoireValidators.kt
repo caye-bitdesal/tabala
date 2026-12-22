@@ -8,22 +8,23 @@ import com.bitdesal.tabala.model.DocumentCreate
 import com.bitdesal.tabala.model.DocumentPatch
 import com.bitdesal.tabala.model.FigureCreate
 import com.bitdesal.tabala.model.FigurePatch
+import com.bitdesal.tabala.model.FigureTemplateCreate
+import com.bitdesal.tabala.model.FigureTemplatePatch
 import com.bitdesal.tabala.model.GroupCreate
 import com.bitdesal.tabala.model.GroupPatch
+import com.bitdesal.tabala.model.LineupCreate
 import com.bitdesal.tabala.model.OrgRoleCreate
 import com.bitdesal.tabala.model.OrgRolePatch
-import com.bitdesal.tabala.model.PositionInput
 import com.bitdesal.tabala.model.PositionTypeCreate
 import com.bitdesal.tabala.model.PositionTypePatch
-import com.bitdesal.tabala.model.PutFigurePositionsRequest
+import com.bitdesal.tabala.model.PutLineupAssignmentsRequest
+import com.bitdesal.tabala.model.PutTemplateSlotsRequest
+import com.bitdesal.tabala.model.TemplateSlotInput
 
 object FigureValidator {
     fun validateCreate(input: FigureCreate): ValidationResult {
         val errors = mutableMapOf<String, String>()
         FieldValidators.validateRequiredText(errors, "name", input.name)
-        validateLevels(errors, input.levels)
-        validatePeopleRequired(errors, input.peopleRequired)
-        validateDifficulty(errors, input.difficulty)
         return ValidationResult(errors)
     }
 
@@ -34,46 +35,77 @@ object FigureValidator {
             is PatchField.Value -> FieldValidators.validateRequiredText(errors, "name", name.value)
             PatchField.Absent -> Unit
         }
-        if (input.levels is PatchField.Value) {
-            validateLevels(errors, input.levels.value)
+        return ValidationResult(errors)
+    }
+
+    fun validateTemplateCreate(input: FigureTemplateCreate): ValidationResult {
+        val errors = mutableMapOf<String, String>()
+        FieldValidators.validateRequiredText(errors, "name", input.name)
+        validateLevels(errors, input.levels)
+        validatePeopleRequired(errors, input.peopleRequired)
+        validateDifficulty(errors, input.difficulty)
+        return ValidationResult(errors)
+    }
+
+    fun validateTemplatePatch(input: FigureTemplatePatch): ValidationResult {
+        val errors = mutableMapOf<String, String>()
+        when (val name = input.name) {
+            PatchField.Null -> errors["name"] = "required"
+            is PatchField.Value -> FieldValidators.validateRequiredText(errors, "name", name.value)
+            PatchField.Absent -> Unit
         }
-        if (input.peopleRequired is PatchField.Value) {
-            validatePeopleRequired(errors, input.peopleRequired.value)
-        }
-        if (input.difficulty is PatchField.Value) {
-            validateDifficulty(errors, input.difficulty.value)
+        if (input.levels is PatchField.Value) validateLevels(errors, input.levels.value)
+        if (input.peopleRequired is PatchField.Value) validatePeopleRequired(errors, input.peopleRequired.value)
+        if (input.difficulty is PatchField.Value) validateDifficulty(errors, input.difficulty.value)
+        return ValidationResult(errors)
+    }
+
+    fun validatePutSlots(input: PutTemplateSlotsRequest): ValidationResult = validateSlots(input.slots)
+
+    fun validateSlots(slots: List<TemplateSlotInput>): ValidationResult {
+        val errors = mutableMapOf<String, String>()
+        val seenCoords = mutableSetOf<Triple<Int, Int, Int>>()
+        slots.forEachIndexed { index, slot ->
+            if (slot.positionTypeId.isBlank()) {
+                errors["slots[$index].positionTypeId"] = "required"
+            }
+            if (slot.x !in POSITION_XY_MIN..POSITION_XY_MAX) {
+                errors["slots[$index].x"] = "out_of_range"
+            }
+            if (slot.y !in POSITION_XY_MIN..POSITION_XY_MAX) {
+                errors["slots[$index].y"] = "out_of_range"
+            }
+            if (slot.z !in POSITION_Z_MIN..POSITION_Z_MAX) {
+                errors["slots[$index].z"] = "out_of_range"
+            }
+            val coords = Triple(slot.x, slot.y, slot.z)
+            if (!seenCoords.add(coords)) {
+                errors["slots[$index].coords"] = "duplicate_coordinates"
+            }
         }
         return ValidationResult(errors)
     }
 
-    fun validatePutPositions(input: PutFigurePositionsRequest): ValidationResult =
-        validatePositions(input.positions)
-
-    fun validatePositions(positions: List<PositionInput>): ValidationResult {
+    fun validateLineupCreate(input: LineupCreate): ValidationResult {
         val errors = mutableMapOf<String, String>()
-        val seenCoords = mutableSetOf<Triple<Int, Int, Int>>()
-        val seenUsers = mutableSetOf<String>()
+        FieldValidators.validateRequiredText(errors, "figureId", input.figureId)
+        FieldValidators.validateOptionalText(errors, "name", input.name, LINEUP_NAME_MAX_LENGTH)
+        return ValidationResult(errors)
+    }
 
-        positions.forEachIndexed { index, position ->
-            if (position.positionTypeId.isBlank()) {
-                errors["positions[$index].positionTypeId"] = "required"
+    fun validatePutAssignments(input: PutLineupAssignmentsRequest): ValidationResult {
+        val errors = mutableMapOf<String, String>()
+        val seenSlots = mutableSetOf<String>()
+        val seenUsers = mutableSetOf<String>()
+        input.assignments.forEachIndexed { index, assignment ->
+            if (assignment.slotId.isBlank()) {
+                errors["assignments[$index].slotId"] = "required"
+            } else if (!seenSlots.add(assignment.slotId)) {
+                errors["assignments[$index].slotId"] = "duplicate"
             }
-            if (position.x !in POSITION_XY_MIN..POSITION_XY_MAX) {
-                errors["positions[$index].x"] = "out_of_range"
-            }
-            if (position.y !in POSITION_XY_MIN..POSITION_XY_MAX) {
-                errors["positions[$index].y"] = "out_of_range"
-            }
-            if (position.z !in POSITION_Z_MIN..POSITION_Z_MAX) {
-                errors["positions[$index].z"] = "out_of_range"
-            }
-            val coords = Triple(position.x, position.y, position.z)
-            if (!seenCoords.add(coords)) {
-                errors["positions[$index].coords"] = "duplicate_coordinates"
-            }
-            val userId = position.userId?.trim()?.takeIf { it.isNotEmpty() }
+            val userId = assignment.userId?.trim()?.takeIf { it.isNotEmpty() }
             if (userId != null && !seenUsers.add(userId)) {
-                errors["positions[$index].userId"] = "duplicate_user"
+                errors["assignments[$index].userId"] = "duplicate_user"
             }
         }
         return ValidationResult(errors)
@@ -97,6 +129,8 @@ object FigureValidator {
         }
     }
 }
+
+private const val LINEUP_NAME_MAX_LENGTH = 200
 
 object OrgAndRepertoireValidator {
     fun validateAreaCreate(input: AreaCreate): ValidationResult {

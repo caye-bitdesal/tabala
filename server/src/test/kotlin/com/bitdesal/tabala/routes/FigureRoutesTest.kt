@@ -43,8 +43,10 @@ import javax.imageio.ImageIO
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 private const val FIGURES = "/api/v1/figures"
+private const val TEMPLATES = "/api/v1/figure-templates"
 private const val TYPES = "/api/v1/position-types"
 private const val PUBLIC = "/api/v1/public"
 private val JsonElement.resourceId get() = jsonObject.getValue("id").jsonPrimitive.content
@@ -53,7 +55,7 @@ class FigureRoutesTest {
     @get:Rule val temp = TemporaryFolder()
 
     @Test
-    fun `role matrix, versioned editing, image lifecycle and public projection`() = testApplication {
+    fun `role matrix, templates, lineups, versioned editing and public projection`() = testApplication {
         val config = testEnvConfig(dbPath = temp.root.resolve("test.db").path, filesDir = temp.newFolder().path)
         val db = openDatabaseAccess(config.dbPath)
         val clock = Clock.fixed(Instant.parse("2026-06-15T12:00:00Z"), ZoneOffset.UTC)
@@ -79,6 +81,14 @@ class FigureRoutesTest {
             driver.execute(null, "UPDATE users SET birth_date = '2018-01-01' WHERE id = 'minor'", 0)
             driver.execute(null, "UPDATE users SET consent_public_profile = 0 WHERE id = 'private'", 0)
             driver.execute(null, "UPDATE users SET status = 'inactive' WHERE id = 'inactive'", 0)
+            driver.execute(
+                null,
+                """
+                INSERT INTO events (id, name, date, type, category, created_at, updated_at)
+                VALUES ('ev-1', 'Assaig', '$now', 'assaig', 'assaig', '$now', '$now')
+                """.trimIndent(),
+                0,
+            )
         }
         application { module(config, db, clock) }
 
@@ -97,14 +107,23 @@ class FigureRoutesTest {
                 assertEquals("public, max-age=300", response.headers[HttpHeaders.CacheControl])
             }
             val json = if (text.isBlank()) JsonNull else TabalaJson.parseToJsonElement(text)
-            if (expected == 201) assertEquals("$path/${json.resourceId}", response.headers[HttpHeaders.Location])
+            if (expected == 201 && !path.endsWith("/lineups")) {
+                assertEquals("$path/${json.resourceId}", response.headers[HttpHeaders.Location])
+            }
+            if (expected == 201 && path.endsWith("/lineups")) {
+                assertEquals("/api/v1/lineups/${json.resourceId}", response.headers[HttpHeaders.Location])
+            }
             return json
         }
 
         val typeWrites = listOf("POST" to TYPES, "PATCH" to "$TYPES/bases", "DELETE" to "$TYPES/bases")
         val writes = typeWrites + listOf(
-            "POST" to FIGURES, "PATCH" to "$FIGURES/id", "DELETE" to "$FIGURES/id", "PUT" to "$FIGURES/id/positions",
+            "POST" to FIGURES, "PATCH" to "$FIGURES/id", "DELETE" to "$FIGURES/id",
             "PUT" to "$FIGURES/id/image", "DELETE" to "$FIGURES/id/image",
+            "POST" to TEMPLATES, "PATCH" to "$TEMPLATES/id", "DELETE" to "$TEMPLATES/id",
+            "PUT" to "$TEMPLATES/id/slots", "PUT" to "$TEMPLATES/id/image", "DELETE" to "$TEMPLATES/id/image",
+            "POST" to "/api/v1/events/ev-1/lineups", "DELETE" to "/api/v1/lineups/id",
+            "PUT" to "/api/v1/lineups/id/positions",
         )
         for ((verb, path) in writes) {
             api(null, verb, path, 401)
@@ -116,31 +135,67 @@ class FigureRoutesTest {
             api(role, "PATCH", "$TYPES/$type", 200, """{"version":1,"name":"Updated"}""")
             api(role, "DELETE", "$TYPES/$type", 204)
             val created = api(role, "POST", FIGURES, 201, """{"name":"Test"}""").resourceId
-            api(role, "PUT", "$FIGURES/$created/positions", 200, """{"version":1,"positions":[]}""")
             api(role, "DELETE", "$FIGURES/$created", 204)
         }
-        val input = """{"name":"Tower","videoUrl":"https://example.org/video","status":"learning"}"""
+        val templateId = api(BOARD, "POST", TEMPLATES, 201, """{"name":"Pilar","levels":3}""").resourceId
+        api(BOARD, "POST", TEMPLATES, 409, """{"name":"Pilar"}""")
+        val templatePath = "$TEMPLATES/$templateId"
+        val slots = """{"version":1,"slots":[{"positionTypeId":"bases","x":0,"y":0,"z":0},{"positionTypeId":"xicalla","x":0,"y":0,"z":2}]}"""
+        api(BOARD, "PUT", "$templatePath/slots", 422, slots.replace("\"z\":2", "\"z\":9"))
+        val savedTemplate = api(BOARD, "PUT", "$templatePath/slots", 200, slots)
+        val slotError = api(BOARD, "PUT", "$templatePath/slots", 409, slots).jsonObject.getValue("error").jsonObject
+        assertEquals("version_conflict", slotError.getValue("code").jsonPrimitive.content)
+        assertEquals(savedTemplate, slotError.getValue("current"))
+        api(ADMIN, "DELETE", "$TYPES/bases", 409)
+
+        val input = """{"name":"Tower","videoUrl":"https://example.org/video","status":"learning","defaultTemplateId":"$templateId"}"""
         val id = api(BOARD, "POST", FIGURES, 201, input).resourceId
         api(BOARD, "POST", FIGURES, 409, input)
         val path = "$FIGURES/$id"
-        for (read in listOf(FIGURES, path, "$path/positions", TYPES)) {
+        for (read in listOf(FIGURES, path, TEMPLATES, templatePath, "$templatePath/slots", TYPES)) {
             api(null, "GET", read, 401)
             api(MEMBER, "GET", read, 200)
         }
-        val cells = people.mapIndexed { x, user ->
-            """{"positionTypeId":"bases","userId":"$user","x":$x,"y":0,"z":0}"""
-        }.reversed().joinToString(",")
-        val payload = """{"version":1,"positions":[$cells]}"""
-        api(BOARD, "PUT", "$path/positions", 422, payload.replace("\"z\":0", "\"z\":9"))
-        val saved = api(BOARD, "PUT", "$path/positions", 200, payload)
-        val error = api(BOARD, "PUT", "$path/positions", 409, payload).jsonObject.getValue("error").jsonObject
-        assertEquals("version_conflict", error.getValue("code").jsonPrimitive.content)
-        assertEquals(saved, error.getValue("current"))
-        api(BOARD, "PATCH", path, 409, """{"version":1,"levels":4}""")
-        api(ADMIN, "DELETE", "$TYPES/bases", 409)
-        assertEquals(people, api(MEMBER, "GET", "$path/positions", 200).jsonArray.map {
-            it.jsonObject.getValue("userId").jsonPrimitive.content
-        })
+        api(BOARD, "DELETE", templatePath, 409)
+        val figure = api(MEMBER, "GET", path, 200).jsonObject
+        assertEquals(templateId, figure.getValue("defaultTemplateId").jsonPrimitive.content)
+        assertEquals(2, figure.getValue("defaultTemplate").jsonObject.getValue("slots").jsonArray.size)
+        assertFalse("positions" in figure)
+
+        val lineup = api(BOARD, "POST", "/api/v1/events/ev-1/lineups", 201, """{"figureId":"$id"}""")
+        val lineupId = lineup.resourceId
+        val lineupPath = "/api/v1/lineups/$lineupId"
+        api(MEMBER, "GET", "/api/v1/events/ev-1/lineups", 200)
+        api(MEMBER, "GET", lineupPath, 200)
+        val positions = lineup.jsonObject.getValue("positions").jsonArray
+        assertEquals(2, positions.size)
+        assertTrue(positions.all { it.jsonObject["userId"] is JsonNull || it.jsonObject["userId"] == null })
+        val firstSlot = positions.first().jsonObject.getValue("id").jsonPrimitive.content
+        val secondSlot = positions.last().jsonObject.getValue("id").jsonPrimitive.content
+        api(BOARD, "PUT", "$lineupPath/positions", 422, """{"version":1,"assignments":[{"slotId":"missing","userId":"adult"}]}""")
+        api(
+            BOARD, "PUT", "$lineupPath/positions", 422,
+            """{"version":1,"assignments":[{"slotId":"$firstSlot","userId":"adult"},{"slotId":"$secondSlot","userId":"adult"}]}""",
+        )
+        val assigned = api(
+            BOARD, "PUT", "$lineupPath/positions", 200,
+            """{"version":1,"assignments":[{"slotId":"$firstSlot","userId":"adult"},{"slotId":"$secondSlot","userId":"minor"}]}""",
+        )
+        val conflict = api(
+            BOARD, "PUT", "$lineupPath/positions", 409,
+            """{"version":1,"assignments":[{"slotId":"$firstSlot","userId":"adult"}]}""",
+        ).jsonObject.getValue("error").jsonObject
+        assertEquals("version_conflict", conflict.getValue("code").jsonPrimitive.content)
+        assertEquals(assigned, conflict.getValue("current"))
+        val geometry = assigned.jsonObject.getValue("positions").jsonArray.map {
+            Triple(
+                it.jsonObject.getValue("x").jsonPrimitive.content,
+                it.jsonObject.getValue("y").jsonPrimitive.content,
+                it.jsonObject.getValue("z").jsonPrimitive.content,
+            )
+        }
+        assertEquals(listOf("0" to "0" to "0", "0" to "0" to "2").map { Triple(it.first.first, it.first.second, it.second) }, geometry)
+
         val retired = api(BOARD, "POST", FIGURES, 201, """{"name":"Old","status":"retired"}""").resourceId
         api(null, "GET", "$PUBLIC/figures/$retired", 404)
         api(null, "GET", "$PUBLIC/position-types", 200)
@@ -148,12 +203,12 @@ class FigureRoutesTest {
         val detail = api(null, "GET", "$PUBLIC/figures/$id", 200)
         assertEquals(listed, detail)
         assertFalse("videoUrl" in detail.jsonObject)
-        assertEquals(listOf("adult", null, null, null), detail.jsonObject.getValue("positions").jsonArray.map {
-            it.jsonObject["userId"]?.jsonPrimitive?.contentOrNull
-        })
+        val publicSlots = detail.jsonObject.getValue("defaultTemplate").jsonObject.getValue("slots").jsonArray
+        assertEquals(2, publicSlots.size)
+        assertTrue(publicSlots.none { "userId" in it.jsonObject })
         val filtered = api(MEMBER, "GET", "$FIGURES?status=learning&q=tow", 200)
         assertEquals(id, filtered.jsonObject.getValue("items").jsonArray.single().resourceId)
-        api(BOARD, "PATCH", path, 200, """{"version":2,"levels":4}""")
+        api(BOARD, "PATCH", path, 200, """{"version":1,"description":"assaig"}""")
         val png = ByteArrayOutputStream().apply {
             ImageIO.write(BufferedImage(24, 24, BufferedImage.TYPE_INT_RGB), "png", this)
         }.toByteArray()
@@ -168,6 +223,8 @@ class FigureRoutesTest {
         }
         assertEquals(200, upload.status.value, upload.bodyAsText())
         api(BOARD, "DELETE", "$path/image", 204)
+        api(BOARD, "DELETE", lineupPath, 204)
         api(BOARD, "DELETE", path, 204)
+        api(BOARD, "DELETE", templatePath, 204)
     }
 }

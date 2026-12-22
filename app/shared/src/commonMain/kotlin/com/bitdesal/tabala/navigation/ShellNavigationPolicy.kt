@@ -28,6 +28,7 @@ object ShellRoutes {
     const val ORG_CHART = "/org-chart"
     const val INVENTORY = "/inventory"
     const val FIGURES = "/figures"
+    const val FIGURE_TEMPLATES = "/figures/templates"
     const val DOCUMENTS = "/documents"
     const val CONFIG = "/settings"
 
@@ -134,12 +135,26 @@ object ShellNavigationPolicy {
     fun visibleTabs(permissions: Collection<String>): List<ShellTab> =
         visibleSections(permissions).map { it.toShellTab() }
 
-    private val figurePath = Regex("${ShellRoutes.FIGURES}/([A-Za-z0-9_-]+)")
+    private val figurePath = Regex("${ShellRoutes.FIGURES}/(?!templates(?:/|$))([A-Za-z0-9_-]+)")
+    private val templatePath = Regex("${ShellRoutes.FIGURE_TEMPLATES}/([A-Za-z0-9_-]+)")
     private val memberPath = Regex("${ShellRoutes.MEMBERS}/([A-Za-z0-9_-]+)")
     private val eventPath = Regex("${ShellRoutes.CALENDAR}/([A-Za-z0-9_-]+)")
     private val contractPath = Regex("${ShellRoutes.CONTRACTS}/([A-Za-z0-9_-]+)")
 
     fun figureId(route: String): String? = figurePath.matchEntire(normalizePath(route))?.groupValues?.get(1)
+
+    fun templateId(route: String): String? = templatePath.matchEntire(normalizePath(route))?.groupValues?.get(1)
+
+    fun figuresDestination(route: String): com.bitdesal.tabala.feature.figures.FiguresDestination {
+        val normalized = normalizePath(route)
+        templateId(normalized)?.let { return com.bitdesal.tabala.feature.figures.FiguresDestination.TemplateDetail(it) }
+        figureId(normalized)?.let { return com.bitdesal.tabala.feature.figures.FiguresDestination.FigureDetail(it) }
+        return if (normalized == ShellRoutes.FIGURE_TEMPLATES) {
+            com.bitdesal.tabala.feature.figures.FiguresDestination.Templates
+        } else {
+            com.bitdesal.tabala.feature.figures.FiguresDestination.Repertoire
+        }
+    }
 
     fun memberId(route: String): String? = memberPath.matchEntire(normalizePath(route))?.groupValues?.get(1)
 
@@ -150,7 +165,8 @@ object ShellNavigationPolicy {
     fun sectionPath(route: String): String {
         val normalized = normalizePath(route)
         return when {
-            figureId(normalized) != null -> ShellRoutes.FIGURES
+            figureId(normalized) != null || templateId(normalized) != null ||
+                normalized == ShellRoutes.FIGURE_TEMPLATES -> ShellRoutes.FIGURES
             memberId(normalized) != null -> ShellRoutes.MEMBERS
             eventId(normalized) != null -> ShellRoutes.CALENDAR
             contractId(normalized) != null -> ShellRoutes.CONTRACTS

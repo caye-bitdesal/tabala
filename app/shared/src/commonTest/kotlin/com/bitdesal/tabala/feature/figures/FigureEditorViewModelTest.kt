@@ -5,6 +5,7 @@ import com.bitdesal.tabala.api.client.ApiClientException
 import com.bitdesal.tabala.feature.members.MemberImage
 import com.bitdesal.tabala.model.*
 import com.bitdesal.tabala.model.enums.AccountRole
+import com.bitdesal.tabala.validation.FigureValidator
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -14,110 +15,117 @@ import kotlin.test.*
 import kotlin.time.Instant
 
 private val now = Instant.parse("2026-01-01T00:00:00Z")
-private val original = Figure(
-    id = "tower", name = "Tower", version = 3, createdAt = now, updatedAt = now,
-    positions = listOf(Position("saved", "tower", "bases", "member", 0, 0, 0)),
+private val originalTemplate = FigureTemplate(
+    id = "tpl", name = "Tower", version = 3, createdAt = now, updatedAt = now,
+    slots = listOf(TemplateSlot("saved", "tpl", "bases", 0, 0, 0)),
+)
+private val originalLineup = Lineup(
+    id = "lu", eventId = "ev", figureId = "fig", templateId = "tpl", figureName = "Tower",
+    positions = listOf(LineupPosition("lp-1", "lu", "saved", "bases", "member", 0, 0, 0, true)),
+    version = 3, createdAt = now, updatedAt = now,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class FigureEditorViewModelTest {
     private val dispatcher = StandardTestDispatcher()
-    private val repo = FakeFigures()
+    private val templates = FakeTemplates()
+    private val lineups = FakeLineups()
+    private val figures = FakeFigures()
     private val board = permissionsForRole(AccountRole.BOARD)
 
     @BeforeTest fun setup() = Dispatchers.setMain(dispatcher)
     @AfterTest fun tearDown() = Dispatchers.resetMain()
 
     @Test
-    fun duplicateAcrossLevelsRequiresConfirmationAndSendsOneVersionedDraft() = runTest(dispatcher) {
-        val vm = FigureEditorViewModel(repo, board, original.id)
+    fun templateSlotsSaveSendsVersionedStructureWithoutPeople() = runTest(dispatcher) {
+        val vm = TemplateEditorViewModel(templates, board, originalTemplate.id)
         advanceUntilIdle()
-        val destination = Cell(-20, 20, 8)
-        vm.select(destination)
-        vm.place("bases", "member")
-        assertEquals(Cell(0, 0, 0), vm.state.value.pending?.from)
-        assertNull(vm.state.value.request())
-        vm.confirmMove(false)
-        assertFalse(vm.state.value.dirty)
-        vm.place("bases", "member")
-        vm.confirmMove(true)
+        vm.select(Cell(-20, 20, 8))
+        vm.place("bases")
         vm.save()
         advanceUntilIdle()
-        val request = assertNotNull(repo.request)
+        val request = assertNotNull(templates.request)
         val json = TabalaJson.encodeToJsonElement(request).jsonObject
         assertEquals(3, json.getValue("version").jsonPrimitive.int)
-        assertEquals(2, json.getValue("positions").jsonArray.size)
-        assertEquals(PositionInput("saved", "bases", null, 0, 0, 0), request.positions.first())
-        assertEquals(PositionInput(null, "bases", "member", -20, 20, 8), request.positions.last())
-        assertEquals(4, vm.state.value.figure?.version)
+        assertEquals(2, json.getValue("slots").jsonArray.size)
+        assertFalse(json.toString().contains("userId"))
+        assertEquals(TemplateSlotInput("saved", "bases", 0, 0, 0), request.slots.first())
+        assertEquals(TemplateSlotInput(null, "bases", -20, 20, 8), request.slots.last())
+        assertEquals(4, vm.state.value.template?.version)
         assertFalse(vm.state.value.dirty)
     }
 
     @Test
-    fun invalidDropsAreIgnoredAndConflictPreservesDraftUntilReload() = runTest(dispatcher) {
-        val vm = FigureEditorViewModel(repo, board, original.id)
+    fun lineupAssignmentsKeepSnapshotGeometryAndRejectConflicts() = runTest(dispatcher) {
+        val vm = LineupEditorViewModel(lineups, board, originalLineup.id)
         advanceUntilIdle()
-        val source = Cell(0, 0, 0)
-        for (bad in listOf(Cell(21, 0, 0), Cell(0, -21, 0), Cell(0, 0, 9), Cell(0, 0, -1))) {
-            vm.select(bad)
-            vm.drag(source, bad)
-            assertEquals(source, vm.state.value.selected)
-            assertFalse(vm.state.value.dirty)
-        }
-        val target = Cell(20, -20, 0)
-        vm.drag(source, target)
-        repo.figure = original.copy(version = 7)
+        val destination = Cell(0, 0, 0)
+        vm.select(destination)
+        vm.assign(null)
+        vm.save()
+        advanceUntilIdle()
+        val request = assertNotNull(lineups.request)
+        val json = TabalaJson.encodeToJsonElement(request).jsonObject
+        assertEquals(3, json.getValue("version").jsonPrimitive.int)
+        assertEquals(1, json.getValue("assignments").jsonArray.size)
+        assertFalse(json.toString().contains("\"x\""))
+        assertEquals(4, vm.state.value.lineup?.version)
+        assertEquals(0, vm.state.value.lineup?.positions?.single()?.x)
+        lineups.lineup = originalLineup.copy(version = 7)
+        vm.assign("member")
         vm.save()
         advanceUntilIdle()
         assertEquals(FigureError.CONFLICT, vm.state.value.error)
-        assertEquals("saved", vm.state.value.draft[target]?.id)
-        vm.reload()
-        advanceUntilIdle()
-        assertEquals(7, vm.state.value.figure?.version)
-        assertFalse(vm.state.value.dirty)
-        assertNull(vm.state.value.error)
+    }
+
+    @Test
+    fun templateSlotValidationRejectsDuplicateAndOutOfRangeCells() {
+        val invalid = PutTemplateSlotsRequest(
+            1,
+            listOf(
+                TemplateSlotInput(positionTypeId = "bases", x = 0, y = 0, z = 0),
+                TemplateSlotInput(positionTypeId = "bases", x = 0, y = 0, z = 0),
+                TemplateSlotInput(positionTypeId = "bases", x = 21, y = -21, z = 9),
+            ),
+        )
+        val result = FigureValidator.validatePutSlots(invalid)
+        assertFalse(result.isValid)
+        assertEquals("duplicate_coordinates", result.errors["slots[1].coords"])
+        assertEquals("out_of_range", result.errors["slots[2].x"])
+        assertTrue(
+            FigureValidator.validatePutSlots(
+                PutTemplateSlotsRequest(1, listOf(TemplateSlotInput(positionTypeId = "bases", x = -20, y = 20, z = 8))),
+            ).isValid,
+        )
     }
 
     @Test
     fun membersAreReadOnlyAndBoardCannotManageTypes() = runTest(dispatcher) {
-        val vm = FigureEditorViewModel(repo, permissionsForRole(AccountRole.MEMBER), original.id)
+        val vm = TemplateEditorViewModel(templates, permissionsForRole(AccountRole.MEMBER), originalTemplate.id)
         advanceUntilIdle()
         vm.remove()
         vm.save()
         assertFalse(vm.state.value.canWrite)
         assertFalse(vm.state.value.dirty)
-        assertEquals(0, repo.directoryReads)
-        val list = FiguresViewModel(repo, board)
+        val list = FiguresViewModel(figures, templates, board)
         assertTrue(list.state.value.canWrite)
         assertFalse(list.state.value.canManageTypes)
         list.saveType(null, "New")
         advanceUntilIdle()
-        assertTrue(FiguresViewModel(repo, permissionsForRole(AccountRole.TECHNICAL)).state.value.canManageTypes)
-        assertNull(repo.request)
+        assertTrue(FiguresViewModel(figures, templates, permissionsForRole(AccountRole.TECHNICAL)).state.value.canManageTypes)
+        assertNull(templates.request)
     }
 }
 
 internal class FakeFigures : FiguresRepository {
-    var figure = original
-    var request: PutFigurePositionsRequest? = null
-    var directoryReads = 0
+    var figure = Figure(
+        id = "tower", name = "Tower", defaultTemplateId = originalTemplate.id, defaultTemplate = originalTemplate,
+        version = 1, createdAt = now, updatedAt = now,
+    )
     override suspend fun list() = listOf(figure)
     override suspend fun get(id: String) = figure
     override suspend fun types() = listOf(PositionType("bases", "Bases", 1, now, now))
-    override suspend fun members(board: Boolean): List<FigureMember> {
-        directoryReads++
-        return listOf(FigureMember("member", "Test"))
-    }
-    override suspend fun replace(id: String, request: PutFigurePositionsRequest): Figure {
-        if (request.version != figure.version) throw ApiClientException(
-            HttpStatusCode.Conflict, ApiErrorResponse(ApiErrorDetail(ErrorCodes.VERSION_CONFLICT, "Changed")),
-        )
-        this.request = request
-        figure = figure.copy(version = figure.version + 1, positions = request.positions.map {
-            Position(it.id ?: "created", id, it.positionTypeId, it.userId, it.x, it.y, it.z)
-        })
-        return figure
-    }
+    override suspend fun members(board: Boolean) = listOf(FigureMember("member", "Test"))
     override suspend fun create(input: FigureCreate): Figure = error("Unexpected create")
     override suspend fun update(original: Figure, input: FigureCreate): Figure = error("Unexpected update")
     override suspend fun delete(id: String): Unit = error("Unexpected delete")
@@ -125,4 +133,53 @@ internal class FakeFigures : FiguresRepository {
     override suspend fun image(id: String, image: MemberImage?): Unit = error("Unexpected upload")
     override suspend fun saveType(type: PositionType?, name: String): PositionType = error("Unexpected type write")
     override suspend fun deleteType(id: String): Unit = error("Unexpected type deletion")
+}
+
+internal class FakeTemplates : TemplatesRepository {
+    var template = originalTemplate
+    var request: PutTemplateSlotsRequest? = null
+    override suspend fun list() = listOf(template)
+    override suspend fun get(id: String) = template
+    override suspend fun types() = listOf(PositionType("bases", "Bases", 1, now, now))
+    override suspend fun replaceSlots(id: String, request: PutTemplateSlotsRequest): FigureTemplate {
+        if (request.version != template.version) throw ApiClientException(
+            HttpStatusCode.Conflict, ApiErrorResponse(ApiErrorDetail(ErrorCodes.VERSION_CONFLICT, "Changed")),
+        )
+        this.request = request
+        template = template.copy(version = template.version + 1, slots = request.slots.map {
+            TemplateSlot(it.id ?: "created", id, it.positionTypeId, it.x, it.y, it.z)
+        })
+        return template
+    }
+    override suspend fun create(input: FigureTemplateCreate): FigureTemplate = error("Unexpected create")
+    override suspend fun update(original: FigureTemplate, input: FigureTemplateCreate): FigureTemplate =
+        error("Unexpected update")
+    override suspend fun delete(id: String): Unit = error("Unexpected delete")
+    override suspend fun preview(file: FileRef): ByteArray = error("Unexpected preview")
+    override suspend fun image(id: String, image: MemberImage?): Unit = error("Unexpected upload")
+}
+
+internal class FakeLineups : LineupsRepository {
+    var lineup = originalLineup
+    var request: PutLineupAssignmentsRequest? = null
+    override suspend fun list(eventId: String) = listOf(lineup)
+    override suspend fun get(id: String) = lineup
+    override suspend fun create(eventId: String, input: LineupCreate) = lineup
+    override suspend fun delete(id: String) = Unit
+    override suspend fun figures() = emptyList<Figure>()
+    override suspend fun templates() = listOf(originalTemplate)
+    override suspend fun types() = listOf(PositionType("bases", "Bases", 1, now, now))
+    override suspend fun members(board: Boolean) = listOf(FigureMember("member", "Test"))
+    override suspend fun assign(id: String, request: PutLineupAssignmentsRequest): Lineup {
+        if (request.version != lineup.version) throw ApiClientException(
+            HttpStatusCode.Conflict, ApiErrorResponse(ApiErrorDetail(ErrorCodes.VERSION_CONFLICT, "Changed")),
+        )
+        this.request = request
+        val assigned = request.assignments.associate { it.slotId to it.userId }
+        lineup = lineup.copy(
+            version = lineup.version + 1,
+            positions = lineup.positions.map { it.copy(userId = assigned[it.id], assigned = assigned[it.id] != null) },
+        )
+        return lineup
+    }
 }

@@ -44,10 +44,23 @@
     <string name="fig_save_positions">Save positions</string>
     <string name="fig_reload">Reload</string>
     <string name="fig_conflict">A newer version is available. Reloading will discard local changes.</string>
-    <string name="fig_in_use">This type is still used by a position.</string>
+    <string name="fig_in_use">This item is still in use and cannot be deleted.</string>
     <string name="fig_duplicate">This name is already in use.</string>
     <string name="fig_invalid">Check the values you entered.</string>
     <string name="fig_failed">The operation failed. Try again.</string>
     <string name="fig_image_error">Check the image format and size (10 MB maximum).</string>
-    <string name="fig_unsaved">Discard unsaved position changes?</string>
+    <string name="fig_unsaved">Discard unsaved structure changes?</string>
+    <string name="fig_repertoire">Repertoire</string>
+    <string name="fig_templates">Templates</string>
+    <string name="fig_new_template">New template</string>
+    <string name="fig_templates_empty">No templates to show.</string>
+    <string name="fig_default_template">Default template</string>
+    <string name="fig_slots">Slots</string>
+    <string name="fig_save_slots">Save structure</string>
+    <string name="fig_back_templates">Back to templates</string>
+    <string name="fig_lineups">Lineups</string>
+    <string name="fig_lineups_empty">This event has no lineups yet.</string>
+    <string name="fig_new_lineup">New lineup</string>
+    <string name="fig_save_assignments">Save assignments</string>
+    <string name="fig_lineup_hint">Tap a slot to assign a person. Geometry cannot be changed.</string>
 </resources>

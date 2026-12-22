@@ -44,10 +44,23 @@
     <string name="fig_save_positions">Guarda les posicions</string>
     <string name="fig_reload">Torna a carregar</string>
     <string name="fig_conflict">Hi ha una versió més recent. Si tornes a carregar, perdràs els canvis locals.</string>
-    <string name="fig_in_use">Este tipus encara té posicions assignades.</string>
+    <string name="fig_in_use">Encara s’utilitza i no es pot eliminar.</string>
     <string name="fig_duplicate">Este nom ja està en ús.</string>
     <string name="fig_invalid">Revisa les dades introduïdes.</string>
     <string name="fig_failed">No s’ha pogut completar l’operació. Torna-ho a provar.</string>
     <string name="fig_image_error">Revisa el format i la mida de la imatge (màxim 10 MB).</string>
-    <string name="fig_unsaved">Vols descartar els canvis de posició sense guardar?</string>
+    <string name="fig_unsaved">Vols descartar els canvis d’estructura sense guardar?</string>
+    <string name="fig_repertoire">Repertori</string>
+    <string name="fig_templates">Plantilles</string>
+    <string name="fig_new_template">Nova plantilla</string>
+    <string name="fig_templates_empty">No hi ha plantilles per a mostrar.</string>
+    <string name="fig_default_template">Plantilla per defecte</string>
+    <string name="fig_slots">Espais</string>
+    <string name="fig_save_slots">Guarda l’estructura</string>
+    <string name="fig_back_templates">Torna a les plantilles</string>
+    <string name="fig_lineups">Alineacions</string>
+    <string name="fig_lineups_empty">Encara no hi ha alineacions per a este esdeveniment.</string>
+    <string name="fig_new_lineup">Nova alineació</string>
+    <string name="fig_save_assignments">Guarda les assignacions</string>
+    <string name="fig_lineup_hint">Toca un espai per a assignar-hi una persona. La geometria no es pot canviar.</string>
 </resources>

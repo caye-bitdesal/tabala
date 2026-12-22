@@ -17,6 +17,8 @@ import com.bitdesal.tabala.contracts.ContractService
 import com.bitdesal.tabala.events.EventService
 import com.bitdesal.tabala.groups.AchievementService
 import com.bitdesal.tabala.figures.FigureService
+import com.bitdesal.tabala.figures.FigureTemplateService
+import com.bitdesal.tabala.figures.LineupService
 import com.bitdesal.tabala.figures.PositionTypeService
 import com.bitdesal.tabala.groups.GroupService
 import com.bitdesal.tabala.inventory.InventoryService
@@ -95,8 +97,10 @@ fun serverModules(
             clock = get(),
         )
     }
-    single { FigureMapper(get(), get()) }
+    single { FigureMapper(get()) }
     single { FigureService(get(), get(), get(), get()) }
+    single { FigureTemplateService(get(), get(), get(), get()) }
+    single { LineupService(get(), get(), get()) }
     single { PositionTypeService(get(), get()) }
     single { GroupAchievementMapper(config.publicBaseUrl) }
     single { GroupService(get(), get(), get(), get()) }

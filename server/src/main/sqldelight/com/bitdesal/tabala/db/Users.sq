@@ -80,7 +80,7 @@ removeAccount:
 DELETE FROM user_accounts WHERE user_id = :id;
 
 unassignPositions:
-UPDATE positions SET user_id = NULL, updated_at = :now WHERE user_id = :id;
+UPDATE lineup_positions SET user_id = NULL, updated_at = :now WHERE user_id = :id;
 
 eraseMember:
 UPDATE users SET name = 'Persona eliminada', last_names = NULL, nickname = NULL, birth_date = NULL,

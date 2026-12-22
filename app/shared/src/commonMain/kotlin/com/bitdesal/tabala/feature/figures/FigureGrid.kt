@@ -42,12 +42,17 @@ private fun Offset.bounded(step: Float) = Offset(
 
 @Composable
 internal fun FigureGrid(
-    state: FigureEditorUiState,
+    draft: Map<Cell, GridOccupant>,
+    selected: Cell,
+    types: List<com.bitdesal.tabala.model.PositionType>,
+    members: List<FigureMember>,
+    editable: Boolean,
+    canWrite: Boolean,
     select: (Cell) -> Unit,
     move: (Cell, Cell) -> Unit,
     modifier: Modifier = Modifier,
+    readOnlyGeometry: Boolean = false,
 ) {
-    val selected = state.selected
     val level = selected.z
     var zoom by remember { mutableIntStateOf(72) }
     var pan by remember { mutableStateOf(Offset.Zero) }
@@ -57,18 +62,20 @@ internal fun FigureGrid(
     val colors = MaterialTheme.colorScheme
     val measurer = rememberTextMeasurer()
     val style = MaterialTheme.typography.labelMedium
-    val labels = remember(state.types) { state.types.associate { it.id to it.name } }
-    val people = remember(state.members) { state.members.associate { it.id to it.name } }
+    val labels = remember(types) { types.associate { it.id to it.name } }
+    val people = remember(members) { members.associate { it.id to it.name } }
     val assigned = stringResource(Res.string.fig_assigned)
     val description = stringResource(Res.string.fig_cell, selected.x, selected.y, level)
-    val layer = remember(state.draft, level) { state.draft.filterKeys { it.z == level } }
+    val layer = remember(draft, level) { draft.filterKeys { it.z == level } }
+    val geometryEditable = editable && !readOnlyGeometry
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             figureLevels.forEach { z ->
                 val label = stringResource(Res.string.fig_level, z)
                 FilterChip(
                     selected = level == z, onClick = { select(selected.copy(z = z)) },
-                    modifier = Modifier.widthIn(min = 48.dp).semantics { contentDescription = label },
+                    modifier = Modifier.widthIn(min = 48.dp).testTag("figure-level-$z")
+                        .semantics { contentDescription = label },
                     label = { Text(if (z == 0) stringResource(Res.string.fig_base) else z.toString()) },
                 )
             }
@@ -103,12 +110,12 @@ internal fun FigureGrid(
                         point.cell(center, step, level).takeIf { it.valid }?.let(select)
                     }
                 }
-                .pointerInput(step, level, layer, state.editable) {
+                .pointerInput(step, level, layer, geometryEditable) {
                     fun origin() = Offset(size.width / 2f, size.height / 2f) + pan
                     fun reset() { source = null; hover = null }
                     detectDragGestures(
                         onDragStart = { point ->
-                            source = point.cell(origin(), step, level).takeIf { state.editable && it in layer }
+                            source = point.cell(origin(), step, level).takeIf { geometryEditable && it in layer }
                         },
                         onDragCancel = ::reset,
                         onDragEnd = {
@@ -159,6 +166,9 @@ internal fun FigureGrid(
                     alpha = 0.35f)
             }
         }
-        if (state.canWrite) Text(stringResource(Res.string.fig_hint), style = MaterialTheme.typography.bodySmall)
+        if (canWrite) Text(
+            stringResource(if (readOnlyGeometry) Res.string.fig_lineup_hint else Res.string.fig_hint),
+            style = MaterialTheme.typography.bodySmall,
+        )
     }
 }

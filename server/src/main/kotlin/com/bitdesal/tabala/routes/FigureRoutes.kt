@@ -4,15 +4,22 @@ import com.bitdesal.tabala.auth.AUTH_JWT_PROVIDER
 import com.bitdesal.tabala.auth.requireRole
 import com.bitdesal.tabala.figures.FigureFilter
 import com.bitdesal.tabala.figures.FigureService
+import com.bitdesal.tabala.figures.FigureTemplateService
+import com.bitdesal.tabala.figures.LineupService
 import com.bitdesal.tabala.figures.PositionTypeService
+import com.bitdesal.tabala.figures.TemplateFilter
 import com.bitdesal.tabala.http.RateLimitScope
 import com.bitdesal.tabala.http.TokenBucketStore
 import com.bitdesal.tabala.http.withRateLimit
 import com.bitdesal.tabala.model.FigureCreate
 import com.bitdesal.tabala.model.FigurePatch
+import com.bitdesal.tabala.model.FigureTemplateCreate
+import com.bitdesal.tabala.model.FigureTemplatePatch
+import com.bitdesal.tabala.model.LineupCreate
 import com.bitdesal.tabala.model.PositionTypeCreate
 import com.bitdesal.tabala.model.PositionTypePatch
-import com.bitdesal.tabala.model.PutFigurePositionsRequest
+import com.bitdesal.tabala.model.PutLineupAssignmentsRequest
+import com.bitdesal.tabala.model.PutTemplateSlotsRequest
 import com.bitdesal.tabala.model.enums.AccountRole.ADMIN
 import com.bitdesal.tabala.model.enums.AccountRole.BOARD
 import com.bitdesal.tabala.model.enums.AccountRole.MEMBER
@@ -54,6 +61,11 @@ private fun ApplicationCall.figureFilter() = with(request.queryParameters) {
     FigureFilter(get("status").orEmpty(), get("q").orEmpty(), number("page", 1), number("perPage", 50))
 }
 
+private fun ApplicationCall.templateFilter() = with(request.queryParameters) {
+    fun number(key: String, default: Int) = get(key)?.let { it.toIntOrNull() ?: invalid() } ?: default
+    TemplateFilter(get("q").orEmpty(), number("page", 1), number("perPage", 50))
+}
+
 private suspend inline fun <reified T : Any> ApplicationCall.publicFigureResponse(value: T) {
     response.header(HttpHeaders.CacheControl, "public, max-age=300")
     respond(value)
@@ -67,6 +79,8 @@ fun Route.registerPublicFigures(figures: FigureService, types: PositionTypeServi
 
 fun Route.registerFigureRoutes(
     figures: FigureService,
+    templates: FigureTemplateService,
+    lineups: LineupService,
     types: PositionTypeService,
     limits: TokenBucketStore,
     enabled: Boolean,
@@ -109,13 +123,78 @@ fun Route.registerFigureRoutes(
                     call.respond(HttpStatusCode.NoContent)
                 }
             }
-            get("/{id}/positions") {
+        }
+        route("/figure-templates") {
+            get {
                 call.requireRole(*FIGURE_READERS)
-                call.respond(figures.get(call.resourceId).positions)
+                call.respond(templates.list(call.templateFilter()))
+            }
+            post {
+                call.requireRole(*FIGURE_WRITERS)
+                val created = templates.create(call.decode<FigureTemplateCreate>())
+                call.response.header(HttpHeaders.Location, "/api/v1/figure-templates/${created.id}")
+                call.respond(HttpStatusCode.Created, created)
+            }
+            get("/{id}") {
+                call.requireRole(*FIGURE_READERS)
+                call.respond(templates.get(call.resourceId))
+            }
+            patch("/{id}") {
+                call.requireRole(*FIGURE_WRITERS)
+                call.respond(templates.patch(call.resourceId, call.decode<FigureTemplatePatch>()))
+            }
+            delete("/{id}") {
+                call.requireRole(*FIGURE_WRITERS)
+                templates.delete(call.resourceId)
+                call.respond(HttpStatusCode.NoContent)
+            }
+            get("/{id}/slots") {
+                call.requireRole(*FIGURE_READERS)
+                call.respond(templates.slots(call.resourceId))
+            }
+            put("/{id}/slots") {
+                call.requireRole(*FIGURE_WRITERS)
+                call.respond(templates.replaceSlots(call.resourceId, call.decode<PutTemplateSlotsRequest>()))
+            }
+            route("/{id}/image") {
+                withRateLimit(RateLimitScope.UPLOAD, limits, enabled) {
+                    put {
+                        call.requireRole(*FIGURE_WRITERS)
+                        call.respond(call.receiveImage { templates.uploadImage(call.resourceId, it) })
+                    }
+                }
+                delete {
+                    call.requireRole(*FIGURE_WRITERS)
+                    templates.deleteImage(call.resourceId)
+                    call.respond(HttpStatusCode.NoContent)
+                }
+            }
+        }
+        route("/events/{id}/lineups") {
+            get {
+                call.requireRole(*FIGURE_READERS)
+                call.respond(lineups.listForEvent(call.resourceId))
+            }
+            post {
+                call.requireRole(*FIGURE_WRITERS)
+                val created = lineups.create(call.resourceId, call.decode<LineupCreate>())
+                call.response.header(HttpHeaders.Location, "/api/v1/lineups/${created.id}")
+                call.respond(HttpStatusCode.Created, created)
+            }
+        }
+        route("/lineups") {
+            get("/{id}") {
+                call.requireRole(*FIGURE_READERS)
+                call.respond(lineups.get(call.resourceId))
+            }
+            delete("/{id}") {
+                call.requireRole(*FIGURE_WRITERS)
+                lineups.delete(call.resourceId)
+                call.respond(HttpStatusCode.NoContent)
             }
             put("/{id}/positions") {
                 call.requireRole(*FIGURE_WRITERS)
-                call.respond(figures.replacePositions(call.resourceId, call.decode<PutFigurePositionsRequest>()))
+                call.respond(lineups.replaceAssignments(call.resourceId, call.decode<PutLineupAssignmentsRequest>()))
             }
         }
         route("/position-types") {

@@ -782,6 +782,34 @@ paths:
       security: [{bearerAuth: []}]
       responses:
         '204': {description: Removed}
+  /api/v1/events/{id}/lineups:
+    parameters: [{$ref: '#/components/parameters/EventId'}]
+    get:
+      tags: [Figures]
+      summary: List lineups for an event
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Event lineups with snapshot positions
+          content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Lineup'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      tags: [Figures]
+      summary: Create a lineup by snapshotting a template (technical, board or admin)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/LineupCreate'}}}
+      responses:
+        '201':
+          description: Created
+          headers: {Location: {schema: {type: string}}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/Lineup'}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
   /api/v1/users:
     get:
       summary: Staff directory (technical) or full records (board and admin)
@@ -1789,7 +1817,7 @@ paths:
   /api/v1/figures:
     get:
       tags: [Figures]
-      summary: List figures by name for members
+      summary: List repertoire figures by name for members
       security: [{bearerAuth: []}]
       parameters: &figureFilters
         - {in: query, name: page, schema: {type: integer, minimum: 1, default: 1}}
@@ -1809,7 +1837,7 @@ paths:
         '422': {$ref: '#/components/responses/ValidationFailed'}
     post:
       tags: [Figures]
-      summary: Create a figure (technical, board or admin)
+      summary: Create a repertoire figure (technical, board or admin)
       security: [{bearerAuth: []}]
       requestBody:
         required: true
@@ -1827,7 +1855,7 @@ paths:
     parameters: [{$ref: '#/components/parameters/FigureId'}]
     get:
       tags: [Figures]
-      summary: Get a figure with positions and member-only video
+      summary: Get a repertoire figure with default template slots and member-only video
       security: [{bearerAuth: []}]
       responses:
         '200': {$ref: '#/components/responses/FigureDetail'}
@@ -1849,7 +1877,7 @@ paths:
         '422': {$ref: '#/components/responses/ValidationFailed'}
     delete:
       tags: [Figures]
-      summary: Delete a figure, positions and image (technical, board or admin)
+      summary: Delete a figure and image (technical, board or admin)
       security: [{bearerAuth: []}]
       responses: &figureDelete
         '204': {description: Deleted}
@@ -1882,31 +1910,162 @@ paths:
       summary: Remove the figure image (technical, board or admin)
       security: [{bearerAuth: []}]
       responses: *figureDelete
-  /api/v1/figures/{id}/positions:
-    parameters: [{$ref: '#/components/parameters/FigureId'}]
+  /api/v1/figure-templates:
     get:
       tags: [Figures]
-      summary: List positions in z, y, x order
+      summary: List figure templates by name for members
+      security: [{bearerAuth: []}]
+      parameters: &templateFilters
+        - {in: query, name: page, schema: {type: integer, minimum: 1, default: 1}}
+        - {in: query, name: perPage, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+        - {in: query, name: q, schema: {type: string}}
+      responses:
+        '200':
+          description: Paginated templates
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PagedResponse'
+                  - properties: {items: {type: array, items: {$ref: '#/components/schemas/FigureTemplate'}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+    post:
+      tags: [Figures]
+      summary: Create a figure template (technical, board or admin)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/FigureTemplateCreate'}}}
+      responses:
+        '201':
+          description: Created
+          headers: {Location: {schema: {type: string}}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/FigureTemplate'}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: duplicate name}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/figure-templates/{id}:
+    parameters: [{$ref: '#/components/parameters/FigureTemplateId'}]
+    get:
+      tags: [Figures]
+      summary: Get a template with slots
+      security: [{bearerAuth: []}]
+      responses:
+        '200': {$ref: '#/components/responses/FigureTemplateDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      tags: [Figures]
+      summary: Merge template fields with version (technical, board or admin)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/FigureTemplatePatch'}}}
+      responses:
+        '200': {$ref: '#/components/responses/FigureTemplateDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {description: duplicate or version_conflict with current template}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+    delete:
+      tags: [Figures]
+      summary: Delete an unused template (technical, board or admin)
+      security: [{bearerAuth: []}]
+      responses:
+        '204': {description: Deleted}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {description: in_use as a default template or by a lineup}
+  /api/v1/figure-templates/{id}/image:
+    parameters: [{$ref: '#/components/parameters/FigureTemplateId'}]
+    put:
+      tags: [Figures]
+      summary: Replace the template image up to 10 MB (technical, board or admin)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: {type: object, required: [file], properties: {file: {type: string, format: binary}}}
+      responses:
+        '200':
+          description: Stored image
+          content: {application/json: {schema: {$ref: '#/components/schemas/FileRef'}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '413': {description: File too large}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+    delete:
+      tags: [Figures]
+      summary: Remove the template image (technical, board or admin)
+      security: [{bearerAuth: []}]
+      responses: *figureDelete
+  /api/v1/figure-templates/{id}/slots:
+    parameters: [{$ref: '#/components/parameters/FigureTemplateId'}]
+    get:
+      tags: [Figures]
+      summary: List template slots in z, y, x order
       security: [{bearerAuth: []}]
       responses:
         '200':
-          description: Positions
-          content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Position'}}}}
+          description: Template slots
+          content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/TemplateSlot'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
     put:
       tags: [Figures]
-      summary: Atomically replace all positions (technical, board or admin)
+      summary: Atomically replace all template slots (technical, board or admin)
       security: [{bearerAuth: []}]
       requestBody:
         required: true
-        content: {application/json: {schema: {$ref: '#/components/schemas/PutFigurePositionsRequest'}}}
+        content: {application/json: {schema: {$ref: '#/components/schemas/PutTemplateSlotsRequest'}}}
       responses:
-        '200': {$ref: '#/components/responses/FigureDetail'}
+        '200': {$ref: '#/components/responses/FigureTemplateDetail'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-        '409': {description: version_conflict with current figure and positions}
+        '409': {description: version_conflict with current template and slots}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/lineups/{id}:
+    parameters: [{$ref: '#/components/parameters/LineupId'}]
+    get:
+      tags: [Figures]
+      summary: Get a lineup with snapshot positions and assignments
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Lineup
+          content: {application/json: {schema: {$ref: '#/components/schemas/Lineup'}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    delete:
+      tags: [Figures]
+      summary: Delete a lineup (technical, board or admin)
+      security: [{bearerAuth: []}]
+      responses: *figureDelete
+  /api/v1/lineups/{id}/positions:
+    parameters: [{$ref: '#/components/parameters/LineupId'}]
+    put:
+      tags: [Figures]
+      summary: Replace lineup assignments without changing geometry (technical, board or admin)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/PutLineupAssignmentsRequest'}}}
+      responses:
+        '200':
+          description: Updated lineup
+          content: {application/json: {schema: {$ref: '#/components/schemas/Lineup'}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {description: version_conflict or duplicate member}
         '422': {$ref: '#/components/responses/ValidationFailed'}
   /api/v1/position-types:
     get:
@@ -1965,7 +2124,7 @@ paths:
   /api/v1/public/figures:
     get:
       tags: [Figures]
-      summary: List non-retired figures without private video or private assignments
+      summary: List non-retired figures with default template structure and without video
       security: []
       parameters: *figureFilters
       responses:
@@ -1983,7 +2142,7 @@ paths:
     parameters: [{$ref: '#/components/parameters/FigureId'}]
     get:
       tags: [Figures]
-      summary: Get a non-retired figure with only active consenting adult assignments
+      summary: Get a non-retired figure with default template slots and no lineup cast
       security: []
       responses:
         '200':
@@ -2005,6 +2164,8 @@ paths:
 components:
   parameters:
     FigureId: {in: path, name: id, required: true, schema: {type: string}}
+    FigureTemplateId: {in: path, name: id, required: true, schema: {type: string}}
+    LineupId: {in: path, name: id, required: true, schema: {type: string}}
     PositionTypeId: {in: path, name: id, required: true, schema: {type: string}}
     MemberId: {in: path, name: id, required: true, schema: {type: string}}
     EventId: {in: path, name: id, required: true, schema: {type: string}}
@@ -2025,8 +2186,11 @@ components:
 
   responses:
     FigureDetail:
-      description: Current figure including ordered positions and version
+      description: Current repertoire figure including default template and version
       content: {application/json: {schema: {$ref: '#/components/schemas/Figure'}}}
+    FigureTemplateDetail:
+      description: Current template including ordered slots and version
+      content: {application/json: {schema: {$ref: '#/components/schemas/FigureTemplate'}}}
     BadRequest:
       description: Malformed request or invalid JSON (`bad_request`, `invalid_json`, `invalid_parameter`).
       content:
@@ -2076,9 +2240,7 @@ components:
       properties:
         name: {type: string, minLength: 1}
         description: {type: [string, 'null']}
-        levels: {type: [integer, 'null'], minimum: 1, maximum: 8}
-        peopleRequired: {type: [integer, 'null'], minimum: 0}
-        difficulty: {type: [integer, 'null'], minimum: 1, maximum: 5}
+        defaultTemplateId: {type: [string, 'null']}
         status: {enum: [learning, consolidated, retired, null]}
         firstPerformedAt: {type: [string, 'null'], format: date}
     FigureCreate:
@@ -2100,7 +2262,7 @@ components:
           properties:
             id: {type: string}
             image: {oneOf: [{$ref: '#/components/schemas/FileRef'}, {type: 'null'}]}
-            positions: {type: array, items: {$ref: '#/components/schemas/PositionPublic'}}
+            defaultTemplate: {oneOf: [{$ref: '#/components/schemas/FigureTemplatePublic'}, {type: 'null'}]}
     Figure:
       allOf:
         - $ref: '#/components/schemas/FigurePublic'
@@ -2108,37 +2270,113 @@ components:
         - properties:
             createdAt: {type: string, format: date-time}
             updatedAt: {type: string, format: date-time}
-            positions: {type: array, items: {$ref: '#/components/schemas/Position'}}
-    PositionInput:
+            defaultTemplate: {oneOf: [{$ref: '#/components/schemas/FigureTemplate'}, {type: 'null'}]}
+            videoUrl: {type: [string, 'null'], format: uri}
+    TemplateSlotInput:
       type: object
       required: [positionTypeId, x, y, z]
       properties:
         id: {type: [string, 'null']}
         positionTypeId: {type: string}
-        userId: {type: [string, 'null']}
         x: {type: integer, minimum: -20, maximum: 20}
         y: {type: integer, minimum: -20, maximum: 20}
         z: {type: integer, minimum: 0, maximum: 8}
-    PositionPublic:
+    TemplateSlot:
       allOf:
-        - $ref: '#/components/schemas/PositionInput'
-        - required: [id, figureId]
-          properties: {id: {type: string}, figureId: {type: string}}
-    Position:
-      allOf:
-        - $ref: '#/components/schemas/PositionPublic'
-        - properties:
-            createdAt: {type: string, format: date-time}
-            updatedAt: {type: string, format: date-time}
-    PutFigurePositionsRequest:
+        - $ref: '#/components/schemas/TemplateSlotInput'
+        - required: [id, templateId]
+          properties: {id: {type: string}, templateId: {type: string}}
+    PutTemplateSlotsRequest:
       type: object
-      required: [version, positions]
+      required: [version, slots]
       properties:
         version: {type: integer, minimum: 1}
-        positions:
+        slots:
           type: array
-          description: Unique coordinates and non-null user IDs across all levels
-          items: {$ref: '#/components/schemas/PositionInput'}
+          description: Unique coordinates across all levels; no member assignments
+          items: {$ref: '#/components/schemas/TemplateSlotInput'}
+    FigureTemplateFields:
+      type: object
+      properties:
+        name: {type: string, minLength: 1}
+        description: {type: [string, 'null']}
+        levels: {type: [integer, 'null'], minimum: 1, maximum: 8}
+        peopleRequired: {type: [integer, 'null'], minimum: 0}
+        difficulty: {type: [integer, 'null'], minimum: 1, maximum: 5}
+    FigureTemplateCreate:
+      allOf:
+        - $ref: '#/components/schemas/FigureTemplateFields'
+        - required: [name]
+    FigureTemplatePatch:
+      allOf:
+        - $ref: '#/components/schemas/FigureTemplateFields'
+        - required: [version]
+          properties:
+            version: {type: integer, minimum: 1}
+    FigureTemplatePublic:
+      allOf:
+        - $ref: '#/components/schemas/FigureTemplateFields'
+        - required: [id, name, slots]
+          properties:
+            id: {type: string}
+            slots: {type: array, items: {$ref: '#/components/schemas/TemplateSlot'}}
+    FigureTemplate:
+      allOf:
+        - $ref: '#/components/schemas/FigureTemplatePublic'
+        - $ref: '#/components/schemas/FigureTemplatePatch'
+        - properties:
+            description: {type: [string, 'null']}
+            image: {oneOf: [{$ref: '#/components/schemas/FileRef'}, {type: 'null'}]}
+            createdAt: {type: string, format: date-time}
+            updatedAt: {type: string, format: date-time}
+    LineupCreate:
+      type: object
+      required: [figureId]
+      properties:
+        figureId: {type: string}
+        templateId: {type: [string, 'null']}
+        name: {type: [string, 'null'], maxLength: 200}
+    LineupPosition:
+      type: object
+      required: [id, lineupId, positionTypeId, x, y, z, assigned]
+      properties:
+        id: {type: string}
+        lineupId: {type: string}
+        templateSlotId: {type: [string, 'null']}
+        positionTypeId: {type: string}
+        userId: {type: [string, 'null']}
+        x: {type: integer}
+        y: {type: integer}
+        z: {type: integer}
+        assigned: {type: boolean}
+    Lineup:
+      type: object
+      required: [id, eventId, figureId, templateId, figureName, positions, version, createdAt, updatedAt]
+      properties:
+        id: {type: string}
+        eventId: {type: string}
+        figureId: {type: string}
+        templateId: {type: string}
+        name: {type: [string, 'null']}
+        figureName: {type: string}
+        positions: {type: array, items: {$ref: '#/components/schemas/LineupPosition'}}
+        version: {type: integer, minimum: 1}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    LineupAssignment:
+      type: object
+      required: [slotId]
+      properties:
+        slotId: {type: string}
+        userId: {type: [string, 'null']}
+    PutLineupAssignmentsRequest:
+      type: object
+      required: [version, assignments]
+      properties:
+        version: {type: integer, minimum: 1}
+        assignments:
+          type: array
+          items: {$ref: '#/components/schemas/LineupAssignment'}
     PositionTypeCreate:
       type: object
       required: [name]

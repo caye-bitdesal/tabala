@@ -9,26 +9,37 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.*
 import androidx.compose.ui.unit.dp
 import com.bitdesal.tabala.api.Permission
-import com.bitdesal.tabala.model.Figure
-import com.bitdesal.tabala.model.PositionInput
 import com.bitdesal.tabala.model.PositionType
 import com.bitdesal.tabala.navigation.ShellNavigationPolicy
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 @OptIn(ExperimentalTestApi::class)
 class FiguresUiTest {
     @Test
-    fun wideEditorShowsMemberAndPositionControls() = runComposeUiTest {
-        val vm = FigureEditorViewModel(FakeFigures(), listOf(Permission.FIGURES_WRITE, Permission.USERS_READ), "tower")
+    fun wideEditorShowsTemplateGrid() = runComposeUiTest {
+        val vm = TemplateEditorViewModel(FakeTemplates(), listOf(Permission.FIGURES_WRITE), "tpl")
+        setContent { TabalaTheme { Surface { TemplateEditorScreen(vm) {} } } }
+        waitUntil(timeoutMillis = 5_000) { vm.state.value.template != null && !vm.state.value.busy }
+        onNodeWithTag("figure-grid").assertIsDisplayed()
+        onNodeWithText("Tower").assertIsDisplayed()
+    }
+
+    @Test
+    fun repertoireDefaultTemplateSwitchesFloors() = runComposeUiTest {
+        val vm = FigureEditorViewModel(
+            FakeFigures(), FakeTemplates(), listOf(Permission.FIGURES_READ), "tower",
+        )
         setContent { TabalaTheme { Surface { FigureEditorScreen(vm) {} } } }
         waitUntil(timeoutMillis = 5_000) { vm.state.value.figure != null && !vm.state.value.busy }
-        onNodeWithTag("figure-grid").assertIsDisplayed()
-        onNodeWithText("Test").assertIsDisplayed()
-        onNodeWithText("8").assertIsDisplayed()
+        onNodeWithTag("figure-level-0").assertIsSelected()
+        onNodeWithTag("figure-level-2").performClick()
+        onNodeWithTag("figure-level-2").assertIsSelected()
+        onNodeWithTag("figure-level-0").assertIsNotSelected()
     }
 
     @Test
@@ -39,17 +50,23 @@ class FiguresUiTest {
         assertTrue(ShellNavigationPolicy.canAccessRoute(route, listOf(Permission.FIGURES_READ)))
         assertFalse(ShellNavigationPolicy.canAccessRoute(route, emptyList()))
         assertFalse(ShellNavigationPolicy.canAccessRoute("$route/extra", listOf(Permission.FIGURES_READ)))
+        assertEquals("tpl-1", ShellNavigationPolicy.templateId("/figures/templates/tpl-1"))
+        assertEquals("/figures", ShellNavigationPolicy.sectionPath("/figures/templates"))
+        assertTrue(ShellNavigationPolicy.canAccessRoute("/figures/templates", listOf(Permission.FIGURES_READ)))
+        assertNull(ShellNavigationPolicy.figureId("/figures/templates"))
+        assertNull(ShellNavigationPolicy.figureId("/figures/templates/tpl-1"))
+        assertEquals(FiguresDestination.Templates, ShellNavigationPolicy.figuresDestination("/figures/templates"))
+        assertEquals(
+            FiguresDestination.TemplateDetail("tpl-1"),
+            ShellNavigationPolicy.figuresDestination("/figures/templates/tpl-1"),
+        )
     }
 
     @Test
     fun boardHasOnlyCreateActionAndGridHandlesTapAndDragAtPhoneWidth() = runComposeUiTest {
         val now = Instant.parse("2026-01-01T00:00:00Z")
         val centerCell = Cell(0, 0, 0)
-        val state = FigureEditorUiState(
-            canWrite = true, figure = Figure("tower", "Tower", version = 1, createdAt = now, updatedAt = now),
-            types = listOf(PositionType("bases", "Bases", 1, now, now)),
-            draft = mapOf(centerCell to PositionInput(positionTypeId = "bases", x = 0, y = 0, z = 0)),
-        )
+        val draft = mapOf(centerCell to GridOccupant(positionTypeId = "bases", x = 0, y = 0, z = 0))
         var created = false
         var selected: Cell? = null
         var moved: Pair<Cell, Cell>? = null
@@ -57,8 +74,11 @@ class FiguresUiTest {
             TabalaTheme {
                 Surface {
                     Column(Modifier.width(360.dp)) {
-                        FigureActions(FiguresUiState(true, false), { created = true }, { error("Unexpected type action") })
-                        FigureGrid(state, { selected = it }, { from, to -> moved = from to to })
+                        FigureActions(FiguresUiState(true, false), false, { created = true }, {}, { error("Unexpected type action") })
+                        FigureGrid(
+                            draft, centerCell, listOf(PositionType("bases", "Bases", 1, now, now)), emptyList(),
+                            true, true, { selected = it }, { from, to -> moved = from to to },
+                        )
                     }
                 }
             }

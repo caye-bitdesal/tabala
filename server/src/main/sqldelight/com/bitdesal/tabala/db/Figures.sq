@@ -12,13 +12,13 @@ figureIdByName:
 SELECT id FROM figures WHERE name = :name;
 
 insertFigure:
-INSERT INTO figures (id, name, description, levels, people_required, difficulty, status, first_performed_at,
+INSERT INTO figures (id, name, description, default_template_id, status, first_performed_at,
                      video_url, created_at, updated_at)
-VALUES (:id, :name, :description, :levels, :people, :difficulty, :status, :firstPerformed, :videoUrl, :now, :now);
+VALUES (:id, :name, :description, :defaultTemplateId, :status, :firstPerformed, :videoUrl, :now, :now);
 
 updateFigure:
-UPDATE figures SET name = :name, description = :description, levels = :levels, people_required = :people,
-    difficulty = :difficulty, status = :status, first_performed_at = :firstPerformed, video_url = :videoUrl,
+UPDATE figures SET name = :name, description = :description, default_template_id = :defaultTemplateId,
+    status = :status, first_performed_at = :firstPerformed, video_url = :videoUrl,
     updated_at = :now, version = version + 1
 WHERE id = :id AND version = :expected RETURNING id;
 
@@ -28,28 +28,105 @@ UPDATE figures SET image_file_id = :fileId, updated_at = :now, version = version
 deleteFigure:
 DELETE FROM figures WHERE id = :id;
 
-figurePositions:
-SELECT p.id, p.figure_id, p.position_type_id, p.user_id, p.x, p.y, p.z, p.created_at, p.updated_at,
-       visible.id AS public_user_id
-FROM positions AS p
-JOIN position_types AS t ON t.id = p.position_type_id
-LEFT JOIN users AS visible ON visible.id = p.user_id AND visible.status = 'active'
-    AND visible.consent_public_profile = 1 AND (visible.birth_date IS NULL OR visible.birth_date <= :cutoff)
-WHERE p.figure_id = :figureId ORDER BY p.z, p.y, p.x;
+listTemplateIds:
+SELECT id FROM figure_templates
+WHERE instr(lower(name), lower(:search)) > 0
+ORDER BY name COLLATE NOCASE, id;
+
+templateById:
+SELECT * FROM figure_templates WHERE id = :id;
+
+templateIdByName:
+SELECT id FROM figure_templates WHERE name = :name;
+
+insertTemplate:
+INSERT INTO figure_templates (id, name, description, levels, people_required, difficulty, created_at, updated_at)
+VALUES (:id, :name, :description, :levels, :people, :difficulty, :now, :now);
+
+updateTemplate:
+UPDATE figure_templates SET name = :name, description = :description, levels = :levels,
+    people_required = :people, difficulty = :difficulty, updated_at = :now, version = version + 1
+WHERE id = :id AND version = :expected RETURNING id;
+
+updateTemplateImage:
+UPDATE figure_templates SET image_file_id = :fileId, updated_at = :now, version = version + 1 WHERE id = :id;
+
+deleteTemplate:
+DELETE FROM figure_templates WHERE id = :id;
+
+templateUsage:
+SELECT
+    (SELECT count(*) FROM figures WHERE default_template_id = :id) +
+    (SELECT count(*) FROM lineups WHERE template_id = :id);
+
+templateSlots:
+SELECT id, template_id, position_type_id, x, y, z, created_at, updated_at
+FROM template_slots
+WHERE template_id = :templateId
+ORDER BY z, y, x;
+
+bumpTemplateVersion:
+UPDATE figure_templates SET version = version + 1, updated_at = :now
+WHERE id = :id AND version = :expected RETURNING id;
+
+clearTemplateSlots:
+DELETE FROM template_slots WHERE template_id = :templateId;
+
+insertTemplateSlot:
+INSERT INTO template_slots (id, template_id, position_type_id, x, y, z, created_at, updated_at)
+VALUES (:id, :templateId, :typeId, :x, :y, :z, :created, :now);
+
+listLineupIdsForEvent:
+SELECT id FROM lineups WHERE event_id = :eventId ORDER BY created_at, id;
+
+lineupById:
+SELECT l.id, l.event_id, l.figure_id, l.template_id, l.name, l.version, l.created_at, l.updated_at,
+       f.name AS figure_name
+FROM lineups AS l
+JOIN figures AS f ON f.id = l.figure_id
+WHERE l.id = :id;
+
+insertLineup:
+INSERT INTO lineups (id, event_id, figure_id, template_id, name, created_at, updated_at)
+VALUES (:id, :eventId, :figureId, :templateId, :name, :now, :now);
+
+deleteLineup:
+DELETE FROM lineups WHERE id = :id;
+
+lineupPositions:
+SELECT p.id, p.lineup_id, p.template_slot_id, p.position_type_id, p.user_id, p.x, p.y, p.z,
+       p.created_at, p.updated_at
+FROM lineup_positions AS p
+WHERE p.lineup_id = :lineupId
+ORDER BY p.z, p.y, p.x;
+
+insertLineupPosition:
+INSERT INTO lineup_positions (id, lineup_id, template_slot_id, position_type_id, user_id, x, y, z, created_at, updated_at)
+VALUES (:id, :lineupId, :templateSlotId, :typeId, :userId, :x, :y, :z, :now, :now);
+
+clearLineupAssignments:
+UPDATE lineup_positions SET user_id = NULL, updated_at = :now
+WHERE lineup_id = :lineupId;
+
+updateLineupAssignment:
+UPDATE lineup_positions SET user_id = :userId, updated_at = :now
+WHERE id = :id AND lineup_id = :lineupId;
+
+bumpLineupVersion:
+UPDATE lineups SET version = version + 1, updated_at = :now
+WHERE id = :id AND version = :expected RETURNING id;
+
+eventExists:
+SELECT id FROM events WHERE id = :id;
+
+eventHasFigure:
+SELECT figure_id FROM event_figures WHERE event_id = :eventId AND figure_id = :figureId;
+
+addEventFigure:
+INSERT INTO event_figures(event_id, figure_id) VALUES (:eventId, :figureId);
 
 assignableIds:
 SELECT id FROM users WHERE status <> 'deleted' AND id IN :ids;
-
-bumpFigureVersion:
-UPDATE figures SET version = version + 1, updated_at = :now
-WHERE id = :id AND version = :expected RETURNING id;
-
-clearPositions:
-DELETE FROM positions WHERE figure_id = :figureId;
-
-insertPosition:
-INSERT INTO positions (id, figure_id, position_type_id, user_id, x, y, z, created_at, updated_at)
-VALUES (:id, :figureId, :typeId, :userId, :x, :y, :z, :created, :now);
 
 allPositionTypes:
 SELECT * FROM position_types ORDER BY name COLLATE NOCASE, id;
@@ -68,7 +145,9 @@ UPDATE position_types SET name = :name, version = version + 1, updated_at = :now
 WHERE id = :id AND version = :expected RETURNING id;
 
 positionTypeUsage:
-SELECT count(*) FROM positions WHERE position_type_id = :id;
+SELECT
+    (SELECT count(*) FROM template_slots WHERE position_type_id = :id) +
+    (SELECT count(*) FROM lineup_positions WHERE position_type_id = :id);
 
 deletePositionType:
 DELETE FROM position_types WHERE id = :id;

@@ -29,6 +29,8 @@ import com.bitdesal.tabala.contracts.ContractService
 import com.bitdesal.tabala.events.EventService
 import com.bitdesal.tabala.groups.AchievementService
 import com.bitdesal.tabala.figures.FigureService
+import com.bitdesal.tabala.figures.FigureTemplateService
+import com.bitdesal.tabala.figures.LineupService
 import com.bitdesal.tabala.figures.PositionTypeService
 import com.bitdesal.tabala.groups.GroupService
 import com.bitdesal.tabala.inventory.InventoryService
@@ -115,6 +117,8 @@ fun Application.module(
     val inventoryService by inject<InventoryService>()
     val contractService by inject<ContractService>()
     val figures by inject<FigureService>()
+    val figureTemplates by inject<FigureTemplateService>()
+    val lineups by inject<LineupService>()
     val positionTypes by inject<PositionTypeService>()
     val groupService by inject<GroupService>()
     val achievementService by inject<AchievementService>()
@@ -182,7 +186,9 @@ fun Application.module(
                 registerOrgChartRoutes(orgChartService)
                 registerInventoryRoutes(inventoryService, tokenBucketStore, config.rateLimitingEnabled)
                 registerContractRoutes(contractService)
-                registerFigureRoutes(figures, positionTypes, tokenBucketStore, config.rateLimitingEnabled)
+                registerFigureRoutes(
+                    figures, figureTemplates, lineups, positionTypes, tokenBucketStore, config.rateLimitingEnabled,
+                )
                 registerGroupAchievementRoutes(
                     groupService,
                     achievementService,

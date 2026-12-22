@@ -210,16 +210,28 @@ class OperationalAndRepertoireDtosTest {
         )
         assertEquals(achievement, TabalaJson.decodeFromString<Achievement>(TabalaJson.encodeToString(achievement)))
 
-        val figure = Figure(
-            id = "fig-1",
+        val slot = TemplateSlot("p-1", "tpl-1", "baix", 0, 0, 0)
+        val template = FigureTemplate(
+            id = "tpl-1",
             name = "Alta clàssica de 4",
             levels = 4,
             peopleRequired = 25,
             difficulty = 3,
+            slots = listOf(slot),
+            version = 2,
+            createdAt = now,
+            updatedAt = now,
+        )
+        assertEquals(template, TabalaJson.decodeFromString<FigureTemplate>(TabalaJson.encodeToString(template)))
+
+        val figure = Figure(
+            id = "fig-1",
+            name = "Alta clàssica de 4",
+            defaultTemplateId = "tpl-1",
+            defaultTemplate = template,
             status = FigureStatus.CONSOLIDATED,
             firstPerformedAt = LocalDate(2024, 10, 9),
             videoUrl = "https://example.org/video",
-            positions = listOf(Position("p-1", "fig-1", "baix", "u-1", 0, 0, 0)),
             version = 2,
             createdAt = now,
             updatedAt = now,
@@ -229,21 +241,31 @@ class OperationalAndRepertoireDtosTest {
         val figurePublic = FigurePublic(
             id = "fig-1",
             name = "Alta clàssica de 4",
-            levels = 4,
-            positions = listOf(PositionPublic("p-1", "fig-1", "baix", null, 0, 0, 0)),
+            defaultTemplate = FigureTemplatePublic("tpl-1", "Alta clàssica de 4", 4, 25, 3, listOf(slot)),
         )
         val figPubJson = TabalaJson.encodeToString(figurePublic)
         assertFalse(figPubJson.contains("videoUrl"))
+        assertFalse(figPubJson.contains("userId"))
         assertEquals(figurePublic, TabalaJson.decodeFromString<FigurePublic>(figPubJson))
 
-        val putPositions = PutFigurePositionsRequest(
+        val putSlots = PutTemplateSlotsRequest(
             version = 2,
-            positions = listOf(PositionInput(positionTypeId = "baix", userId = "u-1", x = 0, y = 0, z = 0)),
+            slots = listOf(TemplateSlotInput(positionTypeId = "baix", x = 0, y = 0, z = 0)),
         )
-        assertEquals(
-            putPositions,
-            TabalaJson.decodeFromString<PutFigurePositionsRequest>(TabalaJson.encodeToString(putPositions)),
+        assertEquals(putSlots, TabalaJson.decodeFromString<PutTemplateSlotsRequest>(TabalaJson.encodeToString(putSlots)))
+
+        val lineup = Lineup(
+            id = "lu-1",
+            eventId = "ev-1",
+            figureId = "fig-1",
+            templateId = "tpl-1",
+            figureName = "Alta clàssica de 4",
+            positions = listOf(LineupPosition("lp-1", "lu-1", "p-1", "baix", "u-1", 0, 0, 0, true)),
+            version = 1,
+            createdAt = now,
+            updatedAt = now,
         )
+        assertEquals(lineup, TabalaJson.decodeFromString<Lineup>(TabalaJson.encodeToString(lineup)))
 
         val positionType = PositionType(id = "baix", name = "Baix", version = 1, createdAt = now, updatedAt = now)
         assertEquals(positionType, TabalaJson.decodeFromString<PositionType>(TabalaJson.encodeToString(positionType)))
