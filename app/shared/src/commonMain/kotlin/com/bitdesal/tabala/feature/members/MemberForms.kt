@@ -5,7 +5,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.bitdesal.tabala.i18n.LocalLanguage
 import com.bitdesal.tabala.i18n.label
@@ -13,6 +12,13 @@ import com.bitdesal.tabala.model.*
 import com.bitdesal.tabala.model.enums.*
 import com.bitdesal.tabala.platform.memberImagePicker
 import com.bitdesal.tabala.ui.components.CenteredFormModal
+import com.bitdesal.tabala.ui.components.FormDateField
+import com.bitdesal.tabala.ui.components.FormHint
+import com.bitdesal.tabala.ui.components.FormOption
+import com.bitdesal.tabala.ui.components.FormSection
+import com.bitdesal.tabala.ui.components.FormTabBar
+import com.bitdesal.tabala.ui.components.FormTabCard
+import com.bitdesal.tabala.ui.components.FormTextField
 import com.bitdesal.tabala.ui.theme.TabalaColors
 import com.bitdesal.tabala.util.DateTimeFormat
 import kotlinx.datetime.LocalDate
@@ -138,12 +144,13 @@ internal fun MemberEditDrawer(detail: MemberDetail, state: MembersUiState, vm: M
 
 @Composable
 private fun MemberTabs(state: MembersUiState, select: (MemberTab) -> Unit) {
-    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        state.tabs.forEach { tab ->
-            FilterChip(selected = state.tab == tab, enabled = !state.busy, onClick = { select(tab) },
-                label = { Text(stringResource(tab.title)) })
-        }
-    }
+    FormTabBar(
+        tabs = state.tabs,
+        selected = state.tab,
+        label = { stringResource(it.title) },
+        onSelect = select,
+        enabled = !state.busy,
+    )
 }
 
 @Composable
@@ -189,30 +196,29 @@ internal fun MemberField(
     change: (String) -> Unit,
 ) {
     val sample = if (date && locale != null) DateTimeFormat.formatInputDate(LocalDate(2000, 1, 31), locale) else null
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(
-            stringResource(label),
-            color = TabalaColors.InkPrimary,
-            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
+    if (date) {
+        FormDateField(
+            label = stringResource(label),
+            value = value.orEmpty(),
+            onValue = change,
+            placeholder = sample,
+            modifier = modifier,
         )
-        OutlinedTextField(
-            value.orEmpty(),
-            change,
-            Modifier.fillMaxWidth(),
-            singleLine = true,
-            placeholder = sample?.let { { Text(it) } },
-            supportingText = supportingText?.let { { Text(stringResource(it)) } },
+    } else {
+        FormTextField(
+            label = stringResource(label),
+            value = value.orEmpty(),
+            onValueChange = change,
+            placeholder = sample,
+            supportingText = supportingText?.let { stringResource(it) },
+            modifier = modifier,
         )
     }
 }
 
 @Composable
 internal fun MemberFormHint(text: StringResource) {
-    Text(
-        stringResource(text),
-        style = MaterialTheme.typography.bodySmall,
-        color = TabalaColors.InkSecondary,
-    )
+    FormHint(text = stringResource(text))
 }
 
 @Composable
@@ -221,13 +227,11 @@ internal fun MemberFormSection(
     hint: StringResource? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(stringResource(title), style = MaterialTheme.typography.titleSmall)
-            hint?.let { MemberFormHint(it) }
-        }
-        content()
-    }
+    FormSection(
+        title = stringResource(title),
+        hint = hint?.let { stringResource(it) },
+        content = content,
+    )
 }
 
 @Composable
@@ -268,14 +272,13 @@ private fun PersonalEmailField(m: UserCreate, change: (UserCreate) -> Unit) {
 
 @Composable
 internal fun <T> Option(label: StringResource, value: T, options: List<T>, title: (T) -> String, select: (T) -> Unit) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(
-            stringResource(label),
-            color = TabalaColors.InkPrimary,
-            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
-        )
-        MemberChoice(title(value), options.map(title), Modifier.fillMaxWidth()) { select(options[it]) }
-    }
+    FormOption(
+        label = stringResource(label),
+        value = value,
+        options = options,
+        title = title,
+        select = select,
+    )
 }
 
 @Composable
@@ -283,67 +286,64 @@ private fun EditFields(tab: MemberTab, draft: MemberDraft) {
     val m = draft.data
     val locale = LocalLanguage.current
     val none = stringResource(Res.string.profile_option_none)
-    OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = TabalaColors.White)) {
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(stringResource(tab.title), style = MaterialTheme.typography.titleMedium)
-            when (tab) {
-                MemberTab.PERSONAL -> {
-                    MemberFormHint(Res.string.members_personal_hint)
-                    PersonalEmailField(m) { draft.data = it }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        MemberField(Res.string.members_name, m.name, Modifier.weight(1f)) { draft.data = m.copy(name = it) }
-                        MemberField(Res.string.members_last, m.lastNames, Modifier.weight(1f)) { draft.data = m.copy(lastNames = it.ifBlank { null }) }
-                    }
-                    MemberField(Res.string.profile_field_nickname, m.nickname) { draft.data = m.copy(nickname = it.ifBlank { null }) }
-                    MemberField(Res.string.members_birth, draft.birth, date = true, locale = locale) { draft.birth = it }
-                    MemberField(Res.string.profile_field_about_me, m.aboutMe) { draft.data = m.copy(aboutMe = it.ifBlank { null }) }
-                    Option(Res.string.profile_field_locale, m.preferredLocale, PreferredLocale.entries, { it.label(locale) }) {
-                        draft.data = m.copy(preferredLocale = it)
-                    }
+    FormTabCard(title = stringResource(tab.title)) {
+        when (tab) {
+            MemberTab.PERSONAL -> {
+                MemberFormHint(Res.string.members_personal_hint)
+                PersonalEmailField(m) { draft.data = it }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MemberField(Res.string.members_name, m.name, Modifier.weight(1f)) { draft.data = m.copy(name = it) }
+                    MemberField(Res.string.members_last, m.lastNames, Modifier.weight(1f)) { draft.data = m.copy(lastNames = it.ifBlank { null }) }
                 }
-                MemberTab.GROUP -> {
-                    MemberFormHint(Res.string.members_group_hint)
-                    FigureMeasureFields(draft.height, draft.weight) {
-                        draft.height = it.first
-                        draft.weight = it.second
-                    }
-                    HorizontalDivider(color = TabalaColors.BorderLight)
-                    MemberFormSection(Res.string.members_group_membership) {
-                        Option(Res.string.members_status, m.status, MemberStatus.entries - MemberStatus.DELETED, { it.label(locale) }) {
-                            draft.data = m.copy(status = it)
-                        }
-                        Option(Res.string.profile_readonly_membership_type, m.membershipType, listOf(null) + MembershipType.entries,
-                            { it?.label(locale) ?: none }) { draft.data = m.copy(membershipType = it) }
-                        MemberField(Res.string.members_number, draft.number) { draft.number = it }
-                        MemberField(Res.string.profile_readonly_joined_at, draft.joined, date = true, locale = locale) {
-                            draft.joined = it
-                        }
-                        MemberField(Res.string.members_left, draft.left, date = true, locale = locale) { draft.left = it }
-                    }
-                    HorizontalDivider(color = TabalaColors.BorderLight)
-                    MemberFormSection(Res.string.members_group_kit) {
-                        val sizes = m.sizes ?: UserSizes()
-                        Option(Res.string.profile_field_shirt_size, sizes.shirt, listOf(null) + ShirtSize.entries,
-                            { it?.label(locale) ?: none }) { draft.data = m.copy(sizes = sizes.copy(shirt = it)) }
-                        MemberField(Res.string.profile_field_trousers_size, sizes.trousers) {
-                            draft.data = m.copy(sizes = sizes.copy(trousers = it.ifBlank { null }))
-                        }
-                        MemberField(Res.string.profile_readonly_notes, m.notes) { draft.data = m.copy(notes = it.ifBlank { null }) }
-                        MemberField(
-                            Res.string.members_document,
-                            m.documentId,
-                            supportingText = Res.string.members_document_hint,
-                        ) { draft.data = m.copy(documentId = it.ifBlank { null }) }
-                    }
+                MemberField(Res.string.profile_field_nickname, m.nickname) { draft.data = m.copy(nickname = it.ifBlank { null }) }
+                MemberField(Res.string.members_birth, draft.birth, date = true, locale = locale) { draft.birth = it }
+                MemberField(Res.string.profile_field_about_me, m.aboutMe) { draft.data = m.copy(aboutMe = it.ifBlank { null }) }
+                Option(Res.string.profile_field_locale, m.preferredLocale, PreferredLocale.entries, { it.label(locale) }) {
+                    draft.data = m.copy(preferredLocale = it)
                 }
-                MemberTab.CONTACT -> ContactFields(m) { draft.data = it }
-                MemberTab.GUARDIANS -> {
-                    MemberFormHint(Res.string.members_guardians_hint)
-                    GuardianFields(m) { draft.data = it }
-                }
-                MemberTab.CONSENT -> ConsentFields(m.consent) { draft.data = m.copy(consent = it) }
-                MemberTab.ACCESS -> Unit
             }
+            MemberTab.GROUP -> {
+                MemberFormHint(Res.string.members_group_hint)
+                FigureMeasureFields(draft.height, draft.weight) {
+                    draft.height = it.first
+                    draft.weight = it.second
+                }
+                HorizontalDivider(color = TabalaColors.BorderLight)
+                MemberFormSection(Res.string.members_group_membership) {
+                    Option(Res.string.members_status, m.status, MemberStatus.entries - MemberStatus.DELETED, { it.label(locale) }) {
+                        draft.data = m.copy(status = it)
+                    }
+                    Option(Res.string.profile_readonly_membership_type, m.membershipType, listOf(null) + MembershipType.entries,
+                        { it?.label(locale) ?: none }) { draft.data = m.copy(membershipType = it) }
+                    MemberField(Res.string.members_number, draft.number) { draft.number = it }
+                    MemberField(Res.string.profile_readonly_joined_at, draft.joined, date = true, locale = locale) {
+                        draft.joined = it
+                    }
+                    MemberField(Res.string.members_left, draft.left, date = true, locale = locale) { draft.left = it }
+                }
+                HorizontalDivider(color = TabalaColors.BorderLight)
+                MemberFormSection(Res.string.members_group_kit) {
+                    val sizes = m.sizes ?: UserSizes()
+                    Option(Res.string.profile_field_shirt_size, sizes.shirt, listOf(null) + ShirtSize.entries,
+                        { it?.label(locale) ?: none }) { draft.data = m.copy(sizes = sizes.copy(shirt = it)) }
+                    MemberField(Res.string.profile_field_trousers_size, sizes.trousers) {
+                        draft.data = m.copy(sizes = sizes.copy(trousers = it.ifBlank { null }))
+                    }
+                    MemberField(Res.string.profile_readonly_notes, m.notes) { draft.data = m.copy(notes = it.ifBlank { null }) }
+                    MemberField(
+                        Res.string.members_document,
+                        m.documentId,
+                        supportingText = Res.string.members_document_hint,
+                    ) { draft.data = m.copy(documentId = it.ifBlank { null }) }
+                }
+            }
+            MemberTab.CONTACT -> ContactFields(m) { draft.data = it }
+            MemberTab.GUARDIANS -> {
+                MemberFormHint(Res.string.members_guardians_hint)
+                GuardianFields(m) { draft.data = it }
+            }
+            MemberTab.CONSENT -> ConsentFields(m.consent) { draft.data = m.copy(consent = it) }
+            MemberTab.ACCESS -> Unit
         }
     }
 }

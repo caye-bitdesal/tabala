@@ -1,5 +1,6 @@
 package com.bitdesal.tabala.di
 
+import com.bitdesal.tabala.attendance.AttendanceService
 import com.bitdesal.tabala.auth.AccountLinkingService
 import com.bitdesal.tabala.auth.ActiveSessionValidator
 import com.bitdesal.tabala.auth.BootstrapAdmin
@@ -83,6 +84,7 @@ fun serverModules(
     single<UserSelfLoader> { get<UserSelfMapper>() }
     single { EventMapper(config.publicBaseUrl) }
     single { EventService(get(), get(), get(), get()) }
+    single { AttendanceService(get(), config.publicBaseUrl, get()) }
     single { OrgChartMapper(config.publicBaseUrl) }
     single { OrgChartService(get(), get(), get()) }
     single { InventoryMapper(config.publicBaseUrl) }

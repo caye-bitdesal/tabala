@@ -52,6 +52,7 @@ internal fun FigureGrid(
     move: (Cell, Cell) -> Unit,
     modifier: Modifier = Modifier,
     readOnlyGeometry: Boolean = false,
+    onOccupantTap: ((Cell) -> Unit)? = null,
 ) {
     val level = selected.z
     var zoom by remember { mutableIntStateOf(72) }
@@ -68,6 +69,11 @@ internal fun FigureGrid(
     val description = stringResource(Res.string.fig_cell, selected.x, selected.y, level)
     val layer = remember(draft, level) { draft.filterKeys { it.z == level } }
     val geometryEditable = editable && !readOnlyGeometry
+    val latestPan by rememberUpdatedState(pan)
+    val latestSelect by rememberUpdatedState(select)
+    val latestMove by rememberUpdatedState(move)
+    val latestLayer by rememberUpdatedState(layer)
+    val latestOnOccupantTap by rememberUpdatedState(onOccupantTap)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             figureLevels.forEach { z ->
@@ -106,27 +112,33 @@ internal fun FigureGrid(
                 }.focusable()
                 .pointerInput(step, level) {
                     detectTapGestures { point ->
-                        val center = Offset(size.width / 2f, size.height / 2f) + pan
-                        point.cell(center, step, level).takeIf { it.valid }?.let(select)
+                        val center = Offset(size.width / 2f, size.height / 2f) + latestPan
+                        val tapped = point.cell(center, step, level).takeIf { it.valid }
+                        if (tapped != null) {
+                            latestSelect(tapped)
+                            if (tapped in latestLayer) {
+                                latestOnOccupantTap?.invoke(tapped)
+                            }
+                        }
                     }
                 }
-                .pointerInput(step, level, layer, geometryEditable) {
-                    fun origin() = Offset(size.width / 2f, size.height / 2f) + pan
+                .pointerInput(step, level, geometryEditable) {
+                    fun origin() = Offset(size.width / 2f, size.height / 2f) + latestPan
                     fun reset() { source = null; hover = null }
                     detectDragGestures(
                         onDragStart = { point ->
-                            source = point.cell(origin(), step, level).takeIf { geometryEditable && it in layer }
+                            source = point.cell(origin(), step, level).takeIf { geometryEditable && it in latestLayer }
                         },
                         onDragCancel = ::reset,
                         onDragEnd = {
                             val from = source
                             val to = hover
                             reset()
-                            if (from != null && to != null && to.valid && to !in layer) move(from, to)
+                            if (from != null && to != null && to.valid && to !in latestLayer) latestMove(from, to)
                         },
                     ) { change, delta ->
                         change.consume()
-                        if (source == null) pan = (pan + delta).bounded(step)
+                        if (source == null) pan = (latestPan + delta).bounded(step)
                         else hover = change.position.cell(origin(), step, level)
                     }
                 },

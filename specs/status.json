@@ -164,6 +164,14 @@
         "T2": "done",
         "T3": "done"
       }
+    },
+    "spec-07-attendance": {
+      "note": "Full event attendance: Attendance.sq + AttendanceService, 3 attendance routes + OpenAPI + permission tests, client API, AttendanceViewModel, and EventAttendanceSection inside EventDetailSheet.",
+      "tasks": {
+        "T1": "done",
+        "T2": "done",
+        "T3": "done"
+      }
     }
   }
 }

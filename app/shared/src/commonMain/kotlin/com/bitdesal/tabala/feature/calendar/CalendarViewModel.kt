@@ -8,6 +8,7 @@ import com.bitdesal.tabala.api.client.ApiClientException
 import com.bitdesal.tabala.di.ApiConfig
 import com.bitdesal.tabala.model.Event
 import com.bitdesal.tabala.model.EventCreate
+import com.bitdesal.tabala.model.FileRef
 import com.bitdesal.tabala.model.enums.EventCategory
 import com.bitdesal.tabala.model.enums.EventType
 import com.bitdesal.tabala.platform.downloadBytes
@@ -36,6 +37,7 @@ data class CalendarUiState(
     val filters: CalendarFilters = CalendarFilters(),
     val events: List<CalendarEvent> = emptyList(),
     val upcomingEvents: List<CalendarEvent> = emptyList(),
+    val owners: List<CalendarOwner> = emptyList(),
     val detail: CalendarEventDetail? = null,
     val creating: Boolean = false,
     val upcomingOpen: Boolean = false,
@@ -59,6 +61,9 @@ class CalendarViewModel(
     private val download: (String, String, ByteArray) -> Unit = ::downloadBytes,
 ) : ViewModel() {
     private val origin = apiConfig.serverOrigin
+    private val canReadUsers = Permission.USERS_READ in permissions
+    private val boardUsers = Permission.USERS_WRITE in permissions
+    private var ownersLoaded = false
     private val mutable = MutableStateFlow(
         CalendarUiState(
             canWrite = Permission.EVENTS_WRITE in permissions,
@@ -151,7 +156,31 @@ class CalendarViewModel(
         val (from, to) = current.gridRange
         val events = repository.list(from, to, current.filters)
         val detail = id?.let { repository.get(it) }
-        if (selectedId == id) mutable.update { it.copy(events = events, detail = detail) }
+        val owners = if (!ownersLoaded && canReadUsers) {
+            ownersLoaded = true
+            runCatching { repository.owners(boardUsers) }.getOrDefault(emptyList())
+        } else {
+            current.owners
+        }
+        if (selectedId == id) mutable.update { it.copy(events = events, detail = detail, owners = owners) }
+    }
+
+    fun refreshDetail() {
+        val id = selectedId
+        if (id != null) {
+            viewModelScope.launch {
+                try {
+                    val detail = repository.get(id)
+                    if (selectedId == id) {
+                        mutable.update { it.copy(detail = detail) }
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // Keep existing detail on transient background refresh error.
+                }
+            }
+        }
     }
 
     private fun runOperation(replaceInFlight: Boolean = false, action: suspend () -> Unit) {
@@ -177,12 +206,23 @@ class CalendarViewModel(
         }
     }
 
-    fun save(input: EventCreate) {
-        val staff = (mutable.value.detail as? CalendarEventDetail.Staff)?.full
+    fun save(
+        input: EventCreate,
+        pendingCover: CalendarImage? = null,
+        pendingGallery: List<CalendarImage> = emptyList(),
+    ) {
+        val creating = mutable.value.creating
+        val staff = if (creating) null else (mutable.value.detail as? CalendarEventDetail.Staff)?.full
         if (!mutable.value.canWrite) return
-        if (staff == null && !mutable.value.creating) return
+        if (staff == null && !creating) return
         runOperation(replaceInFlight = true) {
             val saved = repository.save(staff, input)
+            if (pendingCover != null) {
+                repository.uploadImage(saved.id, pendingCover)
+            }
+            if (pendingGallery.isNotEmpty()) {
+                repository.uploadGallery(saved.id, pendingGallery)
+            }
             val closingEdit = staff != null
             if (!closingEdit) selectedId = null
             mutable.update { it.copy(creating = false, closeRequested = closingEdit) }
@@ -250,6 +290,27 @@ class CalendarViewModel(
             refresh(id)
         }
     }
+
+    fun removeGalleryImage(fileId: String) {
+        val id = currentEventId() ?: return
+        if (!mutable.value.canWrite) return
+        runOperation(replaceInFlight = true) {
+            repository.deleteGalleryImage(id, fileId)
+            refresh(id)
+        }
+    }
+
+    fun setAttendanceOpen(open: Boolean) {
+        val staff = (mutable.value.detail as? CalendarEventDetail.Staff)?.full ?: return
+        if (!mutable.value.canWrite) return
+        runOperation(replaceInFlight = true) {
+            repository.save(staff, staff.editable().copy(attendanceOpen = open))
+            refresh(staff.id)
+        }
+    }
+
+    suspend fun imageBytes(file: FileRef, thumbnail: Boolean = false): ByteArray =
+        repository.imageBytes(file, thumbnail)
 
     private fun currentEventId(): String? = (mutable.value.detail as? CalendarEventDetail.Staff)?.full?.id
 }

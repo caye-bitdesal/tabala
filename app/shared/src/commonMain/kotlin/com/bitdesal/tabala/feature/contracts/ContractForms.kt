@@ -1,26 +1,16 @@
 package com.bitdesal.tabala.feature.contracts
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,29 +36,25 @@ import com.bitdesal.tabala.model.enums.ContractType
 import com.bitdesal.tabala.model.enums.PaymentMethod
 import com.bitdesal.tabala.model.enums.PreferredLocale
 import com.bitdesal.tabala.ui.components.CenteredFormModal
+import com.bitdesal.tabala.ui.components.DateField
 import com.bitdesal.tabala.ui.components.RightSideSheet
 import com.bitdesal.tabala.ui.theme.TabalaColors
-import com.bitdesal.tabala.ui.theme.TabalaIcons
 import com.bitdesal.tabala.util.DateTimeFormat
 import com.bitdesal.tabala.validation.CONTRACT_NEXT_ACTION_MAX_LENGTH
 import com.bitdesal.tabala.validation.CONTRACT_TITLE_MAX_LENGTH
 import com.bitdesal.tabala.validation.ContractValidator
 import com.bitdesal.tabala.validation.FieldValidators
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.stringResource
 import tabala.app.shared.generated.resources.Res
 import tabala.app.shared.generated.resources.action_cancel
 import tabala.app.shared.generated.resources.action_create
 import tabala.app.shared.generated.resources.action_save
-import tabala.app.shared.generated.resources.cd_close
 import tabala.app.shared.generated.resources.contracts_archive
 import tabala.app.shared.generated.resources.contracts_billing_optional
 import tabala.app.shared.generated.resources.contracts_create_event
 import tabala.app.shared.generated.resources.contracts_create_kicker
 import tabala.app.shared.generated.resources.contracts_create_title
-import tabala.app.shared.generated.resources.contracts_date_confirm
 import tabala.app.shared.generated.resources.contracts_date_hint
 import tabala.app.shared.generated.resources.contracts_dipu_body
 import tabala.app.shared.generated.resources.contracts_dipu_confirm
@@ -544,11 +530,11 @@ private fun ContractFields(
         onChange(draft.copy(vatIncluded = it))
     }
     DateField(
-        stringResource(Res.string.contracts_field_performance),
-        draft.performanceDate,
-        editable,
-        dateHint,
-        if (ContractFieldError.PERFORMANCE_DATE in errors) dateError else null,
+        label = stringResource(Res.string.contracts_field_performance),
+        value = draft.performanceDate,
+        enabled = editable,
+        placeholder = dateHint,
+        error = if (ContractFieldError.PERFORMANCE_DATE in errors) dateError else null,
     ) { onChange(draft.copy(performanceDate = it)) }
     Field(
         stringResource(Res.string.contracts_field_next_action),
@@ -557,11 +543,11 @@ private fun ContractFields(
         error = if (ContractFieldError.NEXT_ACTION in errors) lengthError else null,
     ) { onChange(draft.copy(nextAction = it)) }
     DateField(
-        stringResource(Res.string.contracts_field_next_action_at),
-        draft.nextActionAt,
-        editable,
-        dateHint,
-        if (ContractFieldError.NEXT_ACTION_AT in errors) dateError else null,
+        label = stringResource(Res.string.contracts_field_next_action_at),
+        value = draft.nextActionAt,
+        enabled = editable,
+        placeholder = dateHint,
+        error = if (ContractFieldError.NEXT_ACTION_AT in errors) dateError else null,
     ) { onChange(draft.copy(nextActionAt = it)) }
     if (draft.type == ContractType.GRANT) {
         SectionLabel(stringResource(Res.string.contracts_section_grant))
@@ -572,18 +558,18 @@ private fun ContractFields(
             onChange(draft.copy(grantCall = it))
         }
         DateField(
-            stringResource(Res.string.contracts_field_grant_application),
-            draft.applicationDeadline,
-            editable,
-            dateHint,
-            if (ContractFieldError.APPLICATION_DEADLINE in errors) dateError else null,
+            label = stringResource(Res.string.contracts_field_grant_application),
+            value = draft.applicationDeadline,
+            enabled = editable,
+            placeholder = dateHint,
+            error = if (ContractFieldError.APPLICATION_DEADLINE in errors) dateError else null,
         ) { onChange(draft.copy(applicationDeadline = it)) }
         DateField(
-            stringResource(Res.string.contracts_field_grant_justification),
-            draft.justificationDeadline,
-            editable,
-            dateHint,
-            if (ContractFieldError.JUSTIFICATION_DEADLINE in errors) dateError else null,
+            label = stringResource(Res.string.contracts_field_grant_justification),
+            value = draft.justificationDeadline,
+            enabled = editable,
+            placeholder = dateHint,
+            error = if (ContractFieldError.JUSTIFICATION_DEADLINE in errors) dateError else null,
         ) { onChange(draft.copy(justificationDeadline = it)) }
         MoneyField(
             stringResource(Res.string.contracts_field_grant_requested),
@@ -610,18 +596,18 @@ private fun ContractFields(
         onChange(draft.copy(invoiceNumber = it))
     }
     DateField(
-        stringResource(Res.string.contracts_field_invoiced_at),
-        draft.invoicedAt,
-        editable,
-        dateHint,
-        if (ContractFieldError.INVOICED_AT in errors) dateError else null,
+        label = stringResource(Res.string.contracts_field_invoiced_at),
+        value = draft.invoicedAt,
+        enabled = editable,
+        placeholder = dateHint,
+        error = if (ContractFieldError.INVOICED_AT in errors) dateError else null,
     ) { onChange(draft.copy(invoicedAt = it)) }
     DateField(
-        stringResource(Res.string.contracts_field_paid_at),
-        draft.paidAt,
-        editable,
-        dateHint,
-        if (ContractFieldError.PAID_AT in errors) dateError else null,
+        label = stringResource(Res.string.contracts_field_paid_at),
+        value = draft.paidAt,
+        enabled = editable,
+        placeholder = dateHint,
+        error = if (ContractFieldError.PAID_AT in errors) dateError else null,
     ) { onChange(draft.copy(paidAt = it)) }
     val methods = listOf<PaymentMethod?>(null) + PaymentMethod.entries
     val none = stringResource(Res.string.contracts_payment_none)
@@ -711,80 +697,6 @@ private fun PhoneField(value: String, enabled: Boolean, error: String? = null, o
         keyboard = KeyboardType.Phone,
         onValue = { onValue(filterPhoneInput(it)) },
     )
-}
-
-@Composable
-private fun DateField(
-    label: String,
-    value: String,
-    enabled: Boolean,
-    placeholder: String? = null,
-    error: String? = null,
-    onValue: (String) -> Unit,
-) {
-    val locale = LocalLanguage.current
-    var open by remember { mutableStateOf(false) }
-    val hint = placeholder ?: stringResource(Res.string.contracts_date_hint)
-    Box(Modifier.fillMaxWidth()) {
-        OutlinedTextField(
-            value = value,
-            onValueChange = {},
-            modifier = Modifier.fillMaxWidth(),
-            enabled = enabled,
-            readOnly = true,
-            singleLine = true,
-            isError = error != null,
-            label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            placeholder = { Text(hint) },
-            supportingText = error?.let { message -> { Text(message) } },
-            trailingIcon = {
-                if (enabled && value.isNotBlank()) {
-                    IconButton(onClick = { onValue("") }) {
-                        Icon(TabalaIcons.Close, stringResource(Res.string.cd_close), Modifier.size(18.dp))
-                    }
-                } else {
-                    Icon(TabalaIcons.Calendar, null, tint = TabalaColors.InkSecondary)
-                }
-            },
-        )
-        Box(
-            Modifier
-                .matchParentSize()
-                .padding(end = if (enabled && value.isNotBlank()) 48.dp else 0.dp)
-                .clickable(enabled = enabled) { open = true },
-        )
-    }
-    if (open) {
-        val initial = runCatching { DateTimeFormat.parseInputDate(value, locale) }.getOrNull()
-        ContractDatePicker(
-            initial = initial,
-            onDismiss = { open = false },
-            onConfirm = { date ->
-                onValue(DateTimeFormat.formatInputDate(date, locale))
-                open = false
-            },
-        )
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun ContractDatePicker(initial: LocalDate?, onDismiss: () -> Unit, onConfirm: (LocalDate) -> Unit) {
-    val state = rememberDatePickerState(initialSelectedDateMillis = initial?.toUtcMillis())
-    DatePickerDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(
-                onClick = { state.selectedDateMillis?.toUtcDate()?.let(onConfirm) },
-                enabled = state.selectedDateMillis != null,
-            ) { Text(stringResource(Res.string.contracts_date_confirm)) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) }
-        },
-    ) {
-        DatePicker(state = state)
-    }
 }
 
 @Composable
@@ -928,7 +840,3 @@ internal fun filterPhoneInput(raw: String): String = buildString {
         }
     }
 }
-
-private fun LocalDate.toUtcMillis(): Long = Instant.parse("${this}T00:00:00Z").toEpochMilliseconds()
-
-private fun Long.toUtcDate(): LocalDate = Instant.fromEpochMilliseconds(this).toLocalDateTime(TimeZone.UTC).date

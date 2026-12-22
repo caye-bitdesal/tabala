@@ -1,0 +1,19 @@
+<resources>
+    <string name="attendance_my_response">La meua resposta</string>
+    <string name="attendance_comment_label">Comentari (opcional)</string>
+    <string name="attendance_comment_hint">P. ex. arribe 15 minuts tard</string>
+    <string name="attendance_comment_counter">%1$d / %2$d</string>
+    <string name="attendance_save_comment">Desa el comentari</string>
+    <string name="attendance_saved">Resposta desada</string>
+    <string name="attendance_closed_notice">La confirmació d’assistència està tancada per a aquest esdeveniment.</string>
+    <string name="attendance_open_action">Obri la confirmació d’assistència</string>
+    <string name="attendance_started_notice">El termini de confirmació ha finalitzat perquè l’esdeveniment ja ha començat.</string>
+    <string name="attendance_roll_call_title">Passar llista</string>
+    <string name="attendance_roll_call_search">Busca un membre</string>
+    <string name="attendance_roll_call_empty">No hi ha membres per mostrar.</string>
+    <string name="attendance_no_response">Sense resposta</string>
+    <string name="attendance_error_closed">La confirmació d’assistència està tancada.</string>
+    <string name="attendance_error_started">L’esdeveniment ja ha començat i no es pot modificar la resposta.</string>
+    <string name="attendance_error_invalid">Revisa el comentari (màxim 200 caràcters).</string>
+    <string name="attendance_error_failed">No s’ha pogut actualitzar l’assistència.</string>
+</resources>

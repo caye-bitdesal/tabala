@@ -28,6 +28,8 @@ tags:
     description: Stored media and document downloads with dynamic RGPD visibility.
   - name: Events
     description: Colla calendar (private CRUD, exports, and public feeds).
+  - name: Attendance
+    description: Per-event member RSVPs and staff roll-call attendance.
   - name: OrgChart
     description: Organigrama areas, roles, holders, and the public RGPD-filtered chart.
   - name: Inventory
@@ -782,6 +784,53 @@ paths:
       security: [{bearerAuth: []}]
       responses:
         '204': {description: Removed}
+  /api/v1/events/{id}/attendance:
+    parameters: [{$ref: '#/components/parameters/EventId'}]
+    get:
+      tags: [Attendance]
+      summary: List event attendance (own row for member; full roster with member summary for staff)
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Attendance records visible to the caller
+          content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Attendance'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/events/{id}/attendance/me:
+    parameters: [{$ref: '#/components/parameters/EventId'}]
+    put:
+      tags: [Attendance]
+      summary: Upsert caller RSVP (yes, no, or maybe while attendanceOpen and before cutoff)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/AttendanceUpsertRequest'}}}
+      responses:
+        '200':
+          description: Saved RSVP record
+          content: {application/json: {schema: {$ref: '#/components/schemas/Attendance'}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/events/{id}/attendance/{userId}:
+    parameters:
+      - {$ref: '#/components/parameters/EventId'}
+      - {in: path, name: userId, required: true, schema: {type: string}}
+    put:
+      tags: [Attendance]
+      summary: Upsert member attendance roll-call (technical, board, or admin)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/AttendanceUpsertRequest'}}}
+      responses:
+        '200':
+          description: Saved attendance record with member summary
+          content: {application/json: {schema: {$ref: '#/components/schemas/Attendance'}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
   /api/v1/events/{id}/lineups:
     parameters: [{$ref: '#/components/parameters/EventId'}]
     get:
@@ -3106,6 +3155,16 @@ components:
         updatedAt:
           type: string
           format: date-time
+
+    AttendanceUpsertRequest:
+      type: object
+      required: [status]
+      properties:
+        status:
+          $ref: "#/components/schemas/AttendanceStatus"
+        comment:
+          type: ["string", "null"]
+          maxLength: 200
 
     DocumentSummary:
       type: object

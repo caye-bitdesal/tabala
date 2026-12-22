@@ -58,7 +58,8 @@ private fun Parameters.sort(default: String = "date"): String = get("sort") ?: d
 
 private fun Parameters.publishedFlag(allowed: Boolean): Boolean? {
     if (!allowed) return null
-    return get("published")?.toBooleanStrictOrNull() ?: invalid(mapOf("published" to "invalid"))
+    val raw = get("published") ?: return null
+    return raw.toBooleanStrictOrNull() ?: invalid(mapOf("published" to "invalid"))
 }
 
 private fun ApplicationCall.eventFilter(publishedFilterAllowed: Boolean, publishedOnly: Boolean = false) =
