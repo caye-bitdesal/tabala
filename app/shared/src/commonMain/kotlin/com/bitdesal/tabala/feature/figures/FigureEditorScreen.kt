@@ -29,7 +29,6 @@ internal fun FigureEditorScreen(vm: FigureEditorViewModel, back: () -> Unit) {
     var deleting by remember { mutableStateOf(false) }
     val uri = LocalUriHandler.current
     val figure = state.figure
-    LaunchedEffect(vm) { if (figure != null && !state.busy && !state.deleted) vm.reload() }
     LaunchedEffect(state.deleted) { if (state.deleted) back() }
     LaunchedEffect(figure?.version) { editing = false }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
