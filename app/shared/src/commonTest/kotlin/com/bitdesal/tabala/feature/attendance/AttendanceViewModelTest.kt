@@ -171,6 +171,33 @@ class AttendanceViewModelTest {
     }
 
     @Test
+    fun `staff self RSVP resolves display name from directory or currentUserName instead of raw userId`() = runTest(dispatcher) {
+        val repo = FakeAttendanceRepository(
+            members = listOf(
+                AttendanceMember("member-1", "Caye Jove", "Caye"),
+            ),
+        )
+        val vm = AttendanceViewModel(
+            repository = repo,
+            permissions = setOf(Permission.EVENTS_READ, Permission.ATTENDANCE_WRITE, Permission.USERS_READ),
+            eventId = "ev-1",
+            currentUserId = "member-1",
+            currentUserName = "Caye Jove",
+        )
+        vm.reload()
+        advanceUntilIdle()
+
+        // FakeAttendanceRepository.upsertMine returns user = null; rollCallRows must still display "Caye Jove"
+        vm.submitMyRsvp(AttendanceStatus.YES)
+        advanceUntilIdle()
+
+        val row = vm.state.value.rollCallRows.single()
+        assertEquals("member-1", row.userId)
+        assertEquals("Caye Jove", row.displayName)
+        assertEquals("Caye", row.nickname)
+    }
+
+    @Test
     fun `rsvpAvailability enforces attendanceOpen, timed cutoff, and Europe Madrid allDay cutoff`() {
         val eventTime = Instant.parse("2026-06-15T18:00:00Z")
         assertEquals(

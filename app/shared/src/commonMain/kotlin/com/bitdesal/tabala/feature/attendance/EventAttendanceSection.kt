@@ -10,17 +10,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -34,6 +33,7 @@ import com.bitdesal.tabala.i18n.label
 import com.bitdesal.tabala.model.AttendanceSummary
 import com.bitdesal.tabala.model.enums.AttendanceStatus
 import com.bitdesal.tabala.model.enums.PreferredLocale
+import com.bitdesal.tabala.ui.components.FormTextField
 import com.bitdesal.tabala.ui.theme.TabalaColors
 import com.bitdesal.tabala.ui.theme.TabalaTheme
 import com.bitdesal.tabala.validation.ATTENDANCE_COMMENT_MAX_LENGTH
@@ -52,13 +52,13 @@ import tabala.app.shared.generated.resources.attendance_error_invalid
 import tabala.app.shared.generated.resources.attendance_error_started
 import tabala.app.shared.generated.resources.attendance_my_response
 import tabala.app.shared.generated.resources.attendance_no_response
+import tabala.app.shared.generated.resources.attendance_open_action
 import tabala.app.shared.generated.resources.attendance_roll_call_empty
 import tabala.app.shared.generated.resources.attendance_roll_call_search
 import tabala.app.shared.generated.resources.attendance_roll_call_title
 import tabala.app.shared.generated.resources.attendance_save_comment
 import tabala.app.shared.generated.resources.attendance_saved
 import tabala.app.shared.generated.resources.attendance_started_notice
-import tabala.app.shared.generated.resources.calendar_detail_attendance
 import kotlin.time.Clock
 
 private val MEMBER_RSVP_OPTIONS = listOf(
@@ -77,22 +77,29 @@ internal fun EventAttendanceSection(
     me: MeResponse,
     detail: CalendarEventDetail,
     onAttendanceChanged: () -> Unit,
+    onOpenAttendance: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val event = detail.event
+    val selfDisplayName = listOfNotNull(me.user.name, me.user.lastNames).joinToString(" ").trim()
     val vm = koinViewModel<AttendanceViewModel>(key = "attendance:${me.user.id}:${event.id}:${me.permissions}") {
-        parametersOf(me.permissions, event.id, me.user.id)
+        parametersOf(
+            AttendanceVmParams(
+                permissions = me.permissions,
+                eventId = event.id,
+                currentUserId = me.user.id,
+                currentUserName = selfDisplayName,
+            ),
+        )
     }
     val state by vm.state.collectAsStateWithLifecycle()
     val locale = LocalLanguage.current
-    val availability = remember(detail.attendanceOpen, event.date, event.allDay) {
-        rsvpAvailability(
-            attendanceOpen = detail.attendanceOpen,
-            eventDate = event.date,
-            allDay = event.allDay,
-            now = Clock.System.now(),
-        )
-    }
+    val availability = rsvpAvailability(
+        attendanceOpen = detail.attendanceOpen,
+        eventDate = event.date,
+        allDay = event.allDay,
+        now = Clock.System.now(),
+    )
 
     LaunchedEffect(vm, event.id) {
         vm.reload()
@@ -108,6 +115,7 @@ internal fun EventAttendanceSection(
         onSaveComment = { vm.saveComment(onAttendanceChanged) },
         onSearchChange = vm::onSearchChange,
         onSetMemberStatus = { userId, status -> vm.setMemberAttendance(userId, status, onAttendanceChanged) },
+        onOpenAttendance = onOpenAttendance,
         modifier = modifier,
     )
 }
@@ -124,17 +132,13 @@ internal fun EventAttendanceContent(
     onSaveComment: () -> Unit,
     onSearchChange: (String) -> Unit,
     onSetMemberStatus: (String, AttendanceStatus) -> Unit,
+    onOpenAttendance: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(
-            text = stringResource(Res.string.calendar_detail_attendance),
-            style = MaterialTheme.typography.titleSmall,
-        )
-
         if (state.busy) {
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         }
@@ -154,6 +158,7 @@ internal fun EventAttendanceContent(
             onSelectMyStatus = onSelectMyStatus,
             onCommentChange = onCommentChange,
             onSaveComment = onSaveComment,
+            onOpenAttendance = onOpenAttendance,
         )
 
         if (state.canWrite) {
@@ -221,23 +226,25 @@ private fun MemberRsvpCard(
     onSelectMyStatus: (AttendanceStatus) -> Unit,
     onCommentChange: (String) -> Unit,
     onSaveComment: () -> Unit,
+    onOpenAttendance: (() -> Unit)?,
 ) {
     val canEditRsvp = availability == RsvpAvailability.OPEN && !state.busy
     val currentStatus = state.myRecord?.status
 
     Surface(
-        color = TabalaColors.SurfaceMuted,
+        color = TabalaColors.White,
         shape = RoundedCornerShape(10.dp),
         border = BorderStroke(1.dp, TabalaColors.BorderLight),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
                 text = stringResource(Res.string.attendance_my_response),
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Medium,
                 color = TabalaColors.InkPrimary,
             )
 
@@ -247,6 +254,11 @@ private fun MemberRsvpCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = TabalaColors.InkSecondary,
                 )
+                if (onOpenAttendance != null) {
+                    OutlinedButton(onClick = onOpenAttendance, enabled = !state.busy) {
+                        Text(stringResource(Res.string.attendance_open_action))
+                    }
+                }
             } else if (availability == RsvpAvailability.STARTED) {
                 Text(
                     text = stringResource(Res.string.attendance_started_notice),
@@ -260,33 +272,41 @@ private fun MemberRsvpCard(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 MEMBER_RSVP_OPTIONS.forEach { option ->
+                    val (selectedBg, selectedFg) = statusColors(option)
                     FilterChip(
                         selected = currentStatus == option,
                         onClick = { onSelectMyStatus(option) },
                         enabled = canEditRsvp && !state.commentTooLong,
-                        label = { Text(option.label(locale)) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = TabalaColors.White,
+                            labelColor = TabalaColors.InkPrimary,
+                            selectedContainerColor = selectedBg,
+                            selectedLabelColor = selectedFg,
+                        ),
+                        label = {
+                            Text(
+                                text = option.label(locale),
+                                fontWeight = if (currentStatus == option) FontWeight.SemiBold else FontWeight.Normal,
+                            )
+                        },
                     )
                 }
             }
 
-            OutlinedTextField(
+            FormTextField(
+                label = stringResource(Res.string.attendance_comment_label),
                 value = state.commentDraft,
                 onValueChange = onCommentChange,
                 enabled = canEditRsvp,
-                isError = state.commentTooLong,
-                label = { Text(stringResource(Res.string.attendance_comment_label)) },
-                placeholder = { Text(stringResource(Res.string.attendance_comment_hint)) },
-                supportingText = {
-                    Text(
-                        stringResource(
-                            Res.string.attendance_comment_counter,
-                            state.commentDraft.trim().length,
-                            ATTENDANCE_COMMENT_MAX_LENGTH,
-                        ),
-                    )
-                },
+                singleLine = false,
+                minLines = 1,
                 maxLines = 3,
-                modifier = Modifier.fillMaxWidth(),
+                placeholder = stringResource(Res.string.attendance_comment_hint),
+                supportingText = stringResource(
+                    Res.string.attendance_comment_counter,
+                    state.commentDraft.trim().length,
+                    ATTENDANCE_COMMENT_MAX_LENGTH,
+                ),
             )
 
             Row(
@@ -341,12 +361,10 @@ private fun StaffRollCallSection(
             style = MaterialTheme.typography.titleSmall,
         )
 
-        OutlinedTextField(
+        FormTextField(
+            label = stringResource(Res.string.attendance_roll_call_search),
             value = state.searchQuery,
             onValueChange = onSearchChange,
-            singleLine = true,
-            label = { Text(stringResource(Res.string.attendance_roll_call_search)) },
-            modifier = Modifier.fillMaxWidth(),
         )
 
         if (rows.isEmpty() && !state.busy) {
@@ -443,11 +461,23 @@ private fun StaffRollCallItem(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 STAFF_ROLL_CALL_OPTIONS.forEach { action ->
+                    val (selectedBg, selectedFg) = statusColors(action)
                     FilterChip(
                         selected = row.status == action,
                         onClick = { onSetStatus(action) },
                         enabled = !disabled,
-                        label = { Text(action.label(locale)) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = TabalaColors.White,
+                            labelColor = TabalaColors.InkPrimary,
+                            selectedContainerColor = selectedBg,
+                            selectedLabelColor = selectedFg,
+                        ),
+                        label = {
+                            Text(
+                                text = action.label(locale),
+                                fontWeight = if (row.status == action) FontWeight.SemiBold else FontWeight.Normal,
+                            )
+                        },
                     )
                 }
             }

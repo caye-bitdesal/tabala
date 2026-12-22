@@ -63,6 +63,13 @@ fun rsvpAvailability(
     else -> RsvpAvailability.STARTED
 }
 
+data class AttendanceVmParams(
+    val permissions: Collection<String>,
+    val eventId: String,
+    val currentUserId: String,
+    val currentUserName: String? = null,
+)
+
 data class AttendanceRollCallRow(
     val userId: String,
     val displayName: String,
@@ -73,6 +80,8 @@ data class AttendanceRollCallRow(
 
 data class AttendanceUiState(
     val canWrite: Boolean,
+    val currentUserId: String = "",
+    val currentUserName: String? = null,
     val records: List<Attendance> = emptyList(),
     val activeMembers: List<AttendanceMember> = emptyList(),
     val myRecord: Attendance? = null,
@@ -114,12 +123,20 @@ data class AttendanceUiState(
         get() {
             if (!canWrite) return emptyList()
             val byUser = records.associateBy { it.userId }
+            val memberById = activeMembers.associateBy { it.id }
             val merged = linkedMapOf<String, AttendanceRollCallRow>()
             records.forEach { record ->
+                val directoryEntry = memberById[record.userId]
+                val selfFallback = currentUserName?.takeIf { it.isNotBlank() && record.userId == currentUserId }
+                val resolvedName = record.user?.displayName()
+                    ?: directoryEntry?.fullName
+                    ?: selfFallback
+                    ?: record.userId
+                val resolvedNickname = record.user?.nickname ?: directoryEntry?.nickname
                 merged[record.userId] = AttendanceRollCallRow(
                     userId = record.userId,
-                    displayName = record.user?.displayName() ?: record.userId,
-                    nickname = record.user?.nickname,
+                    displayName = resolvedName,
+                    nickname = resolvedNickname,
                     status = record.status,
                     comment = record.comment,
                 )
@@ -161,11 +178,18 @@ class AttendanceViewModel(
     permissions: Collection<String>,
     private val eventId: String,
     private val currentUserId: String,
+    currentUserName: String? = null,
 ) : ViewModel() {
     private val canWrite = Permission.ATTENDANCE_WRITE in permissions
     private val canReadUsers = Permission.USERS_READ in permissions
     private val boardDirectory = Permission.USERS_WRITE in permissions
-    private val mutable = MutableStateFlow(AttendanceUiState(canWrite = canWrite))
+    private val mutable = MutableStateFlow(
+        AttendanceUiState(
+            canWrite = canWrite,
+            currentUserId = currentUserId,
+            currentUserName = currentUserName,
+        ),
+    )
     val state: StateFlow<AttendanceUiState> = mutable.asStateFlow()
 
     fun reload() {

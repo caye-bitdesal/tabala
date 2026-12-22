@@ -57,7 +57,22 @@ class LineupEditorViewModel(
         val lineup = repository.get(id)
         val types = repository.types()
         val members = if (loadDirectory) repository.members(board) else emptyList()
-        mutable.update { it.copy(lineup = lineup, types = types, members = members, draft = lineup.cells(), pending = null) }
+        val cells = lineup.cells()
+        mutable.update { current ->
+            val selected = if (current.selected in cells) {
+                current.selected
+            } else {
+                cells.keys.sortedWith(compareBy<Cell>({ it.z }, { it.y }, { it.x })).firstOrNull() ?: current.selected
+            }
+            current.copy(
+                lineup = lineup,
+                types = types,
+                members = members,
+                draft = cells,
+                selected = selected,
+                pending = null,
+            )
+        }
     }
 
     fun select(cell: Cell) = mutable.update {

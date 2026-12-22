@@ -13,9 +13,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitdesal.tabala.api.MeResponse
 import com.bitdesal.tabala.feature.attendance.EventAttendanceSection
@@ -23,13 +26,16 @@ import com.bitdesal.tabala.feature.figures.LineupPanel
 import com.bitdesal.tabala.feature.members.MemberChoice
 import com.bitdesal.tabala.i18n.LocalLanguage
 import com.bitdesal.tabala.i18n.label
+import com.bitdesal.tabala.model.FileRef
 import com.bitdesal.tabala.model.enums.EventCategory
 import com.bitdesal.tabala.model.enums.EventStatus
 import com.bitdesal.tabala.model.enums.PreferredLocale
-import com.bitdesal.tabala.platform.copyTextToClipboard
+import com.bitdesal.tabala.ui.components.CenteredFormModal
+import com.bitdesal.tabala.ui.components.FormTabBar
+import com.bitdesal.tabala.ui.components.FormTabCard
 import com.bitdesal.tabala.ui.components.KpiCardItem
 import com.bitdesal.tabala.ui.components.KpiFilterStrip
-import com.bitdesal.tabala.ui.components.RightSideSheet
+import com.bitdesal.tabala.ui.components.RemoteFileImage
 import com.bitdesal.tabala.ui.components.SectionHeader
 import com.bitdesal.tabala.ui.theme.TabalaColors
 import com.bitdesal.tabala.ui.theme.TabalaIcons
@@ -79,16 +85,8 @@ fun CalendarScreen(me: MeResponse, eventId: String?, navigate: (String?) -> Unit
                     CalendarKpiRow(state, filtered, now, locale, compact)
                     CalendarViewToggles(state, vm::setViewMode)
                     CalendarFiltersRow(state, vm::filter, compact, locale)
-                    CalendarExportRow(state, vm, compact)
                     if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                     CalendarErrorBanner(state.error)
-                    if (state.exportDone) {
-                        Text(
-                            stringResource(Res.string.calendar_export_done),
-                            color = TabalaColors.SuccessGreen,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
                 }
             }
             when (state.viewMode) {
@@ -240,44 +238,6 @@ private fun CalendarFiltersRow(
                 onFilter(state.filters.copy(status = statuses[it]))
             }
         }
-    }
-}
-
-@Composable
-private fun CalendarExportRow(state: CalendarUiState, vm: CalendarViewModel, compact: Boolean) {
-    if (compact) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        CalendarExportRowContent(state, vm)
-    } else {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            CalendarExportRowContent(state, vm)
-        }
-    }
-}
-
-@Composable
-private fun CalendarExportRowContent(state: CalendarUiState, vm: CalendarViewModel) {
-    val url = vm.publicIcsFeedUrl()
-    OutlinedButton(onClick = {
-        copyTextToClipboard(url)
-        vm.markIcsCopied()
-    }) {
-        Text(stringResource(Res.string.calendar_ics_copy))
-    }
-    if (state.icsCopied) {
-        Text(stringResource(Res.string.calendar_ics_copied), style = MaterialTheme.typography.bodySmall)
-    }
-    Text(url, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
-    OutlinedButton(
-        onClick = { vm.export("json") },
-        enabled = !state.exporting,
-    ) {
-        Text(
-            if (state.exporting) stringResource(Res.string.calendar_export_busy)
-            else stringResource(Res.string.calendar_export_json),
-        )
-    }
-    OutlinedButton(onClick = { vm.export("ics") }, enabled = !state.exporting) {
-        Text(stringResource(Res.string.calendar_export_ics))
     }
 }
 
@@ -454,6 +414,17 @@ internal fun EventListRow(event: CalendarEvent, locale: PreferredLocale, onClick
     }
 }
 
+private enum class EventModalTab { BASIC, LOGISTICS, ATTENDANCE, LINEUPS }
+
+private val EventModalTab.titleRes
+    get() = when (this) {
+        EventModalTab.BASIC -> Res.string.calendar_section_basic
+        EventModalTab.LOGISTICS -> Res.string.calendar_section_logistics
+        EventModalTab.ATTENDANCE -> Res.string.calendar_detail_attendance
+        EventModalTab.LINEUPS -> Res.string.fig_lineups
+    }
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun EventDetailSheet(
     detail: CalendarEventDetail,
@@ -464,49 +435,223 @@ internal fun EventDetailSheet(
     onClose: () -> Unit,
 ) {
     val event = detail.event
-    val staff = detail as? CalendarEventDetail.Staff
-    var editing by remember(event.id) { mutableStateOf(false) }
-    var confirmDelete by remember(event.id) { mutableStateOf(false) }
-    if (editing && staff != null) {
-        EditEventModal(staff.full, state, vm) { editing = false }
+    val staffEvent = (detail as? CalendarEventDetail.Staff)?.full
+    val editable = state.canWrite && staffEvent != null
+    val draft = remember(staffEvent, locale) {
+        staffEvent?.let { EventDraft(it.editable(), locale) }
     }
-    RightSideSheet(
-        title = event.name,
-        subtitle = DateTimeFormat.formatDateTime(event.date, locale),
+    val tabs = remember(editable) {
+        if (editable) {
+            EventModalTab.entries
+        } else {
+            listOf(EventModalTab.BASIC, EventModalTab.ATTENDANCE, EventModalTab.LINEUPS)
+        }
+    }
+    var selectedTab by remember(event.id) { mutableStateOf(EventModalTab.BASIC) }
+    val uriHandler = LocalUriHandler.current
+    var confirmDelete by remember(event.id) { mutableStateOf(false) }
+    var zoomedImage by remember(event.id) { mutableStateOf<FileRef?>(null) }
+
+    zoomedImage?.let { file ->
+        EventImageLightboxDialog(
+            file = file,
+            title = event.name,
+            vm = vm,
+            onDismiss = { zoomedImage = null },
+        )
+    }
+
+    val subtitle = if (event.allDay) {
+        val startText = DateTimeFormat.formatShortDate(event.date.madridDate(), locale)
+        val endDay = event.endDate?.madridDate()
+        val range = if (endDay != null && endDay != event.date.madridDate()) {
+            "$startText – ${DateTimeFormat.formatShortDate(endDay, locale)}"
+        } else {
+            startText
+        }
+        "$range · ${stringResource(Res.string.calendar_all_day)}"
+    } else {
+        val startText = DateTimeFormat.formatDateTime(event.date, locale)
+        val endInstant = event.endDate
+        if (endInstant != null) {
+            val sameDay = endInstant.madridDate() == event.date.madridDate()
+            val endText = if (sameDay) {
+                DateTimeFormat.formatTime(endInstant, locale)
+            } else {
+                DateTimeFormat.formatDateTime(endInstant, locale)
+            }
+            "$startText – $endText"
+        } else {
+            startText
+        }
+    }
+
+    val showSaveFooter = draft != null && (selectedTab == EventModalTab.BASIC || selectedTab == EventModalTab.LOGISTICS)
+
+    CenteredFormModal(
+        title = if (editable) stringResource(Res.string.calendar_edit) else event.name,
+        subtitle = if (editable) "${event.name} · $subtitle" else subtitle,
         onDismiss = { if (!state.busy) onClose() },
-        onSave = onClose,
-        saveLabel = null,
-        cancelLabel = stringResource(Res.string.action_close),
+        onConfirm = {
+            if (draft != null && showSaveFooter) {
+                val body = draft.toCreate(locale)
+                if (body == null) {
+                    vm.invalid()
+                } else {
+                    vm.save(input = body)
+                }
+            } else {
+                onClose()
+            }
+        },
+        confirmLabel = if (showSaveFooter) stringResource(Res.string.action_save) else null,
+        cancelLabel = stringResource(if (showSaveFooter) Res.string.action_cancel else Res.string.action_close),
+        confirmEnabled = draft?.dirty(locale) == true && draft.name.isNotBlank() && draft.startDate.isNotBlank(),
+        isSubmitting = state.busy,
+        maxWidth = 720.dp,
+        maxHeight = 720.dp,
     ) {
         CalendarErrorBanner(state.error)
-        Text(event.category.label(locale), style = MaterialTheme.typography.labelLarge)
-        val where = event.locationName ?: event.address
-        if (where != null) Text(where, style = MaterialTheme.typography.bodyMedium)
-        if (event.published == true) {
-            Text(stringResource(Res.string.calendar_public_badge), color = TabalaColors.Red)
+
+        // Cover image header (when present)
+        detail.image?.let { cover ->
+            RemoteFileImage(
+                file = cover,
+                loadBytes = vm::imageBytes,
+                thumbnail = false,
+                contentDescription = event.name,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(180.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable { zoomedImage = cover },
+            )
         }
-        EventAttendanceSection(
-            me = me,
-            detail = detail,
-            onAttendanceChanged = vm::refreshDetail,
+
+        // Category, status, public badges & Add to Google Calendar action
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.weight(1f),
+            ) {
+                Surface(color = event.category.calendarColor().copy(alpha = 0.2f), shape = RoundedCornerShape(6.dp)) {
+                    Text(
+                        text = event.category.label(locale),
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    )
+                }
+                Surface(color = TabalaColors.SurfaceMuted, shape = RoundedCornerShape(6.dp)) {
+                    Text(
+                        text = event.status.label(locale),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = TabalaColors.InkSecondary,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    )
+                }
+                if (event.published == true) {
+                    Surface(color = TabalaColors.RedSoft, shape = RoundedCornerShape(6.dp)) {
+                        Text(
+                            text = stringResource(Res.string.calendar_public_badge),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = TabalaColors.Red,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        )
+                    }
+                }
+            }
+            OutlinedButton(
+                onClick = {
+                    val location = listOfNotNull(event.locationName, event.address).joinToString(", ").ifBlank { null }
+                    uriHandler.openUri(
+                        googleCalendarUrl(
+                            name = event.name,
+                            date = event.date,
+                            endDate = event.endDate,
+                            allDay = event.allDay,
+                            description = detail.description,
+                            location = location,
+                        ),
+                    )
+                },
+            ) {
+                Text(stringResource(Res.string.calendar_add_to_google_calendar))
+            }
+        }
+
+        FormTabBar(
+            tabs = tabs,
+            selected = selectedTab,
+            label = { stringResource(it.titleRes) },
+            onSelect = { selectedTab = it },
+            enabled = !state.busy,
         )
-        LineupPanel(me, event.id)
-        if (state.canSeeBoard && event.contractId != null) {
-            TextButton(onClick = { /* contracts slice */ }) {
-                Text("${stringResource(Res.string.calendar_detail_contract)}: ${event.contractId}")
-            }
-        }
-        if (state.canWrite && staff != null) {
-            Spacer(Modifier.height(8.dp))
-            Button(onClick = { editing = true }, enabled = !state.busy) {
-                Text(stringResource(Res.string.calendar_edit))
-            }
-            TextButton(onClick = { confirmDelete = true }, enabled = !state.busy) {
-                Text(stringResource(Res.string.calendar_delete), color = TabalaColors.Red)
+
+        FormTabCard(title = stringResource(selectedTab.titleRes)) {
+            when (selectedTab) {
+                EventModalTab.BASIC -> {
+                    if (draft != null && staffEvent != null) {
+                        EventBasicAndDateFields(draft = draft, state = state, locale = locale)
+                        HorizontalDivider(color = TabalaColors.BorderLight)
+                        EventLocationFields(draft = draft, busy = state.busy)
+                        if (state.canSeeBoard && event.contractId != null) {
+                            TextButton(onClick = { /* contracts slice */ }) {
+                                Text("${stringResource(Res.string.calendar_detail_contract)}: ${event.contractId}")
+                            }
+                        }
+                        TextButton(
+                            onClick = { confirmDelete = true },
+                            enabled = !state.busy,
+                        ) {
+                            Text(stringResource(Res.string.calendar_delete), color = TabalaColors.Red)
+                        }
+                    } else {
+                        ReadOnlyEventDetailsContent(
+                            detail = detail,
+                            state = state,
+                            locale = locale,
+                            vm = vm,
+                            onOpenLink = uriHandler::openUri,
+                            onZoomImage = { zoomedImage = it },
+                        )
+                    }
+                }
+                EventModalTab.LOGISTICS -> {
+                    if (draft != null && staffEvent != null) {
+                        EventLogisticsFields(draft = draft, state = state, locale = locale)
+                        HorizontalDivider(color = TabalaColors.BorderLight)
+                        EventMediaEditorSection(
+                            eventId = staffEvent.id,
+                            existingCover = staffEvent.image,
+                            existingGallery = staffEvent.gallery,
+                            draft = draft,
+                            busy = state.busy,
+                            vm = vm,
+                        )
+                    }
+                }
+                EventModalTab.ATTENDANCE -> {
+                    EventAttendanceSection(
+                        me = me,
+                        detail = detail,
+                        onAttendanceChanged = vm::refreshDetail,
+                        onOpenAttendance = if (editable) ({ vm.setAttendanceOpen(true) }) else null,
+                    )
+                }
+                EventModalTab.LINEUPS -> {
+                    LineupPanel(me, event.id)
+                }
             }
         }
     }
-    if (confirmDelete && staff != null) {
+
+    if (confirmDelete && staffEvent != null) {
         AlertDialog(
             onDismissRequest = { if (!state.busy) confirmDelete = false },
             title = { Text(stringResource(Res.string.calendar_delete)) },
@@ -528,6 +673,193 @@ internal fun EventDetailSheet(
                 }
             },
         )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ReadOnlyEventDetailsContent(
+    detail: CalendarEventDetail,
+    state: CalendarUiState,
+    locale: PreferredLocale,
+    vm: CalendarViewModel,
+    onOpenLink: (String) -> Unit,
+    onZoomImage: (FileRef) -> Unit,
+) {
+    val event = detail.event
+    if (!detail.description.isNullOrBlank()) {
+        Text(
+            text = detail.description.orEmpty(),
+            style = MaterialTheme.typography.bodyMedium,
+            color = TabalaColors.InkPrimary,
+        )
+    }
+    if (!event.locationName.isNullOrBlank() || !event.address.isNullOrBlank()) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = stringResource(Res.string.calendar_section_location),
+                style = MaterialTheme.typography.labelMedium,
+                color = TabalaColors.InkSecondary,
+            )
+            if (!event.locationName.isNullOrBlank()) {
+                Text(
+                    text = event.locationName,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                )
+            }
+            if (!event.address.isNullOrBlank()) {
+                Text(
+                    text = event.address,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TabalaColors.InkSecondary,
+                )
+            }
+        }
+    }
+    val externalLink = detail.link
+    if (!externalLink.isNullOrBlank()) {
+        TextButton(onClick = { onOpenLink(externalLink) }) {
+            Text("${stringResource(Res.string.calendar_open_link)}: $externalLink")
+        }
+    }
+    val ownerName = detail.ownerId?.let { id ->
+        state.owners.firstOrNull { it.id == id }?.fullName ?: id
+    }
+    val hasLogistics = detail.meetingTime != null ||
+        !detail.meetingPoint.isNullOrBlank() ||
+        detail.dressCode != null ||
+        ownerName != null
+    if (hasLogistics) {
+        Surface(
+            color = TabalaColors.SurfaceMuted,
+            shape = RoundedCornerShape(8.dp),
+            border = BorderStroke(1.dp, TabalaColors.BorderLight),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = stringResource(Res.string.calendar_section_logistics),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+                detail.meetingTime?.let { mt ->
+                    EventMetaLine(
+                        label = stringResource(Res.string.calendar_meeting_time),
+                        value = DateTimeFormat.formatTime(mt, locale),
+                    )
+                }
+                if (!detail.meetingPoint.isNullOrBlank()) {
+                    EventMetaLine(
+                        label = stringResource(Res.string.calendar_meeting_point),
+                        value = detail.meetingPoint.orEmpty(),
+                    )
+                }
+                detail.dressCode?.let { dc ->
+                    EventMetaLine(
+                        label = stringResource(Res.string.calendar_dress_code),
+                        value = dc.label(locale),
+                    )
+                }
+                if (ownerName != null) {
+                    EventMetaLine(
+                        label = stringResource(Res.string.calendar_owner),
+                        value = ownerName,
+                    )
+                }
+            }
+        }
+    }
+    if (detail.gallery.isNotEmpty()) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = stringResource(Res.string.calendar_section_media),
+                style = MaterialTheme.typography.labelMedium,
+                color = TabalaColors.InkSecondary,
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                detail.gallery.forEach { photo ->
+                    RemoteFileImage(
+                        file = photo,
+                        loadBytes = vm::imageBytes,
+                        thumbnail = true,
+                        contentDescription = event.name,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(72.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .border(1.dp, TabalaColors.BorderLight, RoundedCornerShape(8.dp))
+                            .clickable { onZoomImage(photo) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EventMetaLine(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = TabalaColors.InkSecondary,
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.Medium,
+            color = TabalaColors.InkPrimary,
+        )
+    }
+}
+
+@Composable
+private fun EventImageLightboxDialog(
+    file: FileRef,
+    title: String,
+    vm: CalendarViewModel,
+    onDismiss: () -> Unit,
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            color = TabalaColors.White,
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                RemoteFileImage(
+                    file = file,
+                    loadBytes = vm::imageBytes,
+                    thumbnail = false,
+                    contentDescription = title,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 220.dp, max = 520.dp)
+                        .clip(RoundedCornerShape(8.dp)),
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    TextButton(onClick = onDismiss) {
+                        Text(stringResource(Res.string.action_close))
+                    }
+                }
+            }
+        }
     }
 }
 

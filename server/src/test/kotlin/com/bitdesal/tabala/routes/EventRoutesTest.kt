@@ -76,6 +76,9 @@ class EventRoutesTest {
             requestAs(member, verb, path, expected = 403)
         }
         requestAs(member, "GET", "", expected = 200)
+        requestAs(tech, "GET", "", expected = 200)
+        requestAs(tech, "GET", "?published=true", expected = 200)
+        requestAs(tech, "GET", "?published=invalid", expected = 422)
         client.get("/api/v1/events/export").also { assertEquals(401, it.status.value) }
 
         val created = requestAs(

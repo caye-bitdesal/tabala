@@ -6,6 +6,7 @@
     <string name="attendance_save_comment">Desa el comentari</string>
     <string name="attendance_saved">Resposta desada</string>
     <string name="attendance_closed_notice">La confirmació d’assistència està tancada per a aquest esdeveniment.</string>
+    <string name="attendance_open_action">Obri la confirmació d’assistència</string>
     <string name="attendance_started_notice">El termini de confirmació ha finalitzat perquè l’esdeveniment ja ha començat.</string>
     <string name="attendance_roll_call_title">Passar llista</string>
     <string name="attendance_roll_call_search">Busca un membre</string>

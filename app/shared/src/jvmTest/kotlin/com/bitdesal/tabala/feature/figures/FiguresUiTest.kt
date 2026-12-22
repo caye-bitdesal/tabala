@@ -93,4 +93,29 @@ class FiguresUiTest {
         grid.performTouchInput { swipe(center, center + Offset(0f, 72.dp.toPx()), 350) }
         runOnIdle { assertEquals(centerCell to Cell(0, 1, 0), moved) }
     }
+
+    @Test
+    fun lineupEditorOpensMemberPickerOnPositionClickAndAssignsPerson() = runComposeUiTest {
+        val fakeLineups = FakeLineups()
+        val vm = LineupEditorViewModel(
+            fakeLineups,
+            listOf(Permission.FIGURES_READ, Permission.FIGURES_WRITE, Permission.USERS_READ),
+            "lu",
+        )
+        setContent {
+            TabalaTheme {
+                Surface {
+                    LineupEditorDialog(vm = vm, canWrite = true, delete = {}, close = {})
+                }
+            }
+        }
+        waitUntil(timeoutMillis = 5_000) { vm.state.value.lineup != null && !vm.state.value.busy }
+        // Click directly on the occupied slot at (0, 0, 0) in the center of the grid
+        onNodeWithTag("figure-grid", useUnmergedTree = true).performTouchInput { click(center) }
+        onNodeWithText("Anna").assertIsDisplayed().performClick()
+        runOnIdle {
+            assertEquals("m-anna", vm.state.value.draft[Cell(0, 0, 0)]?.userId)
+            assertTrue(vm.state.value.dirty)
+        }
+    }
 }

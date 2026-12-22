@@ -6,6 +6,7 @@
     <string name="attendance_save_comment">Guardar comentario</string>
     <string name="attendance_saved">Respuesta guardada</string>
     <string name="attendance_closed_notice">La confirmación de asistencia está cerrada para este evento.</string>
+    <string name="attendance_open_action">Abrir confirmación de asistencia</string>
     <string name="attendance_started_notice">El plazo de confirmación ha finalizado porque el evento ya ha comenzado.</string>
     <string name="attendance_roll_call_title">Pasar lista</string>
     <string name="attendance_roll_call_search">Buscar miembro</string>

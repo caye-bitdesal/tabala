@@ -6,6 +6,7 @@
     <string name="attendance_save_comment">Save comment</string>
     <string name="attendance_saved">Response saved</string>
     <string name="attendance_closed_notice">Attendance confirmation is closed for this event.</string>
+    <string name="attendance_open_action">Open attendance confirmation</string>
     <string name="attendance_started_notice">The confirmation window has closed because the event has already started.</string>
     <string name="attendance_roll_call_title">Roll call</string>
     <string name="attendance_roll_call_search">Search member</string>

@@ -40,7 +40,7 @@ class AttendanceServiceTest {
         assertEquals(AttendanceStatus.YES, first.status)
         assertEquals("Arriving 10m late", first.comment)
         assertEquals(KInstant.parse("2026-06-10T17:59:59Z"), first.answeredAt)
-        assertNull(first.user)
+        assertEquals("Member One", first.user?.name)
 
         val second = env.service.upsertSelf(
             "ev-1",

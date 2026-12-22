@@ -4,6 +4,7 @@ import com.bitdesal.tabala.api.client.MuixerangaApi
 import com.bitdesal.tabala.api.Permission
 import com.bitdesal.tabala.feature.attendance.AttendanceRepository
 import com.bitdesal.tabala.feature.attendance.AttendanceViewModel
+import com.bitdesal.tabala.feature.attendance.AttendanceVmParams
 import com.bitdesal.tabala.feature.attendance.DefaultAttendanceRepository
 import com.bitdesal.tabala.feature.calendar.CalendarViewModel
 import com.bitdesal.tabala.feature.contracts.ContractsRepository
@@ -117,11 +118,13 @@ fun sharedModules(
         single<ContractsRepository> { DefaultContractsRepository(get()) }
         single<AttendanceRepository> { DefaultAttendanceRepository(api = get(), members = get()) }
         viewModel { params ->
+            val args = params.get<AttendanceVmParams>()
             AttendanceViewModel(
                 repository = get(),
-                permissions = params.get<Collection<String>>(),
-                eventId = params.get<String>(),
-                currentUserId = params.get<String>(),
+                permissions = args.permissions,
+                eventId = args.eventId,
+                currentUserId = args.currentUserId,
+                currentUserName = args.currentUserName,
             )
         }
         viewModel { params -> MembersViewModel(get(), params.get<Collection<String>>()) }
@@ -131,7 +134,11 @@ fun sharedModules(
         viewModel { params ->
             val permissions = params.get<Collection<String>>()
             CalendarViewModel(
-                repository = DefaultCalendarRepository(get(), staffView = Permission.EVENTS_WRITE in permissions),
+                repository = DefaultCalendarRepository(
+                    api = get(),
+                    staffView = Permission.EVENTS_WRITE in permissions,
+                    members = get(),
+                ),
                 apiConfig = get(),
                 permissions = permissions,
             )

@@ -125,7 +125,10 @@ internal class FakeFigures : FiguresRepository {
     override suspend fun list() = listOf(figure)
     override suspend fun get(id: String) = figure
     override suspend fun types() = listOf(PositionType("bases", "Bases", 1, now, now))
-    override suspend fun members(board: Boolean) = listOf(FigureMember("member", "Test"))
+    override suspend fun members(board: Boolean) = listOf(
+        FigureMember("member", "Test"),
+        FigureMember("m-anna", "Anna"),
+    )
     override suspend fun create(input: FigureCreate): Figure = error("Unexpected create")
     override suspend fun update(original: Figure, input: FigureCreate): Figure = error("Unexpected update")
     override suspend fun delete(id: String): Unit = error("Unexpected delete")
@@ -169,7 +172,10 @@ internal class FakeLineups : LineupsRepository {
     override suspend fun figures() = emptyList<Figure>()
     override suspend fun templates() = listOf(originalTemplate)
     override suspend fun types() = listOf(PositionType("bases", "Bases", 1, now, now))
-    override suspend fun members(board: Boolean) = listOf(FigureMember("member", "Test"))
+    override suspend fun members(board: Boolean) = listOf(
+        FigureMember("member", "Test"),
+        FigureMember("m-anna", "Anna"),
+    )
     override suspend fun assign(id: String, request: PutLineupAssignmentsRequest): Lineup {
         if (request.version != lineup.version) throw ApiClientException(
             HttpStatusCode.Conflict, ApiErrorResponse(ApiErrorDetail(ErrorCodes.VERSION_CONFLICT, "Changed")),

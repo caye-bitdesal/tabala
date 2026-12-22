@@ -87,7 +87,7 @@ class AttendanceService(
                 updatedAt = now,
             )
             val saved = attendanceQueries.findByEventAndUser(eventId, callerUserId).executeAsOneOrNull() ?: missing()
-            saved.toAttendance(this, includeUser = false)
+            saved.toAttendance(this, includeUser = true)
         }
     }
 
